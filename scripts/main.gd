@@ -7,6 +7,11 @@ const PoliceDirectorScript := preload("res://scripts/police_director.gd")
 const TrafficDirectorScript := preload("res://scripts/traffic_director.gd")
 const TuningScript := preload("res://scripts/tuning.gd")
 const ArtScript := preload("res://scripts/art.gd")
+const MetaScript := preload("res://scripts/meta_state.gd")
+const ShopUIScript := preload("res://scripts/shop_ui.gd")
+
+# roguelike meta (wallet/perks/run stats); Slice 1 stub, Slice 2 saves it
+var meta: RefCounted
 
 var tuning: Resource
 var car: VehicleBody3D
@@ -41,6 +46,7 @@ func _ready() -> void:
 	_shot = "--shot" in OS.get_cmdline_user_args()
 	_debug_on = OS.has_environment("COPSLOP_DEBUG")
 	tuning = TuningScript.new()
+	meta = MetaScript.new()
 	ArtScript.build_environment(self, tuning)
 	var loader := CityLoaderScript.new()
 	loader.city_dir = city_dir
@@ -55,6 +61,13 @@ func _ready() -> void:
 		_setup_chase_siren()
 
 var CityLoaderScript := preload("res://scripts/city_loader.gd")
+
+## Base wheel engine force for the fugitive car, perk boost included.
+## Slice 1: the +12% rides on meta_state's process-static engine_mult so it
+## survives reload_current_scene(); Slice 3 moves 6200.0 into tuning.gd and
+## lets perk_tree.apply(tuning, meta.perks) do the multiply.
+func _wheel_engine_force() -> float:
+	return -6200.0 * float(MetaScript.engine_multiplier())
 
 func _spawn_car() -> void:
 	car = VehicleBody3D.new()
@@ -100,7 +113,7 @@ func _spawn_car() -> void:
 		# Godot 4.7 (Jolt): POSITIVE engine_force drives the body toward
 		# +basis.z — the OPPOSITE of the -Z-forward convention everything
 		# else (camera, fwd math) assumes. Negate so W = forward.
-		w.engine_force = (-6200.0 if cfg["drive"] else 0.0)
+		w.engine_force = (_wheel_engine_force() if cfg["drive"] else 0.0)
 		w.use_as_steering = cfg["steer"]
 		w.use_as_traction = cfg["drive"]
 		w.steering = 0.0
@@ -268,7 +281,7 @@ func _drive(_dt: float) -> void:
 		if speed_fwd > taper_start and throttle > 0.0:  # ~145 mph taper at full health
 			eff = throttle * clampf(1.0 - (speed_fwd - taper_start) / (25.0 * speed_factor), 0.0, 1.0)
 		# see _spawn_car: negate for -Z-forward (Jolt sign convention)
-		w.engine_force = (-6200.0 if w.use_as_traction else 0.0) * eff
+		w.engine_force = (_wheel_engine_force() if w.use_as_traction else 0.0) * eff
 		w.wheel_friction_slip = slip
 		if w.use_as_steering:
 			# snappy steering, less bite at speed
@@ -691,7 +704,55 @@ func _show_busted_card() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_font_size_override("font_size", 28)
 	layer.add_child(sub)
+	# Slice 1: the run-end card earns a payout line and stops being a dead end
+	# — [OPEN THE TREE] spends it, [RUN AGAIN] is the old press-R behaviour.
+	var pay := Label.new()
+	pay.text = "bail fund    +$%d" % _payout()
+	pay.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	pay.offset_top = 240.0
+	pay.offset_bottom = 286.0
+	pay.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pay.add_theme_font_size_override("font_size", 34)
+	pay.add_theme_color_override("font_color", Color(0.95, 0.85, 0.4))
+	layer.add_child(pay)
+	var btns := CenterContainer.new()
+	btns.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	btns.offset_top = -340.0
+	btns.offset_bottom = -274.0
+	layer.add_child(btns)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 28)
+	btns.add_child(row)
+	row.add_child(_card_button("OPEN THE TREE", _open_shop))
+	row.add_child(_card_button("RUN AGAIN", _run_again))
 	_bust_overlay()
+
+## Card buttons share one skin; the probe (and a mouse) just need `pressed`.
+func _card_button(txt: String, fn: Callable) -> Button:
+	var b := Button.new()
+	b.text = txt
+	b.custom_minimum_size = Vector2(320.0, 66.0)
+	b.add_theme_font_size_override("font_size", 26)
+	b.pressed.connect(fn)
+	return b
+
+## Slice 1 hardcodes the payout arithmetic (Slice 2: tuning.payout_per_sec).
+func _payout() -> int:
+	return 150 + int(survived) * 2
+
+func _run_again() -> void:
+	# deferred: we are inside a Button press on BustLayer, which dies in the reload
+	get_tree().call_deferred("reload_current_scene")
+
+## [OPEN THE TREE] -> the perk shop overlay, built once per bust.
+func _open_shop() -> void:
+	if get_node_or_null("ShopLayer") != null:
+		return
+	var shop = ShopUIScript.new()
+	shop.name = "ShopLayer"
+	add_child(shop)
+	shop.connect("closed", _run_again)
+	shop.call("open", meta)
 
 # ---------- playtest fixes 2026-11-27: crash recovery + live audio ----------
 
