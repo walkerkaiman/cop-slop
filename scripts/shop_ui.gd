@@ -1,17 +1,20 @@
 extends CanvasLayer
 ## shop_ui: "THE TREE" perk shop, a paused-style overlay on the frozen run.
 ##
-## SLICE 1 STUB: hardcoded two-row list (one already OWNED, one BUYable) + the
-## wallet line, enough to prove bust -> tree -> buy -> GO RACING. Slice 3
-## rebuilds the columns/rows from perk_tree.CATEGORIES with tier-chain gating.
+## SLICE 2 STATE: the wallet and the owned list are REAL (they come from
+## meta_state's save file) and the one buyable row debits through meta.buy.
+## The list itself is still the hardcoded two-row seed — Slice 3 rebuilds the
+## columns/rows from perk_tree.CATEGORIES with tier-chain gating.
 ## Talks to meta_state only; emits `closed` when GO RACING is pressed.
 
 signal closed
 
-# Slice 1's hardcoded rows (id/name/desc/cost mirrors the final perk dict).
+# Slice 2's hardcoded rows — same dict shape as the final perk record (id /
+# name / desc / cost / tier / prev), meta_state.can_buy reads the tier chain
+# through `prev`, so v8_swap (owned in the seeded save) unlocks nitro_injection.
 const ROWS := [
-	{"id": "v8_swap", "name": "V8 SWAP", "desc": "engine tier 1", "cost": 150},
-	{"id": "nitro_injection", "name": "NITRO INJECTION", "desc": "engine tier 2  +12% pull", "cost": 150},
+	{"id": "v8_swap", "name": "V8 SWAP", "desc": "engine tier 1", "cost": 150, "tier": 0, "prev": ""},
+	{"id": "nitro_injection", "name": "NITRO INJECTION", "desc": "engine tier 2  +12% pull", "cost": 150, "tier": 1, "prev": "v8_swap"},
 ]
 
 var meta: RefCounted = null
@@ -98,14 +101,20 @@ func _refresh() -> void:
 		return
 	_wallet_label.text = "WALLET   $%d" % int(meta.wallet)
 	for r in ROWS:
-		var id: String = String((r as Dictionary)["id"])
+		var row_data: Dictionary = r
+		var id: String = String(row_data["id"])
 		var lbl: Label = _row_label[id]
 		var btn: Button = _row_button[id]
 		if meta.owns(id):
-			lbl.text = "%s   %s   OWNED" % [(r as Dictionary)["name"], (r as Dictionary)["desc"]]
+			# owned-ness comes from the save file (meta.perks), not the row list
+			lbl.text = "%s   %s   OWNED" % [row_data["name"], row_data["desc"]]
 			btn.text = "OWNED"
 			btn.disabled = true
-		else:
-			lbl.text = "%s   %s" % [(r as Dictionary)["name"], (r as Dictionary)["desc"]]
-			btn.text = "BUY  $%d" % int((r as Dictionary)["cost"])
+		elif meta.can_buy(row_data):
+			lbl.text = "%s   %s" % [row_data["name"], row_data["desc"]]
+			btn.text = "BUY  $%d" % int(row_data["cost"])
 			btn.disabled = false
+		else:
+			lbl.text = "%s   %s" % [row_data["name"], row_data["desc"]]
+			btn.text = "LOCKED  $%d" % int(row_data["cost"])
+			btn.disabled = true

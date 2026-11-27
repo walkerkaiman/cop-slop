@@ -10,7 +10,7 @@ const ArtScript := preload("res://scripts/art.gd")
 const MetaScript := preload("res://scripts/meta_state.gd")
 const ShopUIScript := preload("res://scripts/shop_ui.gd")
 
-# roguelike meta (wallet/perks/run stats); Slice 1 stub, Slice 2 saves it
+# roguelike meta: wallet / owned perks / run stats, saved to user:// (Slice 2)
 var meta: RefCounted
 
 var tuning: Resource
@@ -47,6 +47,7 @@ func _ready() -> void:
 	_debug_on = OS.has_environment("COPSLOP_DEBUG")
 	tuning = TuningScript.new()
 	meta = MetaScript.new()
+	meta.load_save()
 	ArtScript.build_environment(self, tuning)
 	var loader := CityLoaderScript.new()
 	loader.city_dir = city_dir
@@ -583,7 +584,7 @@ func _bust() -> void:
 		_eng_player.volume_db = -40.0  # car is impounded; engine off
 	if _siren_pl != null:
 		_siren_pl.stop()  # chase wail gives way to the bust wail
-	_show_busted_card()
+	_end_run("BUSTED")  # payout + stats + save, then the card
 	_rip_out_setpiece()
 	if roast == null:
 		# start roast immediately; it lands over the card whenever it lands
@@ -672,6 +673,24 @@ func _exit_tree() -> void:
 	if OS.has_environment("COPSLOP_DEBUG"):
 		print("[dbg] main exiting at survived=%.1f phys=%d proc=%d caught=%s" % [survived, Engine.get_physics_frames(), Engine.get_process_frames(), caught])
 
+# ---------- run-over tail (Slice 2) ----------
+
+var _last_payout := 0
+
+## Every run-over ends here: bank the bail fund, tick the run stats, persist,
+## then show the end card. Slice 4 routes _wreck() through here too.
+func _end_run(verdict: String) -> void:
+	caught = true
+	var payout := int(survived * float(tuning.payout_per_sec))
+	_last_payout = payout
+	meta.add_money(payout)
+	meta.runs += 1
+	meta.best_survival = maxf(meta.best_survival, survived)
+	meta.save_now()
+	if _debug_on:
+		print("[run] verdict=%s payout=%d wallet=%d runs=%d best_survival=%.1f" % [verdict, payout, meta.wallet, meta.runs, meta.best_survival])
+	_show_busted_card()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if caught and event.is_action_pressed("restart"):
 		get_tree().reload_current_scene()
@@ -707,7 +726,7 @@ func _show_busted_card() -> void:
 	# Slice 1: the run-end card earns a payout line and stops being a dead end
 	# — [OPEN THE TREE] spends it, [RUN AGAIN] is the old press-R behaviour.
 	var pay := Label.new()
-	pay.text = "bail fund    +$%d" % _payout()
+	pay.text = "bail fund    +$%d" % _last_payout
 	pay.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	pay.offset_top = 240.0
 	pay.offset_bottom = 286.0
@@ -735,10 +754,6 @@ func _card_button(txt: String, fn: Callable) -> Button:
 	b.add_theme_font_size_override("font_size", 26)
 	b.pressed.connect(fn)
 	return b
-
-## Slice 1 hardcodes the payout arithmetic (Slice 2: tuning.payout_per_sec).
-func _payout() -> int:
-	return 150 + int(survived) * 2
 
 func _run_again() -> void:
 	# deferred: we are inside a Button press on BustLayer, which dies in the reload

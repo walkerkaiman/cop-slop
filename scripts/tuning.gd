@@ -11,6 +11,9 @@ extends Resource
 @export var creep_period := 90.0   # density creep every 90 s after the last stage
 @export var pursuer_max := 9
 
+# ---- run payout (Slice 2: the bail fund the end card pays) ----
+@export var payout_per_sec := 2.0    # $ per second survived, floored to int
+
 # ---- damage: ONE scalar, floor-clamped, never repaired (decision 10) ----
 @export var impact_threshold := 5.0    # m/s delta-v before an impact counts
 @export var impact_per_ms := 2.2       # condition lost per m/s of impact
