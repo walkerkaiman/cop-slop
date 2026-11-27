@@ -1,5 +1,10 @@
 # Cop Slop — Locked Design (grill output, 2026-11-26)
 
+> **SUPERSEDED 2026-11-27:** single-session chase replaced by the roguelike
+> loop — see `.hermes/plans/roguelike/` (gates 1-4 approved). Mode B
+> (THE INTERVIEW) and the original cop-slop repo were deleted by owner
+> order, no archive. Kept as history of the chase design + locked decisions.
+
 Personal-project GTA-style chase game. Score = seconds survived before police catch you.
 Tone = chase-watch YouTube culture (PayMoneyWubby watches, Midwest Safety dispatch,
 Florida/Michigan chase pipeline). Not for release — licensing is non-binding, comedy is core.
