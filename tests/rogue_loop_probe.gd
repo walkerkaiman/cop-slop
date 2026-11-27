@@ -1,18 +1,25 @@
 extends SceneTree
 ## SLICE 1 PROBE (tracer bullet, roguelike loop) — run from repo root:
 ##   COPSLOP_QUIET=1 tools/Godot_v4.7.2-stable_linux.x86_64 --headless --path . \
-##     --script res://tools/rogue_loop_probe.gd
+##     --script res://tests/rogue_loop_probe.gd
 ## Expect: "ROGUE_LOOP_PROBE PASS" + exit 0.
-## Proves the whole loop end to end with a hardcoded wallet/owned stub:
+## Proves the whole loop end to end:
 ##   bust -> BUSTED card gains a payout line + [OPEN THE TREE] [RUN AGAIN]
 ##   -> TREE opens the shop overlay (wallet $999, one owned row, one buy row)
 ##   -> buying the perk -> GO RACING reloads with engine_force +12%.
+## Slice 2 note: the wallet is REAL now, so the probe seeds user://meta_save.json
+## with wallet 999 + v8_swap owned instead of relying on hardcoded stub values.
 
 var _fails := 0
 var _spawns: Array = []  # per spawn burst: max |wheel engine_force|
 
 func _initialize() -> void:
 	node_added.connect(_on_node_added)
+
+	# real-wallet era: seed a known save so the probe is deterministic
+	var seed := FileAccess.open("user://meta_save.json", FileAccess.WRITE)
+	seed.store_string("{\"wallet\":999,\"perks\":[\"v8_swap\"],\"runs\":0,\"best_survival\":0.0,\"version\":1}")
+	seed = null
 
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
