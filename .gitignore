@@ -2,6 +2,3 @@
 tools/
 *.tmp
 bake/raw/
-/modeb/models/
-/modeb/voices/
-/share/dist/

@@ -1,7 +1,8 @@
 # Status: Roguelike loop + perk-tree shop
 
-- Gate 1 — Product: in progress
-- Gate 2 — Architecture: pending
+- Gate 1 — Product: APPROVED 2026-11-27 (tweak: lives in NEW repo
+  ~/Documents/Software-Repos/fugitive, seeded from cop-slop @859addf)
+- Gate 2 — Architecture: in progress (02-architecture.md written, awaiting approval)
 - Gate 3 — Program Design: pending
 - Gate 4 — Slice plan: pending
 
