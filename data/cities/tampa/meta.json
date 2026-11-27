@@ -1,0 +1,29 @@
+{
+ "center": [
+  27.94799274829084,
+  -82.48034508121289
+ ],
+ "projection": "equirect",
+ "level_h": 4.5,
+ "stats": {
+  "ways_highway": 11609,
+  "roads_out": 11609,
+  "buildings": 30850,
+  "graph_nodes": 14210,
+  "graph_edges": 22745,
+  "elevated_ways": 291,
+  "tunnel_ways": 96,
+  "classes": {
+   "residential": 1784,
+   "motorway_link": 271,
+   "primary": 650,
+   "service": 7092,
+   "tertiary": 796,
+   "unclassified": 167,
+   "secondary": 537,
+   "motorway": 289,
+   "construction": 21,
+   "living_street": 2
+  }
+ }
+}

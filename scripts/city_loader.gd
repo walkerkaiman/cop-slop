@@ -1,0 +1,408 @@
+extends Node3D
+## Loads baked city data (roads.json / buildings.json / meta.json) into meshes
+## + collision with art-pass materials (decision 12). City dir on the root.
+
+const ArtScript := preload("res://scripts/art.gd")
+
+@export_dir var city_dir := "res://data/cities/tampa"
+@export var tuning: Resource
+
+var _bgrid := {}  # building bbox index: cell_key -> [AABB, ...] for palm scatter
+
+func _ready() -> void:
+	var meta: Dictionary = _read_json(city_dir + "/meta.json")
+	if meta.is_empty():
+		push_error("missing meta.json in " + city_dir)
+		return
+	var roads: Array = _read_json(city_dir + "/roads.json")
+	var buildings: Array = _read_json(city_dir + "/buildings.json")
+	if roads == null or roads.is_empty():
+		push_error("missing roads.json")
+		return
+	if buildings == null or buildings.is_empty():
+		push_error("missing buildings.json")
+		return
+	_build_ground(meta)
+	_build_roads(roads)
+	_build_buildings(buildings)
+	_index_buildings(buildings)
+	_scatter_rooftops(buildings)
+	_scatter_palms(roads)
+
+func _read_json(path: String) -> Variant:
+	if not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	return JSON.parse_string(f.get_as_text())
+
+func _t(key: String, fallback: float) -> float:
+	return float(tuning.get(key)) if tuning != null else fallback
+
+# ---------- ground ----------
+
+func _build_ground(meta: Dictionary) -> void:
+	# one big plane at y=0; baked roads sit on/above it
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(11000, 7000)
+	var mi := MeshInstance3D.new()
+	mi.mesh = plane
+	mi.material_override = ArtScript.scan_material("sand_01", 4.0, Color(0.85, 0.8, 0.68))
+	add_child(mi)
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var shape := WorldBoundaryShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
+
+# ---------- roads ----------
+
+func _build_roads(roads: Array) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_material(ArtScript.scan_material("asphalt_02", 2.0, Color(0.45, 0.45, 0.47)))
+	for r in roads:
+		var pts: PackedVector3Array = []
+		for p in r["pts"]:
+			pts.append(Vector3(p[0], p[1] + 0.06, p[2]))  # lift slightly above ground
+		var hw: float = float(r["width"]) * 0.5
+		for i in range(pts.size() - 1):
+			var a: Vector3 = pts[i]
+			var b: Vector3 = pts[i + 1]
+			var dir := (b - a)
+			dir.y = 0
+			if dir.length() < 0.01:
+				continue
+			var n := dir.normalized().cross(Vector3.UP) * hw
+			st.add_vertex(a - n); st.add_vertex(b - n); st.add_vertex(a + n)
+			st.add_vertex(a + n); st.add_vertex(b - n); st.add_vertex(b + n)
+	st.generate_normals()
+	var arr := st.commit()
+	var mi := MeshInstance3D.new()
+	mi.mesh = arr
+	add_child(mi)
+	# creates a StaticBody3D sibling automatically — trimesh collision so
+	# elevated roads are drivable
+	mi.create_trimesh_collision()
+
+# ---------- buildings (height-classified scan materials) ----------
+
+func _build_buildings(buildings: Array) -> void:
+	# stucco single-story (< 4.5 m), windowed scan (4.5..25 m — includes
+	# two-story shops: Tampa median height is 5 m, so the LOW class dominates
+	# street view and MUST carry windows or the city reads as empty boxes),
+	# glass curtain (>= 25 m)
+	var mats := [
+		ArtScript.scan_material("concrete_floor_02", 4.0, Color(0.9, 0.86, 0.78)),  # < 4.5 m
+		ArtScript.facade_material(),                                               # 4.5..25 m
+		ArtScript.glass_material(),                                                # >= 25 m
+	]
+	# roofs get their own surface: flat concrete, never facade windows (the
+	# triplanar detail layer would paint windows on the roof plane)
+	var roof_st := SurfaceTool.new()
+	roof_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	roof_st.set_material(ArtScript.scan_material("concrete_floor_02", 6.0, Color(0.45, 0.45, 0.47)))
+	var sts: Array = []
+	for i in mats.size():
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_material(mats[i])
+		sts.append(st)
+	var _mat_dbg_counts := [0, 0, 0]
+	for b in buildings:
+		var ring: PackedVector3Array = []
+		for p in b["ring"]:
+			ring.append(Vector3(p[0], float(b["base"]), p[1]))
+		var h: float = float(b["height"])
+		var n := ring.size()
+		if n < 3:
+			continue
+		if OS.get_environment("COPSLOP_MAT_DBG") != "":
+			_mat_dbg_counts[0 if h < 4.5 else (1 if h < 25.0 else 2)] += 1
+		var st: SurfaceTool = sts[0 if h < 4.5 else (1 if h < 25.0 else 2)]
+		var d := 0.0  # perimeter distance in m -> U axis (real UVs; triplanar is off for facades)
+		for i in range(n):
+			var a: Vector3 = ring[i]
+			var c: Vector3 = ring[(i + 1) % n]
+			var el := Vector2(a.x - c.x, a.z - c.z).length()
+			# wall quad with meter-space UVs: u = perimeter distance,
+			# v = world height (floor lines align city-wide at base ~0)
+			st.set_uv(Vector2(d, a.y)); st.add_vertex(a)
+			st.set_uv(Vector2(d + el, c.y)); st.add_vertex(c)
+			st.set_uv(Vector2(d, a.y + h)); st.add_vertex(a + Vector3.UP * h)
+			st.set_uv(Vector2(d, a.y + h)); st.add_vertex(a + Vector3.UP * h)
+			st.set_uv(Vector2(d + el, c.y)); st.add_vertex(c)
+			st.set_uv(Vector2(d + el, c.y + h)); st.add_vertex(c + Vector3.UP * h)
+			d += el
+		# crude top fan (works well enough for convex-ish footprints)
+		var center := Vector3.ZERO
+		for v in ring:
+			center += v
+		center /= n
+		center.y += h
+		for i in range(n):
+			roof_st.set_uv(Vector2(center.x, center.z)); roof_st.add_vertex(center)
+			roof_st.set_uv(Vector2(ring[i].x, ring[i].z)); roof_st.add_vertex(ring[i] + Vector3.UP * h)
+			roof_st.set_uv(Vector2(ring[(i + 1) % n].x, ring[(i + 1) % n].z)); roof_st.add_vertex(ring[(i + 1) % n] + Vector3.UP * h)
+	if OS.get_environment("COPSLOP_MAT_DBG") != "":
+		print("MATDBG stucco=", _mat_dbg_counts[0], " facade=", _mat_dbg_counts[1], " glass=", _mat_dbg_counts[2])
+	for st in sts:
+		st.generate_normals()
+		var arr: ArrayMesh = st.commit()
+		if arr == null:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = arr
+		add_child(mi)
+		mi.create_trimesh_collision()
+	roof_st.generate_normals()
+	var roof_arr: ArrayMesh = roof_st.commit()
+	if roof_arr != null:
+		var rmi := MeshInstance3D.new()
+		rmi.mesh = roof_arr
+		add_child(rmi)
+		rmi.create_trimesh_collision()
+
+# ---------- building bbox grid (palm/collision queries) ----------
+
+func _index_buildings(buildings: Array) -> void:
+	var cell := 48.0
+	for b in buildings:
+		var mn := Vector3(INF, INF, INF)
+		var mx := Vector3(-INF, -INF, -INF)
+		for p in b["ring"]:
+			mn = mn.min(Vector3(p[0], 0.0, p[1]))
+			mx = mx.max(Vector3(p[0], 0.0, p[1]))
+		mn -= Vector3(1.6, 0, 1.6)  # setback so palms clear facades
+		mx += Vector3(1.6, 0, 1.6)
+		for cx in range(int(mn.x / cell), int(mx.x / cell) + 1):
+			for cz in range(int(mn.z / cell), int(mx.z / cell) + 1):
+				var k := cx * 100003 + cz
+				if not _bgrid.has(k):
+					_bgrid[k] = []
+				_bgrid[k].append([mn, mx])
+
+func _blocked(p: Vector3) -> bool:
+	var k := int(p.x / 48.0) * 100003 + int(p.z / 48.0)
+	var boxes: Array = _bgrid.get(k, [])
+	for bb in boxes:
+		if p.x > bb[0].x and p.x < bb[1].x and p.z > bb[0].z and p.z < bb[1].z:
+			return true
+	return false
+
+# ---------- rooftop scatter (decision 12: highest-yield trick for chase cam) ----------
+
+func _scatter_rooftops(buildings: Array) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261127
+	var box_xform := Transform3D()
+	var mm := MultiMeshInstance3D.new()
+	var mmm := MultiMesh.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.6, 0.9, 1.2)
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.42, 0.44, 0.46)
+	metal.metallic = 0.4
+	metal.roughness = 0.6
+	bm.material = metal
+	mmm.mesh = bm
+	mmm.transform_format = MultiMesh.TRANSFORM_3D
+	mmm.instance_count = 0
+	var xf: Array[Transform3D] = []
+	# bias to buildings within 900 m of the chase spawn first (chase mostly
+	# roams the near grid; distant props rarely land in frame)
+	var near_list: Array = []
+	var far_list: Array = []
+	for b in buildings:
+		var r0: Array = b["ring"]
+		if r0.is_empty():
+			continue
+		var c0 := Vector3(r0[0][0], 0.0, r0[0][1])
+		if c0.length() < 900.0:
+			near_list.append(b)
+		else:
+			far_list.append(b)
+	for b in (near_list + far_list):
+		var h := float(b["height"])
+		if h < 6.0:
+			continue
+		var ring: PackedVector3Array = []
+		for p in b["ring"]:
+			ring.append(Vector3(p[0], h + float(b["base"]), p[1]))
+		if ring.size() < 4:
+			continue
+		var c := Vector3.ZERO
+		for v in ring:
+			c += v
+		c /= ring.size()
+		var nprops := 1 + rng.randi() % 3
+		var idx := ring.size()
+		var start := rng.randi() % idx
+		for j in range(nprops):
+			var v: Vector3 = ring[(start + j * maxi(1, idx / nprops)) % idx]
+			var p := v.lerp(c, 0.18)  # pulled in from the parapet edge
+			var sc := 0.7 + rng.randf() * 0.9
+			box_xform = Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc), p)
+			xf.append(box_xform)
+			if xf.size() >= 2500:
+				break
+		if xf.size() >= 2500:
+			break
+	mm.multimesh = mmm
+	add_child(mm)
+	mm.multimesh.instance_count = xf.size()
+	for i in range(xf.size()):
+		mm.multimesh.set_instance_transform(i, xf[i])
+
+# ---------- destructible palms (decision 12: median-climp comedy) ----------
+
+func _palm_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# trunk: 8-sided tapered cylinder, slight lean
+	var trunk := StandardMaterial3D.new()
+	trunk.albedo_color = Color(0.35, 0.26, 0.18)
+	trunk.roughness = 0.9
+	st.set_material(trunk)
+	var h := 4.6
+	var segs := 6
+	for s in range(segs):
+		var y0 := h * float(s) / segs
+		var y1 := h * float(s + 1) / segs
+		var r0 := lerpf(0.22, 0.11, float(s) / segs)
+		var r1 := lerpf(0.22, 0.11, float(s + 1) / segs)
+		var lean0 := 0.25 * pow(float(s) / segs, 2.0)
+		var lean1 := 0.25 * pow(float(s + 1) / segs, 2.0)
+		for i in range(8):
+			var a0 := TAU * float(i) / 8.0
+			var a1 := TAU * float(i + 1) / 8.0
+			var p00 := Vector3(cos(a0) * r0, y0, sin(a0) * r0) + Vector3(lean0, 0, 0)
+			var p01 := Vector3(cos(a1) * r0, y0, sin(a1) * r0) + Vector3(lean0, 0, 0)
+			var p10 := Vector3(cos(a0) * r1, y1, sin(a0) * r1) + Vector3(lean1, 0, 0)
+			var p11 := Vector3(cos(a1) * r1, y1, sin(a1) * r1) + Vector3(lean1, 0, 0)
+			st.add_vertex(p00); st.add_vertex(p10); st.add_vertex(p01)
+			st.add_vertex(p01); st.add_vertex(p10); st.add_vertex(p11)
+	st.generate_normals()
+	var am := ArrayMesh.new()
+	st.commit(am)
+	var st2 := SurfaceTool.new()
+	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# fronds: 7 drooping blades from the crown
+	var frond := StandardMaterial3D.new()
+	frond.albedo_color = Color(0.13, 0.3, 0.1)
+	frond.roughness = 0.75
+	frond.cull_mode = StandardMaterial3D.CULL_DISABLED
+	st2.set_material(frond)
+	var top := Vector3(0.25, h, 0)
+	for f in range(7):
+		var ang := TAU * float(f) / 7.0 + 0.4
+		var d := Vector3(cos(ang), 0.0, sin(ang))
+		var w := Vector3(-sin(ang), 0.0, cos(ang)) * 0.16
+		var tip := top + d * 2.1 + Vector3.UP * 0.35 + Vector3.DOWN * 0.95
+		var midp := top + d * 1.05 + Vector3.UP * 0.5
+		st2.add_vertex(top - w * 0.4); st2.add_vertex(midp - w); st2.add_vertex(midp + w)
+		st2.add_vertex(top - w * 0.4); st2.add_vertex(midp + w); st2.add_vertex(top + w * 0.4)
+		st2.add_vertex(midp - w); st2.add_vertex(tip - w * 0.2); st2.add_vertex(tip + w * 0.2)
+		st2.add_vertex(midp - w); st2.add_vertex(tip + w * 0.2); st2.add_vertex(midp + w)
+	st2.generate_normals()
+	st2.commit(am)
+	return am
+
+func _scatter_palms(roads: Array) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 770313
+	# candidates: wide-road edges + motorway medians
+	var cand: Array[Vector3] = []
+	for r in roads:
+		var cls := String(r["cls"])
+		if cls not in ["primary", "secondary", "motorway", "trunk", "tertiary"]:
+			continue
+		var pts: PackedVector3Array = []
+		for p in r["pts"]:
+			pts.append(Vector3(p[0], 0.0, p[2]))
+		var hw := float(r["width"]) * 0.5
+		var acc := rng.randf() * 18.0
+		for i in range(pts.size() - 1):
+			var a: Vector3 = pts[i]
+			var b: Vector3 = pts[i + 1]
+			var seg := b - a
+			var L := seg.length()
+			if L < 4.0:
+				continue
+			seg = seg.normalized()
+			var side := seg.cross(Vector3.UP) * (hw + 2.2)
+			var t := fmod(acc, L)
+			while t < L:
+				var p := a + seg * t
+				if cls == "motorway" and rng.randf() < 0.5:
+					p = a + seg * t + seg.cross(Vector3.UP) * 0.8  # median
+				cand.append(p)
+				t += 16.0 + rng.randf() * 10.0
+			acc = t - L
+	if cand.is_empty():
+		return
+	# deterministic shuffle; bias ~half the budget to within 900 m of the
+	# chase spawn (bake origin) so the opening chase actually drives past palms
+	var near: Array[Vector3] = []
+	var far: Array[Vector3] = []
+	for p in cand:
+		if p.length() < 900.0:
+			near.append(p)
+		else:
+			far.append(p)
+	var mesh := _palm_mesh()
+	var shape := CylinderShape3D.new()
+	shape.radius = 0.2
+	shape.height = 4.6
+	var placed := 0
+	var limit := int(_t("palms_max", 420.0))
+	# interleave: shuffle both, take up to half the budget from near-spawn first
+	var picks: Array[Vector3] = []
+	for arr in [near, far]:
+		for i in range(arr.size() - 1, 0, -1):
+			var j := rng.randi() % (i + 1)
+			var tmp: Vector3 = arr[i]; arr[i] = arr[j]; arr[j] = tmp
+	for i in range(maxi(near.size(), far.size())):
+		if i < near.size() and picks.size() < limit / 2:
+			picks.append(near[i])
+		elif i < far.size():
+			picks.append(far[i])
+		if picks.size() >= limit:
+			break
+	for p in picks:
+		if placed >= limit:
+			break
+		if _blocked(p):
+			continue
+		var rb := RigidBody3D.new()
+		rb.mass = 90.0
+		rb.freeze = true          # planted; unfreezes on a real hit
+		rb.can_sleep = true
+		rb.contact_monitor = true
+		rb.max_contacts_reported = 4
+		rb.add_to_group("palm")
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		rb.add_child(mi)
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		cs.position = Vector3(0, 2.3, 0)
+		rb.add_child(cs)
+		rb.body_entered.connect(func(b: Node3D) -> void:
+			var v: Vector3 = (b as RigidBody3D).velocity if b is RigidBody3D else Vector3.ZERO
+			if v.length() > 7.0 and rb.freeze:
+				rb.freeze = false  # climp: the palm goes down mid-chase
+		)
+		add_child(rb)
+		rb.global_position = p
+		rb.rotate_y(rng.randf() * TAU)
+		var s := 0.85 + rng.randf() * 0.4
+		rb.scale = Vector3.ONE * s
+		placed += 1
+	if OS.has_environment("COPSLOP_DEBUG"):
+		print("[art] palms cand=%d placed=%d" % [cand.size(), placed])
+		var cnt := 0
+		for ch in get_children():
+			if ch is RigidBody3D and cnt < 8:
+				print("[art] palm at ", ch.global_position)
+				cnt += 1

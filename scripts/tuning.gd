@@ -1,0 +1,49 @@
+extends Resource
+## Cop Slop tunables (decision 16: every physics/stage/damage number lives here)
+
+# ---- stage ladder (decision 9: purely time-keyed; score IS time) ----
+@export var stages: Array = [
+	{"t": 0.0,   "pursuers": 2, "cutters": 0, "spikes": false},
+	{"t": 60.0,  "pursuers": 3, "cutters": 1, "spikes": false},
+	{"t": 150.0, "pursuers": 4, "cutters": 2, "spikes": true},
+	{"t": 240.0, "pursuers": 5, "cutters": 3, "spikes": true},
+]
+@export var creep_period := 90.0   # density creep every 90 s after the last stage
+@export var pursuer_max := 9
+
+# ---- damage: ONE scalar, floor-clamped, never repaired (decision 10) ----
+@export var impact_threshold := 5.0    # m/s delta-v before an impact counts
+@export var impact_per_ms := 2.2       # condition lost per m/s of impact
+@export var impact_hit_cap := 35.0     # one crash is never worse than this
+@export var top_speed_floor := 0.5     # condition 0 = 50% top speed (drivable wreck)
+@export var grip_full := 3.5
+@export var grip_wrecked := 2.1
+@export var wobble_below := 0.5        # condition fraction where wobble/pull starts
+@export var cond_thresholds: Array = [75.0, 50.0, 25.0]  # commentary cue points
+
+# ---- spike strips (decision 6: scripted phase event, not AI) ----
+@export var spike_interval := 26.0     # s between strip deployments (stage 3+)
+@export var spike_lead := 160.0        # m ahead on the player's projected path
+@export var spike_min_speed := 10.0    # m/s; no strips for a stopped player
+@export var spike_max_active := 2
+@export var strip_lifetime := 30.0
+@export var strip_width := 13.0
+@export var spike_damage := 38.0       # feeds the same scalar
+
+# ---- commentary taxonomy thresholds (decision 11) ----
+@export var offroad_dist := 16.0       # m from nearest road node => off-road event
+
+# ---- traffic (decision 12: obstacles sharing the cop pathfinding system) ----
+@export var traffic_count := 24
+@export var traffic_spawn_min := 150.0
+@export var traffic_spawn_max := 650.0
+@export var traffic_despawn := 1400.0
+@export var traffic_speed_factor := 0.9  # fraction of the graph edge speed limit
+
+# ---- art pass (decision 12: material-realistic "footage" look) ----
+@export var hdri := "kloofendal_48d_partly_cloudy_puresky"  # assets/hdri key
+@export var fog_density := 0.0012
+@export var grain := 0.05         # dashcam sensor grain
+@export var chroma := 0.0018      # lens chromatic aberration
+@export var vignette := 0.38
+@export var palms_max := 420      # destructible palm scatter budget

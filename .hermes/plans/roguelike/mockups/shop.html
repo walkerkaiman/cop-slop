@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html><head><style>
+.root { font-family: ui-monospace, monospace; color: var(--foreground); max-width: 900px; }
+.head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 18px; }
+.head h2 { margin: 0; letter-spacing: 4px; font-size: 20px; }
+.wallet { font-size: 20px; font-weight: 800; color: #7CFC9A; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.cat { border: 1px solid var(--border); background: var(--card); border-radius: 10px; padding: 14px; }
+.cat h3 { margin: 0 0 12px; letter-spacing: 2px; font-size: 13px; color: var(--muted-foreground); text-align: center; }
+.perk { border-radius: 8px; padding: 10px 10px; margin-bottom: 8px; border: 1px solid var(--border); position: relative; }
+.owned { background: rgba(124,252,154,.12); border-color: #7CFC9A; }
+.avail { border-color: var(--accent); cursor: pointer; }
+.locked { opacity: .38; }
+.perk b { display: block; font-size: 13px; }
+.perk span { font-size: 11px; color: var(--muted-foreground); display: block; margin-top: 3px; }
+.cost { position: absolute; top: 8px; right: 10px; font-size: 12px; color: #7CFC9A; }
+.locked .cost { color: var(--muted-foreground); }
+.chev { text-align: center; color: var(--muted-foreground); margin: -2px 0 6px; font-size: 11px; }
+.exit { margin-top: 18px; text-align: right; }
+.btn { padding: 10px 26px; border-radius: 8px; background: var(--accent); color: var(--card);
+  font-weight: 700; letter-spacing: 2px; cursor: pointer; border: 1px solid var(--accent); display: inline-block; }
+</style></head><body>
+<div class="root">
+  <div class="head"><h2>THE TREE — WHAT YOU BOY IS FOREVER</h2><span class="wallet">$412</span></div>
+  <div class="grid">
+    <div class="cat"><h3>ENGINE</h3>
+      <div class="perk owned"><span class="cost">owned</span><b>V8 SWAP</b><span>+12% top speed</span></div>
+      <div class="chev">&darr;</div>
+      <div class="perk avail"><span class="cost">$180</span><b>NITRO INJECTION</b><span>tap SHIFT — 3s boost, 15s cooldown</span></div>
+      <div class="chev">&darr;</div>
+      <div class="perk locked"><span class="cost">$600</span><b>FORGED INTERNALS</b><span>+25% top speed</span></div>
+    </div>
+    <div class="cat"><h3>HANDLING</h3>
+      <div class="perk owned"><span class="cost">owned</span><b>SPORT TIRES</b><span>+15% grip</span></div>
+      <div class="chev">&darr;</div>
+      <div class="perk locked"><span class="cost">$150</span><b>RACE SUSPENSION</b><span>+20% grip, less body roll</span></div>
+      <div class="chev">&darr;</div>
+      <div class="perk locked"><span class="cost">$520</span><b>ALL-WHEEL DRIVE</b><span>full grip even mid-turnstile</span></div>
+    </div>
+    <div class="cat"><h3>ARMOR</h3>
+      <div class="perk owned"><span class="cost">owned</span><b>REINFORCED BUMPER</b><span>crash damage -25%</span></div>
+      <div class="chev">&darr;</div>
+      <div class="perk locked"><span class="cost">$200</span><b>ROLL CAGE</b><span>big hits cost half</span></div>
+      <div class="chev">&darr;</div>
+      <div class="perk locked"><span class="cost">$640</span><b>RUN-FLATS</b><span>spikes slow you, not break you</span></div>
+    </div>
+    <div class="cat"><h3>GETAWAY</h3>
+      <div class="perk avail"><span class="cost">$120</span><b>LOUD PIPES, EARLY LEAD</b><span>first contact +3s later</span></div>
+      <div class="chev">&darr;</div>
+      <div class="perk locked"><span class="cost">$340</span><b>GREASE</b><span>box-in window 3s &rarr; 2s</span></div>
+      <div class="chev">&darr;</div>
+      <div class="perk locked"><span class="cost">$800</span><b>GHOST RUN</b><span>one free escape: bust bails you once per run</span></div>
+    </div>
+  </div>
+  <div class="exit"><span class="btn">GO RACING &raquo;</span></div>
+</div>
+</body></html>

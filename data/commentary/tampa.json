@@ -1,0 +1,21 @@
+{
+  "events": {
+    "race_start":    {"channel": "host", "lines": ["alright {city}, buckle up, this thing is LIVE", "we are ON AIR in {city}, try not to embarrass yourself"]},
+    "speed_100":     {"channel": "dispatch", "lines": ["he's done a hundred, he's done a hundred", "one hundred flat, radar says one hundred"]},
+    "speed_120":     {"channel": "dispatch", "lines": ["he's reached one twenty, he's reached one twenty", "one twenty through {city}, copy that"]},
+    "speed_140":     {"channel": "host", "lines": ["somebody get this man a lawyer", "oh he is CERTIFIED now"]},
+    "speed_160":     {"channel": "dispatch", "lines": ["radar just gave up, we lost him on radar", "one sixty, is anyone ELSE seeing one sixty"]},
+    "offroad":       {"channel": "host", "lines": ["he's off the ROAD, what is he doing", "parking lot hero, the lawn is not a highway"]},
+    "spike_hit":     {"channel": "dispatch", "lines": ["spikes deployed, spikes HIT, we got flats", "he's on the rims now, he's on the rims"]},
+    "big_crash":     {"channel": "host", "lines": ["OW, that one hurt me personally", "somebody's insurance is Crying tonight"]},
+    "pit_attempt":   {"channel": "dispatch", "lines": ["they're trying the PIT, they're going for the PIT", "two on his six attempting to spin him"]},
+    "boxin_close":   {"channel": "host", "lines": ["they're closing the net, keep MOVING", "two cruisers boxing him in, this is getting tight"]},
+    "stage_1":       {"channel": "dispatch", "lines": ["additional units requested, we're escalating", "all available units to {city}, suspect is running"]},
+    "stage_2":       {"channel": "dispatch", "lines": ["we've got spike units inbound, copy spike units", "they're setting strips up ahead, he doesn't know"]},
+    "stage_3":       {"channel": "host", "lines": ["the WHOLE city is after this man", "there is a cruiser on every corner, this is cinema"]},
+    "cond_75":       {"channel": "host", "lines": ["she's losing parts, I can see parts", "whatever that was, it was not the right move"]},
+    "cond_50":       {"channel": "dispatch", "lines": ["suspect vehicle is smoking, suspect vehicle is smoking", "he's leaking EVERYTHING, fluids everywhere"]},
+    "cond_25":       {"channel": "host", "lines": ["that car is 20% vibes at this point", "this man is driving a shopping cart now"]},
+    "bust":          {"channel": "host", "lines": ["and that, ladies and gentlemen, is a wrap", "he's DONE, they got him, show's over in {city}"]}
+  }
+}

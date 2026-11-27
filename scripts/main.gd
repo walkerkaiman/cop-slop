@@ -1,0 +1,837 @@
+extends Node3D
+## Greybox main: loads city, spawns arcade car + chase cam, HUD speed/time.
+
+@export_dir var city_dir := "res://data/cities/tampa"
+
+const PoliceDirectorScript := preload("res://scripts/police_director.gd")
+const TrafficDirectorScript := preload("res://scripts/traffic_director.gd")
+const TuningScript := preload("res://scripts/tuning.gd")
+const ArtScript := preload("res://scripts/art.gd")
+
+var tuning: Resource
+var car: VehicleBody3D
+var chase_cam: Camera3D
+var hud: Label
+var subs_label: Label
+var commentary: Node
+var CommentaryScript := preload("res://scripts/commentary.gd")
+# commentary taxonomy state (decision 11)
+const SPEED_MILESTONES_MPH := [100, 120, 140, 160]
+var _milestone_i := 0
+var _offroad_check := 0.0
+var _offroad_for := 0.0
+var _offroad_armed := true
+var _boxin_armed := true
+var police: Node3D
+var traffic: Node3D
+var survived := 0.0
+var caught := false
+var box_timer := 0.0
+var busted_t := 0.0
+var _shot := false
+var _shot_frames := 0
+# decision 10: ONE damage scalar. Hidden second clock, no HUD bar —
+# smoke/sparks/wobble are the gauge. Never repaired.
+var condition := 100.0
+var _prev_v := Vector3.ZERO
+var _smoke: GPUParticles3D
+var _sparks: GPUParticles3D
+
+func _ready() -> void:
+	_shot = "--shot" in OS.get_cmdline_user_args()
+	_debug_on = OS.has_environment("COPSLOP_DEBUG")
+	tuning = TuningScript.new()
+	ArtScript.build_environment(self, tuning)
+	var loader := CityLoaderScript.new()
+	loader.city_dir = city_dir
+	loader.tuning = tuning
+	add_child(loader)
+	_spawn_car()
+	ArtScript.attach_post(chase_cam, tuning)
+	_spawn_police()
+	_build_hud()
+	if not OS.has_environment("COPSLOP_QUIET"):
+		_setup_engine_audio()
+		_setup_chase_siren()
+
+var CityLoaderScript := preload("res://scripts/city_loader.gd")
+
+func _spawn_car() -> void:
+	car = VehicleBody3D.new()
+	car.mass = 1500.0
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(2.0, 0.9, 4.4)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.85, 0.15, 0.1)
+	mi.material_override = mat
+	car.add_child(mi)
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.0, 0.9, 4.4)
+	col.shape = box
+	car.add_child(col)
+	# impact damage source: new contacts (body_entered, the Godot-4 replacement
+	# for 3.x contact_report) + delta-v across the physics step
+	car.max_contacts_reported = 6
+	car.contact_monitor = true
+	car.body_entered.connect(_on_impact_body)
+	_smoke = _make_smoke()
+	car.add_child(_smoke)
+	_sparks = _make_sparks()
+	car.add_child(_sparks)
+	# wheels: front steer, rear drive — arcade suspension numbers
+	for cfg in [
+		{"pos": Vector3(-0.9, -0.35, -1.4), "steer": true,  "drive": false},
+		{"pos": Vector3( 0.9, -0.35, -1.4), "steer": true,  "drive": false},
+		{"pos": Vector3(-0.9, -0.35,  1.4), "steer": false, "drive": true},
+		{"pos": Vector3( 0.9, -0.35,  1.4), "steer": false, "drive": true},
+	]:
+		var w := VehicleWheel3D.new()
+		w.position = cfg["pos"]
+		w.wheel_radius = 0.42
+		w.wheel_rest_length = 0.28
+		w.wheel_friction_slip = 3.5   # fat arcade grip
+		w.suspension_stiffness = 65.0
+		w.suspension_travel = 0.35
+		w.damping_compression = 12.0
+		w.damping_relaxation = 10.0
+		# Godot 4.7 (Jolt): POSITIVE engine_force drives the body toward
+		# +basis.z — the OPPOSITE of the -Z-forward convention everything
+		# else (camera, fwd math) assumes. Negate so W = forward.
+		w.engine_force = (-6200.0 if cfg["drive"] else 0.0)
+		w.use_as_steering = cfg["steer"]
+		w.use_as_traction = cfg["drive"]
+		w.steering = 0.0
+		var wm := CylinderMesh.new()
+		wm.height = 0.34
+		wm.top_radius = 0.42
+		wm.bottom_radius = 0.42
+		var wmi := MeshInstance3D.new()
+		wmi.mesh = wm
+		# axle along X — the wheel node spins about its local X; a cylinder's
+		# default Y axis must be rotated by Z, not X (X puts the disc facing
+		# forward like a tumbling barrel)
+		wmi.rotation.z = PI / 2
+		w.add_child(wmi)
+		car.add_child(w)
+	# spawn on the road-graph node nearest the bake origin, at street level
+	add_child(car)
+	car.global_position = _spawn_pos() + Vector3.UP * 1.2
+	# chase cam
+	var arm := SpringArm3D.new()
+	arm.spring_length = 7.5
+	arm.margin = 0.4
+	chase_cam = Camera3D.new()
+	chase_cam.current = true
+	arm.add_child(chase_cam)
+	add_child(arm)
+
+func _spawn_pos() -> Vector3:
+	var g: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(city_dir + "/road_graph.json"))
+	if g.is_empty():
+		return Vector3.ZERO
+	var best := Vector3.ZERO
+	var best_d := 1e18
+	for key in g["nodes"]:
+		var n: Array = g["nodes"][key]
+		if n[2] != 0.0:
+			continue  # street level only
+		var d := Vector2(n[0], n[1]).length()
+		if d < best_d:
+			best_d = d
+			best = Vector3(n[0], n[2], n[1])
+	return best
+
+func _spawn_police() -> void:
+	police = PoliceDirectorScript.new()
+	police.tuning = tuning
+	add_child(police)
+	if not police.setup(car, city_dir, self):
+		police = null
+		return
+	# traffic shares the graph cops built (decision 12), obstacles not enemies
+	traffic = TrafficDirectorScript.new()
+	traffic.tuning = tuning
+	add_child(traffic)
+	traffic.setup(car, police.graph)
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	hud = Label.new()
+	hud.position = Vector2(24, 20)
+	hud.add_theme_font_size_override("font_size", 22)
+	layer.add_child(hud)
+	# commentary subtitle strip (decision 11); doubles as the audio-stand-in
+	subs_label = Label.new()
+	subs_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	subs_label.offset_top = -74.0
+	subs_label.offset_bottom = -30.0
+	subs_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subs_label.add_theme_font_size_override("font_size", 26)
+	layer.add_child(subs_label)
+	add_child(layer)
+	commentary = CommentaryScript.new()
+	commentary.name = "Commentary"
+	add_child(commentary)
+	commentary.load_city(city_dir)
+	commentary.hud = subs_label
+	commentary.post("race_start")
+
+func _physics_process(dt: float) -> void:
+	if caught:
+		_busted_update(dt)
+		return
+	_prev_v = car.linear_velocity  # contact_report fires after the step
+	survived += dt
+	if OS.has_environment("COPSLOP_DEBUG") and fmod(survived, 5.0) < dt:
+		print("t=%.1f phys_frames=%d group_cops=%d traffic=%d cond=%.0f car_y=%.1f" % [survived, Engine.get_physics_frames(), get_tree().get_nodes_in_group("cops").size(), get_tree().get_nodes_in_group("carpool").size() - get_tree().get_nodes_in_group("cops").size(), condition, car.global_position.y])
+	_update_damage_visuals()
+	_commentary_checks(dt)
+	_drive(dt)
+	_check_recovery(dt)
+	_chase_siren_update()
+	_update_cam(dt)
+	_check_box_in(dt)
+	if _debug_on and OS.has_environment("COPSLOP_BUST_AT") and survived >= float(OS.get_environment("COPSLOP_BUST_AT")):
+		_bust()  # setpiece/roast probe hook
+	if not caught:
+		_update_hud()
+	if _shot or OS.has_environment("COPSLOP_AUTO"):
+		_shot_frames += 1
+		if _shot_frames == 60 and not OS.has_environment("COPSLOP_SHOT_IDLE"):
+			Input.action_press("throttle")
+		if OS.has_environment("COPSLOP_AUTO") and not OS.has_environment("COPSLOP_SHOT_IDLE"):
+			_auto_drive(dt)
+		var shot_frame := -1
+		var shot_frames: Array = []
+		if OS.has_environment("COPSLOP_SHOT_FRAMES"):
+			for s in OS.get_environment("COPSLOP_SHOT_FRAMES").split(","):
+				shot_frames.append(int(s))
+		elif OS.has_environment("COPSLOP_SHOT_FRAME"):
+			shot_frame = int(OS.get_environment("COPSLOP_SHOT_FRAME"))
+		else:
+			shot_frame = 200
+		if OS.has_environment("COPSLOP_CONE") and _shot_frames % 30 == 0:
+			var fwd := -car.global_basis.z
+			var hits: Array = []
+			for p in get_tree().get_nodes_in_group("palm"):
+				var rel: Vector3 = (p as Node3D).global_position - car.global_position
+				var along := rel.dot(fwd)
+				if along > 15.0 and along < 80.0 and rel.cross(fwd).length() < 12.0:
+					hits.append([int(along), int(rel.cross(fwd).length())])
+			if not hits.is_empty():
+				print("[cone] frame=%d palms=%s" % [_shot_frames, str(hits)])
+		var capture := false
+		var cap_path := "/tmp/cop_slop_shot.png"
+		var cap_last := false
+		if _shot and _shot_frames == shot_frame:
+			capture = true
+			cap_last = true
+		if _shot and not shot_frames.is_empty() and _shot_frames in shot_frames:
+			capture = true
+			cap_path = "/tmp/cop_slop_shot_%d.png" % _shot_frames
+			cap_last = _shot_frames == shot_frames.max()
+		if capture:
+			if _debug_on:
+				var ps := get_tree().get_nodes_in_group("palm")
+				var dmin := 1e9
+				var np: Node = null
+				for p in ps:
+					var d := (p as Node3D).global_position.distance_to(car.global_position)
+					if d < dmin:
+						dmin = d
+						np = p
+				print("[dbg] palms=%d nearest=%.0f at=%s fwd=%s car=%s" % [ps.size(), dmin, str((np as Node3D).global_position), str(-car.global_basis.z), str(car.global_position)])
+			else:
+				print("[shot] frame=%d car=%s" % [_shot_frames, str(car.global_position)])
+			var img := get_viewport().get_texture().get_image()
+			img.save_png(cap_path)
+			if cap_last:
+				get_tree().quit()
+
+func _drive(_dt: float) -> void:
+	var throttle := Input.get_axis("brake", "throttle")
+	var steer := Input.get_axis("steer_right", "steer_left")
+	var hb := Input.is_action_pressed("handbrake")
+	# condition degradation (decision 10): one curve sags top speed + grip;
+	# top speed is floor-clamped at ~50% so a wreck stays drivable
+	var c01 := condition / 100.0
+	var speed_factor := lerpf(float(tuning.top_speed_floor), 1.0, c01)
+	var taper_start := 65.0 * speed_factor
+	var fwd := -car.global_transform.basis.z
+	var speed_fwd := car.linear_velocity.dot(fwd)
+	var slip := lerpf(float(tuning.grip_wrecked), float(tuning.grip_full), c01)
+	for w in _wheels():
+		var eff := throttle
+		if speed_fwd > taper_start and throttle > 0.0:  # ~145 mph taper at full health
+			eff = throttle * clampf(1.0 - (speed_fwd - taper_start) / (25.0 * speed_factor), 0.0, 1.0)
+		# see _spawn_car: negate for -Z-forward (Jolt sign convention)
+		w.engine_force = (-6200.0 if w.use_as_traction else 0.0) * eff
+		w.wheel_friction_slip = slip
+		if w.use_as_steering:
+			# snappy steering, less bite at speed
+			var grip := clampf(1.0 - absf(speed_fwd) / 140.0, 0.35, 1.0)
+			w.steering = steer * 0.62 * grip
+			# below half condition: wobble + a permanent pull (visuals + feel)
+			if c01 < float(tuning.wobble_below) and absf(speed_fwd) > 5.0:
+				var wreck := (float(tuning.wobble_below) - c01) / float(tuning.wobble_below)
+				w.steering += sin(survived * 11.0) * 0.05 * wreck + 0.02 * wreck
+		if hb:
+			w.brake = 3.2
+		elif absf(throttle) < 0.01:
+			w.brake = 0.35
+		else:
+			w.brake = 0.0
+	_engine_tick(speed_fwd, throttle)
+
+## Headless/debug autopilot: follows the road graph ahead of the car. Used by
+## COPSLOP_AUTO runs and visual shots so probes see REAL chase driving
+## (spikes crossed, cops boxing in) instead of a wall-scraper.
+var _auto_path: Array = []
+var _auto_tick := 0.0
+
+func _auto_drive(dt: float) -> void:
+	if police == null:
+		return
+	var g: RefCounted = police.graph
+	_auto_tick -= dt
+	var fwd := -car.global_transform.basis.z
+	if _auto_tick <= 0.0 or _auto_path.is_empty():
+		_auto_tick = 0.7
+		var p := car.global_position
+		var a: String = g.nearest(p, p.y)
+		var b: String = g.nearest(p + fwd * 400.0, p.y)
+		_auto_path = g.astar(a, b, 6000)
+	if _auto_path.size() < 2:
+		return
+	# waypoint a couple of nodes ahead (or ~120 m down, whichever is further)
+	var wi := 1
+	var acc := 0.0
+	while wi < _auto_path.size() - 1 and acc < 120.0:
+		acc += g.pos(_auto_path[wi]).distance_to(g.pos(_auto_path[wi - 1]))
+		wi += 1
+	var tgt: Vector3 = g.pos(_auto_path[wi])
+	var want := tgt - car.global_position
+	want.y = 0.0
+	if want.length() < 1.0:
+		return
+	var err := want.normalized().cross(fwd).y  # + = target left of heading
+	if err > 0.08:
+		Input.action_press("steer_left")
+		Input.action_release("steer_right")
+	elif err < -0.08:
+		Input.action_press("steer_right")
+		Input.action_release("steer_left")
+	else:
+		Input.action_release("steer_left")
+		Input.action_release("steer_right")
+	# ease off into hard corners
+	if absf(err) > 0.9:
+		Input.action_press("brake")
+	else:
+		Input.action_release("brake")
+	# a desperate driver slams the brakes when the net closes (2+ cops in
+	# 35 m), AND stops for a cutter blocking the road ahead — both are what
+	# a human does, and both must happen ON THE ROAD or the box never forms.
+	var closing := 0
+	var blocker_ahead := false
+	var fwd_now := -car.global_transform.basis.z
+	for c in get_tree().get_nodes_in_group("cops"):
+		if not (c is Node3D):
+			continue
+		var off := (c as Node3D).global_position - car.global_position
+		if car.global_position.distance_to((c as Node3D).global_position) < 35.0:
+			closing += 1
+		if str((c as Node3D).get("role")) == "cutter" \
+				and off.length() < 320.0 and off.normalized().dot(fwd_now) > 0.5:
+			blocker_ahead = true  # 320 m = stop distance from ~70 m/s IN LANE
+	if closing >= 2 or blocker_ahead:
+		Input.action_release("throttle")
+		Input.action_press("brake")
+	# the autopilot models a human chase ~45 m/s, not a speedrunner: a probe
+	# that outruns every cop measures nothing about the box-in mechanics.
+	var v_now := car.linear_velocity.length()
+	if v_now > 45.0:
+		Input.action_release("throttle")
+	elif v_now < 42.0 and closing < 2 and not blocker_ahead:
+		Input.action_press("throttle")
+
+
+func _wheels() -> Array:
+	var out: Array = []
+	for c in car.get_children():
+		if c is VehicleWheel3D:
+			out.append(c)
+	return out
+
+func _update_cam(_dt: float) -> void:
+	var arm := chase_cam.get_parent() as SpringArm3D
+	# position tracks rigidly — a lagging lerp puts the car out of frame at
+	# high speed (verified at 162 mph); only the yaw is smoothed
+	arm.global_position = car.global_position + Vector3.UP * 1.6
+	# yaw follows car heading, smoothed
+	var yaw := car.global_rotation.y
+	var cur := arm.rotation.y
+	var diff := wrapf(yaw - cur, -PI, PI)
+	arm.rotation.y = cur + diff * (1.0 - exp(-4.0 * _dt))
+
+func _update_hud() -> void:
+	var mph := car.linear_velocity.length() * 2.23694
+	stats["seconds"] = survived
+	stats["top_mph"] = maxf(float(stats["top_mph"]), mph)
+	var m := int(survived) / 60
+	var s := int(survived) % 60
+	var cops_n := get_tree().get_nodes_in_group("cops").size()
+	var txt := "%d mph    %d:%02d    coppers: %d" % [mph, m, s, cops_n]
+	if box_timer > 0.0:
+		txt += "    BOXED %d%%" % int(box_timer / BOX_IN_SECONDS * 100.0)
+	hud.text = txt
+
+# ---------- condition damage (decision 10: ONE scalar, floor-clamped) ----------
+
+## Single entry point for all damage (crash impacts + spike strips).
+func apply_damage(amount: float, source: String) -> void:
+	if caught or amount <= 0.0:
+		return
+	var before := condition
+	condition = maxf(0.0, condition - amount)
+	if source == "spikes":
+		stats["spike_hits"] = int(stats["spike_hits"]) + 1
+	else:
+		stats["crashes"] = int(stats["crashes"]) + 1
+	if _debug_on:
+		print("[dmg] %s -%.1f -> %.0f" % [source, amount, condition])
+	# condition thresholds are commentary cue points (decision 11)
+	for th in tuning.cond_thresholds:
+		if before > float(th) and condition <= float(th):
+			print("[event] cond_below=%d" % int(th))
+			if commentary != null:
+				commentary.post("cond_%d" % int(th), {}, true)
+	if commentary != null:
+		if source == "spikes":
+			commentary.post("spike_hit", {}, true)
+		elif amount >= 20.0:
+			commentary.post("big_crash")
+
+
+var _debug_on := false
+
+
+## Impact damage: delta-v across the physics step when a NEW body contact
+## begins. Scraperubbing stays under the threshold; real crashes cost condition.
+func _on_impact_body(body: Node) -> void:
+	if caught:
+		return
+	var v := car.linear_velocity
+	var dv := Vector2(_prev_v.x - v.x, _prev_v.z - v.z).length()
+	var over := dv - float(tuning.impact_threshold)
+	if over <= 0.0:
+		return
+	if commentary != null and dv >= 10.0 and body is Node3D and (body as Node3D).is_in_group("cops"):
+		commentary.post("pit_attempt", {}, true)  # cop-initiated hard hit = PIT
+	apply_damage(minf(over * float(tuning.impact_per_ms), float(tuning.impact_hit_cap)), "impact")
+
+
+## Visual gauge instead of a HUD bar: light smoke -> heavy smoke -> sparks.
+func _update_damage_visuals() -> void:
+	var c01 := condition / 100.0
+	if c01 >= 0.95:
+		_smoke.emitting = false  # amount=0 is illegal; toggle emitting instead
+	else:
+		_smoke.emitting = true
+		_smoke.amount = int(lerpf(8.0, 140.0, 1.0 - c01))
+	_sparks.visible = c01 < 0.3
+
+
+func _make_smoke() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 8  # min legal; _update_damage_visuals toggles emitting
+	p.emitting = false
+	p.lifetime = 1.8
+	p.preprocess = 0.6
+	var proc := ParticleProcessMaterial.new()
+	proc.direction = Vector3(0.0, 1.0, 0.0)
+	proc.spread = 25.0
+	proc.initial_velocity_min = 1.2
+	proc.initial_velocity_max = 3.0
+	proc.gravity = Vector3.ZERO
+	p.process_material = proc
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.3, 0.3, 0.3)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.25, 0.25, 0.27)
+	mat.emission_enabled = true
+	mat.emission = Color(0.18, 0.18, 0.2)
+	bm.material = mat
+	p.draw_pass_1 = bm
+	p.position = Vector3(0.0, 0.5, 2.2)
+	p.visibility_aabb = AABB(Vector3(-6, -3, -6), Vector3(12, 12, 12))
+	return p
+
+
+func _make_sparks() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.amount = 26
+	p.lifetime = 0.5
+	var proc := ParticleProcessMaterial.new()
+	proc.direction = Vector3(0.0, 0.6, 1.0)
+	proc.spread = 60.0
+	proc.initial_velocity_min = 4.0
+	proc.initial_velocity_max = 9.0
+	proc.gravity = Vector3(0.0, -18.0, 0.0)
+	p.process_material = proc
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.09, 0.09, 0.09)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.6, 0.1)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.55, 0.05)
+	mat.emission_energy_multiplier = 4.0
+	bm.material = mat
+	p.draw_pass_1 = bm
+	p.position = Vector3(0.0, 0.1, 2.0)
+	p.visible = false
+	return p
+
+
+# ---------- box-in timer (decision 7: the ONE bust condition) ----------
+
+const BOX_IN_RADIUS := 15.0
+const BOX_IN_SPEED_MPH := 15.0
+const BOX_IN_SECONDS := 3.0
+
+## Commentary taxonomy emitters owned by the player side: speed milestones
+## and the off-road asymmetry (player may leave the road; cops may not).
+func _commentary_checks(dt: float) -> void:
+	if commentary == null:
+		return
+	var mph := car.linear_velocity.length() * 2.23694
+	if _milestone_i < SPEED_MILESTONES_MPH.size() and mph >= float(SPEED_MILESTONES_MPH[_milestone_i]):
+		commentary.post("speed_%d" % SPEED_MILESTONES_MPH[_milestone_i], {}, true)
+		_milestone_i += 1
+	_offroad_check -= dt
+	if _offroad_check > 0.0 or police == null:
+		return
+	_offroad_check = 0.5
+	var g: RefCounted = police.graph
+	var nk: String = g.nearest(car.global_position, car.global_position.y)
+	var d: float = g.pos(nk).distance_to(car.global_position)
+	if d > float(tuning.offroad_dist):
+		_offroad_for += 0.5
+		if _offroad_for >= 2.0 and _offroad_armed:
+			_offroad_armed = false
+			commentary.post("offroad")
+	else:
+		_offroad_for = 0.0
+		_offroad_armed = true
+
+
+func _check_box_in(dt: float) -> void:
+	var n := 0
+	var r2 := BOX_IN_RADIUS * BOX_IN_RADIUS
+	for c in get_tree().get_nodes_in_group("cops"):
+		if not (c is Node3D):
+			continue
+		var d := car.global_position - (c as Node3D).global_position
+		if d.x * d.x + d.z * d.z < r2:
+			n += 1
+	var mph := car.linear_velocity.length() * 2.23694
+	if n >= 2 and mph < BOX_IN_SPEED_MPH:
+		box_timer += dt
+		if box_timer >= 0.7 and _boxin_armed:
+			_boxin_armed = false
+			commentary.post("boxin_close")
+		if box_timer >= BOX_IN_SECONDS:
+			_bust()
+	else:
+		# breaking speed or escaping the box bleeds the timer (comeback mechanic)
+		box_timer = maxf(0.0, box_timer - dt * 1.5)
+		if box_timer <= 0.0:
+			_boxin_armed = true
+
+func _bust() -> void:
+	print("[bust] fired survived=", survived)
+	caught = true
+	stats["bust_mph"] = car.linear_velocity.length() * 2.23694
+	stats["cops"] = get_tree().get_nodes_in_group("cops").size()
+	if commentary != null:
+		commentary.post("bust", {"seconds": int(survived)}, true)
+	busted_t = 0.0
+	box_timer = 0.0
+	car.freeze = true
+	if police:
+		police.freeze_all()
+	if traffic:
+		traffic.freeze_all()
+	_play_siren()
+	if _eng_player != null:
+		_eng_player.volume_db = -40.0  # car is impounded; engine off
+	if _siren_pl != null:
+		_siren_pl.stop()  # chase wail gives way to the bust wail
+	_show_busted_card()
+	_rip_out_setpiece()
+	if roast == null:
+		# start roast immediately; it lands over the card whenever it lands
+		roast = RoastScript.new()
+		roast.city = city_dir.trim_suffix("/").get_file()
+		add_child(roast)
+	roast.label = _bust_roast_label
+	roast.run(stats)
+	if OS.has_environment("COPSLOP_DEBUG"):
+		print("BUSTED at t=%.1fs" % survived)
+
+# ---------- step 7: rip-out setpiece + live roast ----------
+
+const BustSetpieceScript := preload("res://scripts/bust_setpiece.gd")
+const RoastScript := preload("res://scripts/roast.gd")
+
+# run stats feeding the live roast (decision 11 exception)
+var stats := {"seconds": 0.0, "top_mph": 0.0, "bust_mph": 0.0, "condition": 100.0,
+	"spike_hits": 0, "crashes": 0, "cops": 0}
+var roast: Node
+var _bust_roast_label: Label
+var _bust_fade: ColorRect
+var _bust_frames := 0
+
+func _rip_out_setpiece() -> void:
+	# pawns come out of the two nearest boxed-in cop cars (decision 8)
+	var near: Array = []
+	near.append_array(get_tree().get_nodes_in_group("cops"))
+	near.sort_custom(func(a, b): return car.global_position.distance_squared_to(a.global_position) < car.global_position.distance_squared_to(b.global_position))
+	var setpiece: Node3D = BustSetpieceScript.new()
+	add_child(setpiece)
+	setpiece.setup(car, near.slice(0, 2), self)
+
+func _bust_overlay() -> void:
+	var layer := get_node("BustLayer") as CanvasLayer
+	_bust_fade = ColorRect.new()
+	_bust_fade.color = Color(0, 0, 0, 0)
+	_bust_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_bust_fade)
+	_bust_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.move_child(_bust_fade, 0)  # fade UNDER the title card
+	_bust_roast_label = Label.new()
+	_bust_roast_label.text = ""
+	_bust_roast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_bust_roast_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_bust_roast_label.offset_left = 140.0
+	_bust_roast_label.offset_right = -140.0
+	_bust_roast_label.offset_top = -245.0
+	_bust_roast_label.offset_bottom = -125.0
+	_bust_roast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bust_roast_label.add_theme_font_size_override("font_size", 30)
+	_bust_roast_label.add_theme_color_override("font_color", Color(0.95, 0.9, 0.7))
+	layer.add_child(_bust_roast_label)
+
+func _busted_update(dt: float) -> void:
+	if busted_t == 0.0:
+		print("[bust] setpiece starting; group_cops=", get_tree().get_nodes_in_group("cops").size())
+	# world frozen; cam dollies in + slow orbit, scene fades behind the card
+	busted_t += dt
+	var arm := chase_cam.get_parent() as SpringArm3D
+	if arm != null:
+		var k := clampf(busted_t / 2.5, 0.0, 1.0)
+		arm.spring_length = lerpf(7.5, 5.5, k)
+		arm.rotation.x = lerpf(arm.rotation.x, -0.35, 1.0 - exp(-2.0 * dt))
+		# one arc onto the driver side to frame the rip-out tableau, then hold
+		# (an endless orbit lands the camera at random angles vs the staging)
+		if busted_t < 3.2:
+			var want := car.global_rotation.y + PI / 2.0
+			arm.rotation.y += wrapf(want - arm.rotation.y, -PI, PI) * (1.0 - exp(-1.6 * dt))
+	if _bust_fade != null:
+		_bust_fade.color.a = 0.38 * clampf(busted_t / 2.5, 0.0, 1.0)
+	# shot hook for POST-bust frames (the setpiece): pre-bust _shot_frames
+	# froze at bust, so count a second clock here — fixes the "planned shot
+	# frame never fires after a bust" hang from the old gotcha.
+	_bust_frames += 1
+	if _shot:
+		var bf := 210
+		if OS.has_environment("COPSLOP_SHOT_BUST_FRAME"):
+			bf = int(OS.get_environment("COPSLOP_SHOT_BUST_FRAME"))
+		if _bust_frames == bf:
+			var img := get_viewport().get_texture().get_image()
+			img.save_png("/tmp/cop_slop_shot.png")
+			get_tree().quit()
+
+func _exit_tree() -> void:
+	if OS.has_environment("COPSLOP_DEBUG"):
+		print("[dbg] main exiting at survived=%.1f phys=%d proc=%d caught=%s" % [survived, Engine.get_physics_frames(), Engine.get_process_frames(), caught])
+
+func _unhandled_input(event: InputEvent) -> void:
+	if caught and event.is_action_pressed("restart"):
+		get_tree().reload_current_scene()
+	elif not caught and event.is_action_pressed("restart"):
+		_reseat_car()  # mid-run R = drop back onto the nearest road node
+
+func _show_busted_card() -> void:
+	var layer := get_node_or_null("BustLayer") as CanvasLayer
+	if layer == null:
+		layer = CanvasLayer.new()
+		layer.name = "BustLayer"
+		add_child(layer)
+	var big := Label.new()
+	big.text = "BUSTED"
+	big.set_anchors_preset(Control.PRESET_FULL_RECT)
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	big.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	big.offset_top = 80.0
+	big.add_theme_font_size_override("font_size", 120)
+	big.add_theme_color_override("font_color", Color(0.92, 0.12, 0.1))
+	layer.add_child(big)
+	hud.text = ""  # strip the live HUD off the end card
+	var m := int(survived) / 60
+	var s := int(survived) % 60
+	var sub := Label.new()
+	sub.text = "survived %d:%02d    press R to run it back" % [m, s]
+	sub.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	sub.offset_top = -95.0
+	sub.offset_bottom = -55.0
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 28)
+	layer.add_child(sub)
+	_bust_overlay()
+
+# ---------- playtest fixes 2026-11-27: crash recovery + live audio ----------
+
+var _reseat_t := 0.0
+
+## Upside-down or sunk cars are unrecoverable in arcade land: after 1.5 s
+#  of that state, drop the car back upright on the nearest graph node.
+func _check_recovery(dt: float) -> void:
+	var flipped := car.global_transform.basis.y.y < -0.2
+	var sunk := car.global_position.y < 0.4
+	if flipped or sunk:
+		_reseat_t += dt
+		if _reseat_t > 1.5:
+			_reseat_car()
+	else:
+		_reseat_t = 0.0
+
+func _reseat_car() -> void:
+	_reseat_t = 0.0
+	var pos := car.global_position
+	var yaw := car.global_rotation.y
+	if police != null:
+		var g: RefCounted = police.graph
+		var nk: String = g.nearest(pos, pos.y)
+		if nk != "":
+			var np: Vector3 = g.pos(nk)
+			var best_d := 1e18
+			for key in g.nodes:
+				if key == nk:
+					continue
+				var d: float = g.pos(key).distance_to(np)
+				if d > 8.0 and d < best_d:
+					best_d = d
+					var dirv: Vector3 = g.pos(key) - np
+					dirv.y = 0.0
+					if dirv.length_squared() > 0.01:
+						yaw = atan2(-dirv.x, -dirv.z)  # -basis.z faces dirv
+			car.global_position = np + Vector3.UP * 1.2
+	car.global_rotation = Vector3(0.0, yaw, 0.0)
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	condition = maxf(0.0, condition - 4.0)  # arcade reseat penalty
+
+var _eng_pb: AudioStreamGeneratorPlayback = null
+var _eng_player: AudioStreamPlayer = null
+var _eng_phase := 0.0
+
+func _setup_engine_audio() -> void:
+	var s := AudioStreamGenerator.new()
+	s.mix_rate = 22050.0
+	s.buffer_length = 0.15
+	var pl := AudioStreamPlayer.new()
+	pl.stream = s
+	pl.volume_db = -9.0
+	add_child(pl)
+	pl.play()
+	_eng_player = pl
+	_eng_pb = pl.get_stream_playback() as AudioStreamGeneratorPlayback
+
+## Motor-y hum: fundamental tracks speed (RPM proxy) + 2nd/3rd harmonics.
+func _engine_tick(speed_fwd: float, throttle: float) -> void:
+	if _eng_pb == null:
+		return
+	var freq := 46.0 + absf(speed_fwd) * 3.4 + (16.0 if throttle > 0.05 else 0.0)
+	var avail := _eng_pb.get_frames_available()
+	if avail <= 0:
+		return
+	var cap := mini(avail, 1600)
+	for i in cap:
+		_eng_phase = fmod(_eng_phase + freq / 22050.0, 1.0)
+		var v := sin(_eng_phase * TAU) * 0.5 + sin(_eng_phase * 2.0 * TAU) * 0.22 + sin(_eng_phase * 3.0 * TAU) * 0.09
+		var s := clampf(v, -1.0, 1.0)
+		_eng_pb.push_frame(Vector2(s, s))
+
+var _siren_pl: AudioStreamPlayer = null
+
+func _synth_siren_wav(dur: float) -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate * dur)
+	var bytes := PackedByteArray()
+	bytes.resize(n * 2)
+	for i in n:
+		var t := float(i) / rate
+		var f := lerpf(480.0, 1100.0, absf(sin(t * PI * 1.1)))
+		var s := sin(TAU * f * t) * 0.5 + sin(TAU * f * 1.5 * t) * 0.2
+		bytes.encode_s16(i * 2, int(clampf(s, -1.0, 1.0) * 32000.0))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = rate
+	stream.data = bytes
+	return stream
+
+## Chase wail: always looping, volume rides nearest-cop distance so the
+## siren swells as the net closes in.
+func _setup_chase_siren() -> void:
+	var stream := _synth_siren_wav(2.0)
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_begin = 0
+	stream.loop_end = stream.data.size() / 2
+	_siren_pl = AudioStreamPlayer.new()
+	_siren_pl.stream = stream
+	_siren_pl.volume_db = -60.0
+	add_child(_siren_pl)
+	_siren_pl.play()
+
+func _chase_siren_update() -> void:
+	if _siren_pl == null:
+		return
+	var dmin := 1e18
+	for c in get_tree().get_nodes_in_group("cops"):
+		var cb := c as Node3D
+		if cb == null:
+			continue
+		dmin = minf(dmin, cb.global_position.distance_to(car.global_position))
+	if dmin > 90.0:
+		_siren_pl.volume_db = -60.0
+	else:
+		_siren_pl.volume_db = lerpf(-2.0, -24.0, clampf((dmin - 12.0) / 78.0, 0.0, 1.0))
+
+## Audio-only placeholder: runtime-synthesized wail siren (real audio assets
+## arrive with the commentary pass, step 6).
+func _play_siren() -> void:
+	if OS.has_environment("COPSLOP_QUIET"):
+		return
+	var rate := 22050
+	var dur := 4.0
+	var n := int(rate * dur)
+	var bytes := PackedByteArray()
+	bytes.resize(n * 2)
+	for i in n:
+		var t := float(i) / rate
+		var f := lerpf(480.0, 1100.0, absf(sin(t * PI * 1.1)))
+		var s := sin(TAU * f * t) * 0.5 + sin(TAU * f * 1.5 * t) * 0.2
+		var env := minf(1.0, t * 4.0) * minf(1.0, (dur - t) * 2.0)
+		bytes.encode_s16(i * 2, int(clampf(s * env, -1.0, 1.0) * 32000.0))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = rate
+	stream.data = bytes
+	var pl := AudioStreamPlayer.new()
+	pl.stream = stream
+	add_child(pl)
+	pl.play()
