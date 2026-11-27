@@ -9,21 +9,14 @@ extends RefCounted
 const SAVE_PATH := "user://meta_save.json"
 const SAVE_VERSION := 1
 
-## Stand-in default costs for the locked perk ids, used ONLY by power_index()
-## when a perk arrives from a save file (the save stores ids, not prices).
-## Real prices live in perk_tree.BY_ID from Slice 3 on, so this table lists just
-## the ids the Slice 2 shop carries.
-const DEFAULT_COSTS := {
-	"v8_swap": 150,
-	"nitro_injection": 150,
-}
+const PerkTreeScript := preload("res://scripts/perk_tree.gd")
 
-## The one piece of meta state that has to outlive reload_current_scene() while
-## perk effects are not yet applied through tuning: the wheel engine_force
-## multiplier main applies at BOTH spawn and _drive. Slice 3 deletes this —
-## perk_tree.apply(tuning, perks) will move tuning.engine_force instead of a
-## process-static flag.
-static var engine_mult := 1.0
+## Prices for ids arriving from a save file (the save stores ids, not prices).
+## Slice 3: the real prices live in perk_tree.BY_ID; this is only a lookup for
+## ids the tree does not know (a hand-edited save), which cost 0 power.
+static func _cost_of(id: String) -> int:
+	var perk: Dictionary = PerkTreeScript.BY_ID.get(id, {})
+	return int(perk.get("cost", 0))
 
 var wallet: int = 0
 var perks: Dictionary = {}  # perk_id -> true
@@ -52,7 +45,7 @@ func load_save() -> void:
 			if id == "":
 				continue
 			perks[id] = true
-			_costs[id] = int(DEFAULT_COSTS.get(id, 0))
+			_costs[id] = _cost_of(id)
 	runs = int(d.get("runs", 0))
 	best_survival = float(d.get("best_survival", 0.0))
 
@@ -102,10 +95,9 @@ func buy(perk: Dictionary) -> bool:
 	wallet -= cost
 	perks[id] = true
 	_costs[id] = cost
-	# Slice 1/2 hardcodes the effect of the shop's single buyable row (+12%
-	# engine) because perk_tree.gd does not exist yet.
-	if id == "nitro_injection":
-		engine_mult = 1.12
+	# Slice 3: no effect code here. main._ready re-applies the whole tree to a
+	# fresh tuning (and save_now() in the shop) carries the purchase across the
+	# GO RACING reload.
 	return true
 
 ## Escalation/power scalar the cop director scales pursuer counts by (Slice 5
@@ -113,8 +105,5 @@ func buy(perk: Dictionary) -> bool:
 func power_index() -> float:
 	var total := 0.0
 	for id in perks:
-		total += float(_costs.get(id, DEFAULT_COSTS.get(id, 0)))
+		total += float(_costs.get(id, _cost_of(id)))
 	return total / 100.0
-
-static func engine_multiplier() -> float:
-	return engine_mult

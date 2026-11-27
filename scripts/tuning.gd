@@ -11,6 +11,11 @@ extends Resource
 @export var creep_period := 90.0   # density creep every 90 s after the last stage
 @export var pursuer_max := 9
 
+# ---- fugitive car (Slice 3: MOVED OUT of main.gd's wheel hardcodes) ----
+# base per-drive-wheel engine force; perk_tree multiplies it, main negates it
+# for the -Z-forward Jolt sign convention.
+@export var engine_force := 6200.0
+
 # ---- run payout (Slice 2: the bail fund the end card pays) ----
 @export var payout_per_sec := 2.0    # $ per second survived, floored to int
 

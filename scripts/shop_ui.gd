@@ -1,26 +1,23 @@
 extends CanvasLayer
-## shop_ui: "THE TREE" perk shop, a paused-style overlay on the frozen run.
+## shop_ui: "THE TREE" perk shop, a paused-style overlay on the frozen run
+## (Slice 3: the real table — 4 category columns x 3 tier rows, read straight
+## off perk_tree.CATEGORIES).
 ##
-## SLICE 2 STATE: the wallet and the owned list are REAL (they come from
-## meta_state's save file) and the one buyable row debits through meta.buy.
-## The list itself is still the hardcoded two-row seed — Slice 3 rebuilds the
-## columns/rows from perk_tree.CATEGORIES with tier-chain gating.
+## Layout follows .hermes/plans/roguelike/mockups/shop.html: header with the
+## wallet on the right, one card per perk (name / desc / cost button), a chevron
+## marking the tier chain, GO RACING bottom-right. Owned rows are permanent and
+## tinted green; the next tier is dimmed + LOCKED until perk_tree.tier_ok says
+## otherwise; an affordable unlocked row gets a BUY button.
 ## Talks to meta_state only; emits `closed` when GO RACING is pressed.
 
 signal closed
 
-# Slice 2's hardcoded rows — same dict shape as the final perk record (id /
-# name / desc / cost / tier / prev), meta_state.can_buy reads the tier chain
-# through `prev`, so v8_swap (owned in the seeded save) unlocks nitro_injection.
-const ROWS := [
-	{"id": "v8_swap", "name": "V8 SWAP", "desc": "engine tier 1", "cost": 150, "tier": 0, "prev": ""},
-	{"id": "nitro_injection", "name": "NITRO INJECTION", "desc": "engine tier 2  +12% pull", "cost": 150, "tier": 1, "prev": "v8_swap"},
-]
+const PerkTreeScript := preload("res://scripts/perk_tree.gd")
 
 var meta: RefCounted = null
 var _wallet_label: Label
-var _row_label := {}
-var _row_button := {}
+# id -> {panel, name, desc, button, perk}
+var _rows := {}
 var _built := false
 
 ## (re)build the screen for this meta instance, then refresh every row.
@@ -37,60 +34,127 @@ func _build() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 36)
+	add_child(margin)
 
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 14)
-	center.add_child(col)
+	col.add_theme_constant_override("separation", 16)
+	margin.add_child(col)
 
+	# head: title left, wallet right (mockup .head)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 40)
+	col.add_child(head)
 	var title := Label.new()
-	title.text = "THE TREE"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 76)
+	title.text = "THE TREE — WHAT YOU BOY IS FOREVER"
+	title.add_theme_font_size_override("font_size", 40)
 	title.add_theme_color_override("font_color", Color(0.92, 0.12, 0.1))
-	col.add_child(title)
-
+	head.add_child(title)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(spacer)
 	_wallet_label = Label.new()
-	_wallet_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_wallet_label.add_theme_font_size_override("font_size", 34)
-	_wallet_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.4))
-	col.add_child(_wallet_label)
+	_wallet_label.add_theme_color_override("font_color", Color(0.49, 0.99, 0.6))
+	_wallet_label.size_flags_vertical = Control.SIZE_SHRINK_END
+	head.add_child(_wallet_label)
 
-	for r in ROWS:
-		var row_data: Dictionary = r
-		var id: String = String(row_data["id"])
-		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 20)
-		col.add_child(hbox)
-		var lbl := Label.new()
-		lbl.text = "%s   %s" % [row_data["name"], row_data["desc"]]
-		lbl.add_theme_font_size_override("font_size", 30)
-		hbox.add_child(lbl)
-		_row_label[id] = lbl
-		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(220, 56)
-		btn.add_theme_font_size_override("font_size", 26)
-		btn.pressed.connect(_buy.bind(id))
-		hbox.add_child(btn)
-		_row_button[id] = btn
+	# grid: one column per category, in CATEGORIES order — so the ENGINE column
+	# is first, which is what the loop probe's first-BUY-button click relies on
+	var grid := HBoxContainer.new()
+	grid.add_theme_constant_override("separation", 14)
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(grid)
+	for cat in PerkTreeScript.CATEGORIES:
+		grid.add_child(_column(String(cat), PerkTreeScript.CATEGORIES[cat] as Array))
 
+	var exit_row := HBoxContainer.new()
+	col.add_child(exit_row)
+	var exit_spacer := Control.new()
+	exit_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	exit_row.add_child(exit_spacer)
 	var go := Button.new()
-	go.text = "GO RACING"
-	go.custom_minimum_size = Vector2(360, 64)
-	go.add_theme_font_size_override("font_size", 30)
+	go.text = "GO RACING >>"
+	go.custom_minimum_size = Vector2(300, 60)
+	go.add_theme_font_size_override("font_size", 28)
 	go.pressed.connect(_on_go_racing)
-	col.add_child(go)
+	exit_row.add_child(go)
 
+## One category column: header + a card per tier row, chevrons between rows.
+func _column(cat: String, perks: Array) -> Control:
+	var box := VBoxContainer.new()
+	box.name = "Cat_%s" % cat.to_upper()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 6)
+	var head := Label.new()
+	head.text = cat.to_upper()
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_font_size_override("font_size", 20)
+	head.add_theme_color_override("font_color", Color(0.7, 0.7, 0.74))
+	box.add_child(head)
+	for i in perks.size():
+		var perk: Dictionary = perks[i]
+		box.add_child(_card(perk))
+		if i < perks.size() - 1:
+			var chev := Label.new()
+			chev.text = "↓"
+			chev.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			chev.add_theme_font_size_override("font_size", 16)
+			chev.add_theme_color_override("font_color", Color(0.5, 0.5, 0.55))
+			box.add_child(chev)
+	return box
+
+## One perk card: name + desc, plus the cost/OWNED/LOCKED button.
+func _card(perk: Dictionary) -> Control:
+	var id := String(perk["id"])
+	var panel := PanelContainer.new()
+	panel.name = "Perk_%s" % id
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.06, 0.08, 1.0)
+	sb.border_color = Color(0.3, 0.3, 0.34, 1.0)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 10.0
+	sb.content_margin_right = 10.0
+	sb.content_margin_top = 8.0
+	sb.content_margin_bottom = 8.0
+	panel.add_theme_stylebox_override("panel", sb)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	panel.add_child(box)
+	var name_lbl := Label.new()
+	name_lbl.text = String(perk["name"])
+	name_lbl.add_theme_font_size_override("font_size", 20)
+	box.add_child(name_lbl)
+	var desc_lbl := Label.new()
+	desc_lbl.text = String(perk["desc"])
+	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_lbl.add_theme_font_size_override("font_size", 14)
+	desc_lbl.add_theme_color_override("font_color", Color(0.66, 0.66, 0.7))
+	box.add_child(desc_lbl)
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(0, 34)
+	btn.add_theme_font_size_override("font_size", 18)
+	btn.pressed.connect(_buy.bind(id))
+	box.add_child(btn)
+	_rows[id] = {"panel": panel, "name": name_lbl, "desc": desc_lbl,
+		"button": btn, "style": sb, "perk": perk}
+	return panel
+
+## meta.buy -> refresh rows + wallet. Purchases are saved immediately: the GO
+## RACING reload re-enters main._ready, which re-reads the save and re-applies
+## the tree to a fresh tuning (no process-static carry-over).
 func _buy(id: String) -> void:
 	if meta == null:
 		return
-	for r in ROWS:
-		var row_data: Dictionary = r
-		if String(row_data["id"]) == id:
-			meta.buy(row_data)
-			break
+	var row: Dictionary = _rows.get(id, {})
+	if row.is_empty():
+		return
+	if meta.buy(row["perk"]):
+		meta.save_now()
 	_refresh()
 
 func _on_go_racing() -> void:
@@ -100,21 +164,40 @@ func _refresh() -> void:
 	if meta == null:
 		return
 	_wallet_label.text = "WALLET   $%d" % int(meta.wallet)
-	for r in ROWS:
-		var row_data: Dictionary = r
-		var id: String = String(row_data["id"])
-		var lbl: Label = _row_label[id]
-		var btn: Button = _row_button[id]
+	for id in _rows:
+		var row: Dictionary = _rows[id]
+		var perk: Dictionary = row["perk"]
+		var btn: Button = row["button"]
+		var name_lbl: Label = row["name"]
+		var sb: StyleBoxFlat = row["style"]
+		var panel: PanelContainer = row["panel"]
 		if meta.owns(id):
-			# owned-ness comes from the save file (meta.perks), not the row list
-			lbl.text = "%s   %s   OWNED" % [row_data["name"], row_data["desc"]]
+			# permanent: owned-ness comes from the save file (meta.perks)
+			name_lbl.text = "%s   OWNED" % String(perk["name"])
 			btn.text = "OWNED"
 			btn.disabled = true
-		elif meta.can_buy(row_data):
-			lbl.text = "%s   %s" % [row_data["name"], row_data["desc"]]
-			btn.text = "BUY  $%d" % int(row_data["cost"])
-			btn.disabled = false
-		else:
-			lbl.text = "%s   %s" % [row_data["name"], row_data["desc"]]
-			btn.text = "LOCKED  $%d" % int(row_data["cost"])
+			sb.border_color = Color(0.49, 0.99, 0.6)
+			sb.bg_color = Color(0.09, 0.16, 0.12, 1.0)
+			panel.modulate = Color(1, 1, 1)
+		elif not PerkTreeScript.tier_ok(id, meta.perks):
+			name_lbl.text = String(perk["name"])
+			btn.text = "LOCKED  $%d" % int(perk["cost"])
 			btn.disabled = true
+			sb.border_color = Color(0.3, 0.3, 0.34, 1.0)
+			sb.bg_color = Color(0.06, 0.06, 0.08, 1.0)
+			panel.modulate = Color(0.38, 0.38, 0.42)  # dimmed tier chain
+		elif meta.can_buy(perk):
+			name_lbl.text = String(perk["name"])
+			btn.text = "BUY  $%d" % int(perk["cost"])
+			btn.disabled = false
+			sb.border_color = Color(0.92, 0.12, 0.1)
+			sb.bg_color = Color(0.1, 0.06, 0.07, 1.0)
+			panel.modulate = Color(1, 1, 1)
+		else:
+			# unlocked but out of reach: shows the price, no BUY
+			name_lbl.text = String(perk["name"])
+			btn.text = "$%d" % int(perk["cost"])
+			btn.disabled = true
+			sb.border_color = Color(0.3, 0.3, 0.34, 1.0)
+			sb.bg_color = Color(0.06, 0.06, 0.08, 1.0)
+			panel.modulate = Color(1, 1, 1)

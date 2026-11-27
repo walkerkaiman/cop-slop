@@ -9,6 +9,7 @@ const TuningScript := preload("res://scripts/tuning.gd")
 const ArtScript := preload("res://scripts/art.gd")
 const MetaScript := preload("res://scripts/meta_state.gd")
 const ShopUIScript := preload("res://scripts/shop_ui.gd")
+const PerkTreeScript := preload("res://scripts/perk_tree.gd")
 
 # roguelike meta: wallet / owned perks / run stats, saved to user:// (Slice 2)
 var meta: RefCounted
@@ -48,6 +49,9 @@ func _ready() -> void:
 	tuning = TuningScript.new()
 	meta = MetaScript.new()
 	meta.load_save()
+	# Slice 3: owned perks mutate THIS tuning instance before the car exists, so
+	# every downstream consumer (wheels, damage, spikes) sees the bought car.
+	PerkTreeScript.apply(tuning, meta.perks)
 	ArtScript.build_environment(self, tuning)
 	var loader := CityLoaderScript.new()
 	loader.city_dir = city_dir
@@ -64,11 +68,11 @@ func _ready() -> void:
 var CityLoaderScript := preload("res://scripts/city_loader.gd")
 
 ## Base wheel engine force for the fugitive car, perk boost included.
-## Slice 1: the +12% rides on meta_state's process-static engine_mult so it
-## survives reload_current_scene(); Slice 3 moves 6200.0 into tuning.gd and
-## lets perk_tree.apply(tuning, meta.perks) do the multiply.
+## Slice 3: 6200.0 lives in tuning.engine_force and perk_tree.apply(tuning,
+## meta.perks) already multiplied it in _ready — no process-static flag, the
+## save file is the only carrier across reload_current_scene().
 func _wheel_engine_force() -> float:
-	return -6200.0 * float(MetaScript.engine_multiplier())
+	return -float(tuning.engine_force)
 
 func _spawn_car() -> void:
 	car = VehicleBody3D.new()
@@ -688,7 +692,9 @@ func _end_run(verdict: String) -> void:
 	meta.best_survival = maxf(meta.best_survival, survived)
 	meta.save_now()
 	if _debug_on:
-		print("[run] verdict=%s payout=%d wallet=%d runs=%d best_survival=%.1f" % [verdict, payout, meta.wallet, meta.runs, meta.best_survival])
+		# top_mph is the perk diagnostic readout: the same AUTO drive line with a
+		# different save should measure a different car.
+		print("[run] verdict=%s payout=%d wallet=%d runs=%d best_survival=%.1f top_mph=%.1f" % [verdict, payout, meta.wallet, meta.runs, meta.best_survival, float(stats["top_mph"])])
 	_show_busted_card()
 
 func _unhandled_input(event: InputEvent) -> void:
