@@ -1,7 +1,10 @@
 # Status: Roguelike loop + perk-tree shop
 
 - Gate 1 — Product: APPROVED 2026-11-27 (tweak: lives in NEW repo
-  ~/Documents/Software-Repos/fugitive, seeded from cop-slop @859addf)
+  ~/Documents/Software-Repos/cop-slop — seeded from old cop-slop @859addf as
+  "fugitive", then renamed INTO cop-slop 2026-11-27; the old cop-slop repo
+  incl. Mode B (THE INTERVIEW) was DELETED unpushed by owner order, no
+  archive)
 - Gate 2 — Architecture: APPROVED 2026-11-27
 - Gate 3 — Program Design: APPROVED 2026-11-27
 - Gate 4 — Slice plan: APPROVED 2026-11-27 (owner: implementation delegated

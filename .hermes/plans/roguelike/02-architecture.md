@@ -1,6 +1,6 @@
 # Architecture: Roguelike loop + perk-tree shop
 
-Repo: ~/Documents/Software-Repos/fugitive (seeded from cop-slop @859addf;
+Repo: ~/Documents/Software-Repos/cop-slop (seeded from cop-slop @859addf;
 Mode B / share stack deliberately NOT carried).
 
 ## Fit
