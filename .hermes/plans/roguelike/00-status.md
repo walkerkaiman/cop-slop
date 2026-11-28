@@ -30,12 +30,37 @@
   the next level in its category when bought
 
 ## Slices
-(not yet written)
+(fully written in 04-slices.md — ALL IMPLEMENTED + VERIFIED 2026-11-27;
+see 04-slices.md checkboxes and commit history e5dbf19..320b606)
+
+- Slice 1-6 + Ghost Run + WRECKED + escalation: DONE. All contract tests
+  green (rogue_save / rogue_perk / rogue_wreck / rogue_escalation /
+  rogue_ghost / rogue_loop_probe 35 assertions) + AUTO headless regression
+  0 SCRIPT ERROR.
+- Asset integration (2026-11-27, commits 2bfc104/778211b/320b606): art team
+  GLBs wired via scripts/model_lib.gd (manifest-driven, meta model_id tags,
+  contract test tests/rogue_models_test.gd). Vehicles (player/cop/traffic,
+  wheels on physics nodes), cop_pawn, spike strip, palms, 24 props,
+  36 buildings (landmark-rings pass, capped 380, box collision, category
+  stand-in materials until the paint pass). CC0 chase siren in
+  assets/audio (CREDITS.md).
+
+## Remaining gates (out of Hermes' hands)
+- Owner desktop playtest (slice-6 proof gate): bust -> shop -> buy ->
+  next run visibly faster; watch FPS with 380 building models live.
+- Art agent: per-building paint (building GLBs carry category stand-in
+  materials now), 4 items finished AFTER the promotion (live check next
+  run: church/fire_station/school/water_tower all promoted 36/36).
+- police_helicopter asset exists but has NO gameplay contract in this plan
+  (escalation is count-based) — do not wire it without an owner gate.
 
 ## Notes for a fresh session
-- Existing design doc: .hermes/plans/design-v1.md (single-session chase is
-  LOCKED there — this feature supersedes its session-end behavior; update
-  it after Gate 1 approval)
+- Parse JSON failed ERROR at save-test corrupt-file branch is EXPECTED
+  (the test writes '{not json' on purpose); the boot path never prints it.
+- Pause menu (ESC/P) + settings live in scripts/pause_menu.gd +
+  game_settings.gd (user://settings.json) — added post-plan at owner ask.
+- Commentary pool: 66+130 original GTA-toned lines in
+  data/commentary/tampa.json (owner-directed, commit 2ece989).
 - Repo plans live in .hermes/plans/ (NOT docs/plans/)
 - Mode B "THE INTERVIEW" is a separate product; untouched by this feature
 
