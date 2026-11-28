@@ -66,11 +66,13 @@ varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec2 uv = wp.xz;
-	float n = texture(patches, uv / 210.0).r * 0.6 + texture(patches, uv / 37.0).r * 0.4;
+	// the second octave is turned and scaled off-ratio so the patch map never lines up with itself
+	vec2 turned = vec2(uv.x * 0.799 - uv.y * 0.602, uv.x * 0.602 + uv.y * 0.799);
+	float n = texture(patches, uv / 530.0).r * 0.6 + texture(patches, turned / 173.0).r * 0.4;
 	float lawn = smoothstep(0.40, 0.52, n);
-	vec3 g = mix(texture(grass_a, uv / 3.0).rgb, texture(grass_a, uv / 19.0).rgb, 0.4) * grass_tint;
-	vec3 s = texture(sand_a, uv / 4.0).rgb * sand_tint;
-	float macro = 0.82 + 0.36 * texture(patches, uv / 640.0).r;
+	vec3 g = mix(texture(grass_a, uv / 3.0).rgb, texture(grass_a, turned / 19.0).rgb, 0.4) * grass_tint;
+	vec3 s = mix(texture(sand_a, uv / 4.0).rgb, texture(sand_a, turned / 23.0).rgb, 0.35) * sand_tint;
+	float macro = 0.82 + 0.36 * texture(patches, turned / 1900.0).r;
 	ALBEDO = mix(s, g, lawn) * macro;
 	NORMAL_MAP = mix(texture(sand_n, uv / 4.0).rgb, texture(grass_n, uv / 3.0).rgb, lawn);
 	ROUGHNESS = 0.95;
@@ -94,13 +96,7 @@ void fragment() {
 	m.set_shader_parameter("patches", tex)
 	return m
 
-## Road surface: sun-bleached asphalt plus painted markings chosen by width.
-## Needs UV = (metres from the centreline, metres along the road) and
-## UV2 = (half width, road length) on every vertex (city_loader bakes them).
-##   under 6 m   bare residential street
-##   6 to 9 m    double yellow centreline
-##   9 m and up  double yellow, dashed white lane lines, white edge lines
-## Paint stops short of each road's ends so lines do not cross in junctions.
+## Road surface: sun-bleached asphalt with uneven wear.
 static func road_material() -> ShaderMaterial:
 	var sh := Shader.new()
 	sh.code = """
@@ -109,42 +105,71 @@ uniform sampler2D asphalt_a : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2D asphalt_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D asphalt_r : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 tint : source_color = vec3(0.62, 0.62, 0.63);
+varying vec3 wp;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec2 uv = wp.xz / 2.0;
+	ALBEDO = texture(asphalt_a, uv).rgb * tint * (0.86 + 0.28 * texture(asphalt_a, wp.xz / 41.0).g);
+	NORMAL_MAP = texture(asphalt_n, uv).rgb;
+	ROUGHNESS = texture(asphalt_r, uv).r;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	_road_textures(m)
+	return m
+
+## Lane paint, chosen by road width. Drawn on a copy of the road mesh lifted a
+## couple of centimetres so overlapping road pieces cannot bury it, and cut out
+## (not blended) so it lands in the opaque pass the dashcam post reads.
+## Needs UV = (metres from the centreline, metres along the road) and
+## UV2 = (half width, road length) on every vertex (city_loader bakes them).
+##   under 6 m   bare residential street
+##   6 to 9 m    double yellow centreline
+##   9 m and up  double yellow, dashed white lane lines, white edge lines
+## Paint stops short of each road's ends so lines do not cross in junctions.
+static func road_paint_material() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode cull_back, shadows_disabled;
+uniform sampler2D asphalt_r : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 yellow : source_color = vec3(0.80, 0.58, 0.10);
 uniform vec3 white : source_color = vec3(0.80, 0.80, 0.76);
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+// 1 inside a line of the given half width; never thinner than a pixel so far lines hold together
 float stripe(float d, float half_w) {
-	float aa = fwidth(d) + 0.001;
-	return 1.0 - smoothstep(half_w - aa, half_w + aa, abs(d));
+	return step(abs(d), max(half_w, fwidth(d) * 0.6));
 }
 void fragment() {
-	vec2 uv = wp.xz / 2.0;
-	vec3 base = texture(asphalt_a, uv).rgb * tint;
-	base *= 0.86 + 0.28 * texture(asphalt_a, wp.xz / 41.0).g;       // patched, uneven wear
 	float x = UV.x;
 	float along = UV.y;
 	float hw = UV2.x;
-	float ends = smoothstep(5.0, 9.0, along) * smoothstep(5.0, 9.0, UV2.y - along);
+	float ends = step(7.0, along) * step(7.0, UV2.y - along);
 	float marked = step(3.0, hw);
 	float wide = step(4.5, hw);
 	float centre = stripe(abs(x) - 0.16, 0.055) * marked;
 	float dash = step(fract(along / 12.0), 0.25);
 	float lanes = stripe(abs(x) - hw * 0.5, 0.06) * dash * wide;
 	float edges = stripe(abs(x) - (hw - 0.3), 0.06) * wide;
-	float worn = 0.55 + 0.45 * texture(asphalt_r, wp.xz / 3.0).r;   // paint flakes with the surface
-	float y_amt = centre * ends * worn;
-	float w_amt = max(lanes, edges) * ends * worn;
-	ALBEDO = mix(mix(base, yellow, y_amt), white, w_amt);
-	NORMAL_MAP = texture(asphalt_n, uv).rgb;
-	ROUGHNESS = mix(texture(asphalt_r, uv).r, 0.6, max(y_amt, w_amt));
+	float white_amt = max(lanes, edges);
+	float worn = 0.6 + 0.4 * texture(asphalt_r, wp.xz / 3.0).r;      // paint flakes with the surface
+	ALBEDO = mix(yellow, white, white_amt) * worn;
+	ROUGHNESS = 0.6;
+	ALPHA = max(centre, white_amt) * ends;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }
 """
 	var m := ShaderMaterial.new()
 	m.shader = sh
+	_road_textures(m)
+	return m
+
+static func _road_textures(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("asphalt_a", load(TEX_DIR + "asphalt_02-diff.jpg"))
 	m.set_shader_parameter("asphalt_n", load(TEX_DIR + "asphalt_02-nor_gl.jpg"))
 	m.set_shader_parameter("asphalt_r", load(TEX_DIR + "asphalt_02-rough.jpg"))
-	return m
 
 static func glass_material() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

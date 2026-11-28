@@ -100,6 +100,13 @@ func _build_roads(roads: Array) -> void:
 	# creates a StaticBody3D sibling automatically — trimesh collision so
 	# elevated roads are drivable
 	mi.create_trimesh_collision()
+	# lane paint: the same mesh again, 2 cm up, drawing only the lines
+	var paint := MeshInstance3D.new()
+	paint.mesh = arr
+	paint.material_override = ArtScript.road_paint_material()
+	paint.position.y = 0.02
+	paint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(paint)
 
 # ---------- buildings (height-classified scan materials) ----------
 
