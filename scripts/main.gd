@@ -602,6 +602,8 @@ func _wreck() -> void:
 	# ANY run-over sets caught (the run-over contract). This stops fresh drive
 	# input and hides the live HUD, mirroring the bust path.
 	caught = true
+	if commentary != null:
+		commentary.post("wrecked", {"seconds": int(survived)}, true)  # host call: WRECKED flavor
 	busted_t = 0.0
 	box_timer = 0.0
 	# it COASTS — never freeze the body; settle the wheels so the slide dies on

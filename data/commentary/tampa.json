@@ -251,6 +251,17 @@
     "they found a LIVE MULLET in the glovebox. the FISH. not the haircut. both, actually",
     "he surrendered to a statue of a cop. that statue. THAT one. it had no AUTHORITY"
    ]
+  },
+  "wrecked": {
+   "channel": "host",
+   "lines": [
+    "and the car is DONE, folks. it died doing what it loved: FLEEING",
+    "WRECKED. the sedan gave us {seconds} seconds and everything it had. the tow guy gets the rest",
+    "that's a total loss. great run, terrible CAR, {seconds} seconds of color commentary",
+    "it's not BUSTED, it's just BURIED. wrecked at {seconds} seconds",
+    "{seconds} seconds and a smokescreen. the car is now GEOGRAPHY",
+    "WRECKED on the spot. engine's gone, driver's fine, EGO is in the impound"
+   ]
   }
  }
 }
