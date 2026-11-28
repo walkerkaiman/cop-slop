@@ -139,15 +139,17 @@ func _spawn_car() -> void:
 		w.use_as_traction = cfg["drive"]
 		w.steering = 0.0
 		# Art pass: the greybox CylinderMesh is replaced by procedural/wheel.glb.
-		# The glb is authored with its axle along local X (per manifest note), so
-		# it spins about the wheel node's local X — no Z rotation like the old
-		# cylinder needed. Scale to the physics wheel radius (0.42 m base).
+		# The glb is authored with its axle along local X (per manifest note),
+		# origin at GROUND: the mesh node itself is offset +0.42 (the authored
+		# disc center height), so the disc center sits at +0.42*scale above
+		# the pivot. Any scale != 1.0 moves the center off the spin axle —
+		# counter it with position.y = -wheel_radius so the wheel rotates
+		# exactly about its own center.
 		var wvis := ModelLibScript.attach(w, "wheel")
 		if wvis != null:
-			wvis.scale = Vector3.ONE * (w.wheel_radius / 0.42)
-			# wheel.glb is authored origin-at-ground with the mesh node already
-			# offset +0.42, so the DISC CENTER is exactly at the root origin —
-			# attach at (0,0,0) or the wheels rotate off-axis.
+			var s := w.wheel_radius / 0.42
+			wvis.scale = Vector3.ONE * s
+			wvis.position = Vector3(0.0, -0.42 * s, 0.0)
 		car.add_child(w)
 	# spawn on the road-graph node nearest the bake origin, at street level
 	add_child(car)
