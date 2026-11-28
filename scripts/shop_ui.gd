@@ -19,6 +19,7 @@ var _wallet_label: Label
 # id -> {panel, name, desc, button, perk}
 var _rows := {}
 var _built := false
+var _shop_shotted := false
 
 ## (re)build the screen for this meta instance, then refresh every row.
 func open(m: RefCounted) -> void:
@@ -49,7 +50,7 @@ func _build() -> void:
 	head.add_theme_constant_override("separation", 40)
 	col.add_child(head)
 	var title := Label.new()
-	title.text = "THE TREE — WHAT YOU BOY IS FOREVER"
+	title.text = "THE TREE — WHAT YOU BUY IS FOREVER"
 	title.add_theme_font_size_override("font_size", 40)
 	title.add_theme_color_override("font_color", Color(0.92, 0.12, 0.1))
 	head.add_child(title)
@@ -227,3 +228,12 @@ func _refresh() -> void:
 			sb.border_color = Color(0.3, 0.3, 0.34, 1.0)
 			sb.bg_color = Color(0.06, 0.06, 0.08, 1.0)
 			panel.modulate = Color(1, 1, 1)
+	# dev shot hook (slice-3 proof): AFTER button text is written, two frames
+	# out, save the built shop to /tmp/cop_slop_shop.png.
+	if OS.has_environment("COPSLOP_SHOT_SHOP") and not _shop_shotted:
+		_shop_shotted = true
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var img := get_viewport().get_texture().get_image()
+		img.save_png("/tmp/cop_slop_shop.png")
+		print("[shopshot] saved /tmp/cop_slop_shop.png")

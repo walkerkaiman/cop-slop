@@ -823,6 +823,10 @@ func _show_busted_card(verdict: String = "BUSTED") -> void:
 	row.add_theme_constant_override("separation", 28)
 	btns.add_child(row)
 	row.add_child(_card_button("OPEN THE TREE", _open_shop))
+	# slice-3 proof hook: COPSLOP_SHOT_SHOP auto-opens the tree and lets
+	# shop_ui save the frame to /tmp/cop_slop_shop.png (bounded, dev-only).
+	if OS.has_environment("COPSLOP_SHOT_SHOP"):
+		get_tree().create_timer(1.5).timeout.connect(_open_shop)
 	row.add_child(_card_button("RUN AGAIN", _run_again))
 	_bust_overlay()
 
@@ -843,6 +847,13 @@ func _run_again() -> void:
 func _open_shop() -> void:
 	if get_node_or_null("ShopLayer") != null:
 		return
+	# slice-3 polish: the end card is done talking — hide it so nothing bleeds
+	# through the shop's dim layer (city stays as the backdrop, not the card).
+	var bust_layer := get_node_or_null("BustLayer") as CanvasLayer
+	if bust_layer != null:
+		bust_layer.visible = false
+	if hud != null:
+		hud.visible = false  # commentary subs too — the shop owns the screen
 	var shop = ShopUIScript.new()
 	shop.name = "ShopLayer"
 	add_child(shop)
@@ -942,11 +953,20 @@ func _synth_siren_wav(dur: float) -> AudioStreamWAV:
 
 ## Chase wail: always looping, volume rides nearest-cop distance so the
 ## siren swells as the net closes in.
+## Real chase siren (CC0, assets/audio/siren_wail.ogg — see CREDITS.md),
+## seamless 37.8 s loop; the synth wail stays as the fallback when the file
+## is absent. Distance ducking in _chase_siren_update works with either.
 func _setup_chase_siren() -> void:
-	var stream := _synth_siren_wav(2.0)
-	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_begin = 0
-	stream.loop_end = stream.data.size() / 2
+	var stream: AudioStream = null
+	if ResourceLoader.exists("res://assets/audio/siren_wail.ogg"):
+		stream = load("res://assets/audio/siren_wail.ogg")
+		if stream is AudioStreamOggVorbis:
+			(stream as AudioStreamOggVorbis).loop = true
+	if stream == null:
+		stream = _synth_siren_wav(2.0)
+		(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+		(stream as AudioStreamWAV).loop_begin = 0
+		(stream as AudioStreamWAV).loop_end = (stream as AudioStreamWAV).data.size() / 2
 	_siren_pl = AudioStreamPlayer.new()
 	_siren_pl.stream = stream
 	_siren_pl.volume_db = -60.0
@@ -967,10 +987,20 @@ func _chase_siren_update() -> void:
 	else:
 		_siren_pl.volume_db = lerpf(-2.0, -24.0, clampf((dmin - 12.0) / 78.0, 0.0, 1.0))
 
-## Audio-only placeholder: runtime-synthesized wail siren (real audio assets
-## arrive with the commentary pass, step 6).
+## Bust wail (arrest sting): the real CC0 siren as a ~7 s one-shot when the
+## asset is present, synth placeholder otherwise. COPSLOP_QUIET suppresses.
 func _play_siren() -> void:
 	if OS.has_environment("COPSLOP_QUIET"):
+		return
+	var siren_pl := AudioStreamPlayer.new()
+	if ResourceLoader.exists("res://assets/audio/siren_wail.ogg"):
+		siren_pl.stream = load("res://assets/audio/siren_wail.ogg")
+		siren_pl.volume_db = -6.0
+		add_child(siren_pl)
+		siren_pl.play()
+		get_tree().create_timer(7.0).timeout.connect(func():
+			siren_pl.stop()
+			siren_pl.queue_free())
 		return
 	var rate := 22050
 	var dur := 4.0
