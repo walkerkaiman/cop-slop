@@ -29,7 +29,7 @@ spec = {a["id"]: a for a in json.loads((HERE.parent / "gen" / "assets.json").rea
 ids = args[2:] or list(spec)
 
 HUNYUAN_FRONT_YAW = 180.0   # Hunyuan faces glTF +Z; Godot forward is -Z
-TEX_SIZE = {"vehicle": 1024, "character": 1024, "prop": 1024}
+TEX_SIZE = {"vehicle": 1024, "character": 1024, "prop": 1024, "building": 1024}
 
 
 def set_active(obj) -> None:

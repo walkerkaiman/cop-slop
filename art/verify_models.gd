@@ -53,7 +53,7 @@ func _check(id: String, entry: Dictionary) -> PackedStringArray:
 			break
 	if absf(box.position.y) > 0.03:
 		problems.append("origin not on the ground (min y %.3f)" % box.position.y)
-	if entry["group"] in ["vehicle", "character", "prop"] and not textured:
+	if entry["group"] in ["vehicle", "character", "prop", "building"] and not textured:
 		problems.append("no albedo texture")
 	if entry.has("wheels"):
 		for wheel in entry["wheels"]["nodes"]:

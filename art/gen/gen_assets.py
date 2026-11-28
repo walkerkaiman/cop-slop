@@ -5,7 +5,7 @@ Runs on the local ComfyUI farm through blender-image-sculpt's farm_client
 already on disk is skipped. GEN_SKIP_GPU=1 stops before the first farm call
 (CPU smoke of argument/template resolution).
 
-  python gen_assets.py [--only id,id] [--stage concept|mesh|paint|rig|all] [--seed N]
+  python gen_assets.py [--only id,id] [--group g] [--stage concept|mesh|paint|rig|all] [--seed N]
 
 concept+mesh run on the ComfyUI farm; paint runs the Hunyuan3D-2.1 checkout
 directly on a free GPU and needs lod.glb (art/blender/prep_lod.py) first, so
@@ -99,6 +99,7 @@ async def rig(asset: dict, d: Path) -> None:
 async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
+    ap.add_argument("--group", default="", help="only this assets.json group (vehicle, building, ...)")
     ap.add_argument("--stage", default="all", choices=["concept", "mesh", "paint", "rig", "all"])
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
@@ -109,7 +110,7 @@ async def main() -> int:
     if unknown:
         print(f"unknown asset ids: {sorted(unknown)}")
         return 2
-    assets = [a for a in assets if not only or a["id"] in only]
+    assets = [a for a in assets if (not only or a["id"] in only) and (not args.group or a["group"] == args.group)]
 
     # resolve both templates up front so a token/template bug fails before any GPU work
     farm_client.apply_lora(farm_client.load_template("concept-krea2.json", PROMPT="x", SEED="1",
