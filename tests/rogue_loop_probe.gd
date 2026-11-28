@@ -127,8 +127,68 @@ func _initialize() -> void:
 				break
 		_chk(reloaded, "R on the run-end card reloads the run")
 
+	# ---- pause menu (ESC / P): pause + system/save/settings ----
+	await _frames(30)
+	var running = current_scene
+	if running != null and running.get("car") != null:
+		_send_pause()
+		await _frames(5)
+		var pmenu: Node = running.get_node_or_null("PauseLayer")
+		_chk(pmenu != null, "ESC opens the pause menu (PauseLayer)")
+		_chk(paused, "game is paused while the menu is open")
+		var ptexts := _texts(pmenu)
+		_chk(_has(ptexts, RegEx.create_from_string("SAVE")), "pause menu has SAVE")
+		_chk(_has(ptexts, RegEx.create_from_string("SETTINGS|MASTER")), "pause menu has SETTINGS")
+		_chk(_has(ptexts, RegEx.create_from_string("RESUME|PROBLEM|RESTART|QUIT")), "pause menu has system actions")
+		# settings: master volume change persists to user://settings.json
+		if pmenu != null and pmenu.has_method("_set_master_volume"):
+			pmenu.call("_set_master_volume", 0.5)
+			var want_db: float = linear_to_db(0.5)
+			_chk(absf(AudioServer.get_bus_volume_db(0) - want_db) < 0.01,
+				"master volume applied to the Master bus")
+			_chk(FileAccess.file_exists("user://settings.json"),
+				"settings persisted to user://settings.json")
+			var stxt := FileAccess.get_file_as_string("user://settings.json")
+			_chk("0.5" in stxt, "settings file carries 0.5")
+			# fresh main reloads the setting
+			AudioServer.set_bus_volume_db(0, 0.0)
+			_send_pause()  # close the menu
+			await _frames(5)
+			_chk(not paused, "ESC closes the menu and unpauses")
+			var fresh3 = load("res://scenes/main.tscn").instantiate()
+			var old3 = current_scene
+			root.remove_child(old3)
+			old3.queue_free()
+			root.add_child(fresh3)
+			current_scene = fresh3
+			await _wait_car(fresh3)
+			_chk(absf(AudioServer.get_bus_volume_db(0) - want_db) < 0.01,
+				"boot restores persisted master volume")
+			# P key toggles independently of ESC
+			_send_pause_key(PAU_P)
+			await _frames(5)
+			_chk(paused, "P key pauses")
+			_send_pause_key(PAU_ESC)
+			await _frames(5)
+			_chk(not paused, "ESC key unpauses")
+
 	print("ROGUE_LOOP_PROBE ", "PASS" if _fails == 0 else "FAIL(%d)" % _fails)
 	quit(0 if _fails == 0 else 1)
+
+const PAU_ESC := 4194305
+const PAU_P := 80
+
+func _send_pause() -> void:
+	var ev := InputEventAction.new()
+	ev.action = "pause_menu"
+	ev.pressed = true
+	Input.parse_input_event(ev)
+
+func _send_pause_key(code: int) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = code
+	ev.pressed = true
+	Input.parse_input_event(ev)
 
 func _send_restart() -> void:
 	var ev := InputEventAction.new()

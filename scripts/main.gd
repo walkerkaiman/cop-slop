@@ -9,6 +9,8 @@ const TuningScript := preload("res://scripts/tuning.gd")
 const ArtScript := preload("res://scripts/art.gd")
 const MetaScript := preload("res://scripts/meta_state.gd")
 const ShopUIScript := preload("res://scripts/shop_ui.gd")
+const PauseMenuScript := preload("res://scripts/pause_menu.gd")
+const GameSettingsScript := preload("res://scripts/game_settings.gd")
 const PerkTreeScript := preload("res://scripts/perk_tree.gd")
 
 # roguelike meta: wallet / owned perks / run stats, saved to user:// (Slice 2)
@@ -62,6 +64,12 @@ func _ready() -> void:
 	ArtScript.attach_post(chase_cam, tuning)
 	_spawn_police()
 	_build_hud()
+	# ESC/P pause menu: boots with persisted settings applied (master volume).
+	GameSettingsScript.apply_master(float(GameSettingsScript.load_all().get("master", 1.0)))
+	var pause_menu: CanvasLayer = PauseMenuScript.new()
+	pause_menu.name = "PauseLayer"
+	add_child(pause_menu)
+	pause_menu.meta = meta
 	if not OS.has_environment("COPSLOP_QUIET"):
 		_setup_engine_audio()
 		_setup_chase_siren()
