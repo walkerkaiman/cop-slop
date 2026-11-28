@@ -154,7 +154,13 @@ for asset in ids:
     entry["tris"] = sum(cs.tri_count(o) for o in meshes)
     out = models / a["group"] / f"{asset}.glb"
     cs.export_glb(out, export, animations=a["group"] == "character")
-    manifest["assets"][asset] = entry
+    # The game looks buildings up as building_<id> and reads height_m from the
+    # entry (scripts/model_lib.gd, city_loader landmark pass), so they keep that
+    # key and any fields the game side added; everything else is keyed by id.
+    key = f"building_{asset}" if a["group"] == "building" else asset
+    if a["group"] == "building":
+        entry["height_m"] = entry["size"][1]
+    manifest["assets"][key] = {**manifest["assets"].get(key, {}), **entry}
     manifest_path.write_text(json.dumps(manifest, indent=1) + "\n")
     print(f"REFINE {asset} {entry}")
     cs.render_views(meshes, str(d / "final_preview.png"))
