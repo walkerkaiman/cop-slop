@@ -1,0 +1,31 @@
+{
+  "_comment": "Cop Slop asset list, derived from design-v1.md decisions 8/10/12 + build step 8. Each entry: local first pass (Krea2 concept -> Hunyuan3D mesh), then Blender refinement. Prompts are purely affirmative. 'procedural' entries are built directly in Blender (flat/alpha shapes image-to-3D handles badly).",
+  "generated": [
+    {"id": "player_car", "group": "vehicle", "prompt": "a beat-up 1990s compact four-door sedan, faded teal paint, steel wheels, sun-bleached clear coat, realistic used car"},
+    {"id": "cop_interceptor", "group": "vehicle", "prompt": "an American police interceptor sedan, black and white livery, roof lightbar with red and blue lenses, front push bumper, realistic patrol car"},
+    {"id": "cop_suv", "group": "vehicle", "prompt": "an American police SUV, black and white livery, roof lightbar with red and blue lenses, front push bumper, realistic patrol utility vehicle"},
+    {"id": "traffic_sedan", "group": "vehicle", "prompt": "a plain modern mid-size family sedan, silver paint, realistic commuter car"},
+    {"id": "traffic_pickup", "group": "vehicle", "prompt": "a full-size American pickup truck, white paint, crew cab, open bed, realistic work truck"},
+    {"id": "traffic_van", "group": "vehicle", "prompt": "a white cargo delivery van, tall boxy body, realistic work van"},
+    {"id": "police_helicopter", "group": "vehicle", "prompt": "a small police helicopter, dark blue and white paint, skids, searchlight under the nose, realistic light utility helicopter"},
+    {"id": "cop_pawn", "group": "character", "framing": "full body character, standing in a T-pose with arms straight out to the sides and empty open hands, legs slightly apart, front view, plain white background, studio shot", "prompt": "a Florida police officer in a dark navy short-sleeve uniform, duty belt, badge, black boots, short hair, stylized realistic game character"},
+    {"id": "perp_pawn", "group": "character", "framing": "full body character, standing in a T-pose with arms straight out to the sides and empty open hands, legs slightly apart, front view, plain white background, studio shot", "prompt": "a scruffy Florida man in a white tank top, cargo shorts and flip-flops, sunburned skin, stylized realistic game character"},
+    {"id": "palm_tree", "group": "prop", "prompt": "a tall Florida sabal palm tree, slender ringed trunk, full crown of green fronds, whole tree from base to crown"},
+    {"id": "hvac_unit", "group": "prop", "prompt": "a commercial rooftop HVAC air conditioner unit, grey sheet-metal box with fan grilles and side vents, weathered"},
+    {"id": "roof_vent", "group": "prop", "prompt": "a rooftop turbine ventilator, galvanized steel spinning dome on a short round duct base"},
+    {"id": "water_tank", "group": "prop", "prompt": "a rooftop cylindrical water tank on a short steel frame, weathered galvanized metal"},
+    {"id": "traffic_cone", "group": "prop", "prompt": "an orange traffic cone with two white reflective bands and a square black base"},
+    {"id": "jersey_barrier", "group": "prop", "prompt": "a single concrete jersey highway barrier segment, weathered grey concrete"},
+    {"id": "street_light", "group": "prop", "prompt": "a tall highway cobra-head street light, galvanized steel pole with a curved arm and lamp head, whole pole from base to lamp"},
+    {"id": "traffic_signal", "group": "prop", "prompt": "a traffic signal, steel pole with a horizontal mast arm carrying two yellow three-lamp signal heads, whole structure"},
+    {"id": "dumpster", "group": "prop", "prompt": "a green steel commercial dumpster with black plastic lids, dented and weathered"},
+    {"id": "fire_hydrant", "group": "prop", "prompt": "a yellow American fire hydrant with side caps and chains, weathered paint"},
+    {"id": "stop_sign", "group": "prop", "prompt": "a red octagonal stop sign on a galvanized steel post, whole sign from base to top"}
+  ],
+  "procedural": [
+    {"id": "spike_strip", "note": "flat accordion strip, 13 m wide (tuning.strip_width)"},
+    {"id": "wheel", "note": "shared wheel, radius 0.42 width 0.34, matches VehicleWheel3D contract"},
+    {"id": "chainlink_panel", "note": "rooftop fence panel, alpha mesh"},
+    {"id": "detached_bumper", "note": "split off player_car during refinement (damage visual)"}
+  ]
+}
