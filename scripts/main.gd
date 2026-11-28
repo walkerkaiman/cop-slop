@@ -406,6 +406,7 @@ func _update_hud() -> void:
 	var s := int(survived) % 60
 	var cops_n := get_tree().get_nodes_in_group("cops").size()
 	var txt := "%d mph    %d:%02d    coppers: %d" % [mph, m, s, cops_n]
+	txt = txt + "    wallet $%d" % int(meta.wallet) if meta != null else txt
 	if box_timer > 0.0:
 		txt += "    BOXED %d%%" % int(box_timer / BOX_IN_SECONDS * 100.0)
 	hud.text = txt
@@ -740,10 +741,15 @@ func _end_run(verdict: String) -> void:
 	# too (the wreck probe runs without COPSLOP_DEBUG), so this is unconditional.
 	print("[run] verdict=%s payout=%d wallet=%d runs=%d best_survival=%.1f top_mph=%.1f" % [verdict, payout, meta.wallet, meta.runs, meta.best_survival, float(stats["top_mph"])])
 	_show_busted_card(verdict)
+	run_over_card = true  # slice 6: R is dead until the card is up
+
+var run_over_card := false  # slice 6: R restarts ONLY once the end card is up
 
 func _unhandled_input(event: InputEvent) -> void:
 	if caught and event.is_action_pressed("restart"):
-		get_tree().reload_current_scene()
+		if run_over_card:
+			get_tree().reload_current_scene()  # R on the BUSTED/WRECKED card
+		# during the wreck death-slide (caught, no card yet) R waits: no reload
 	elif not caught and event.is_action_pressed("restart"):
 		_reseat_car()  # mid-run R = drop back onto the nearest road node
 
@@ -771,8 +777,10 @@ func _show_busted_card(verdict: String = "BUSTED") -> void:
 	hud.text = ""  # strip the live HUD off the end card
 	var m := int(survived) / 60
 	var s := int(survived) % 60
+	var bm := int(meta.best_survival) / 60
+	var bs := int(meta.best_survival) % 60
 	var sub := Label.new()
-	sub.text = "survived %d:%02d    press R to run it back" % [m, s]
+	sub.text = "survived %d:%02d    best %d:%02d    press R to run it back" % [m, s, bm, bs]
 	sub.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	sub.offset_top = -95.0
 	sub.offset_bottom = -55.0

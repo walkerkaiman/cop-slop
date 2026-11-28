@@ -81,8 +81,60 @@ func _initialize() -> void:
 		_chk(is_equal_approx(boosted, base * 1.12),
 			"next run spawn |engine_force| = base x1.12 (%.0f vs %.0f)" % [boosted, base * 1.12])
 
+		# ---- slice 6 polish, exercised on the fresh run ----
+		await _wait_car(fresh)
+		await _frames(5)
+		# wallet chip on the live HUD
+		var hud: Label = fresh.get("hud")
+		_chk(hud != null and ("wallet" in hud.text.to_lower()) and
+			RegEx.create_from_string("wallet \\$\\d+").search(hud.text) != null,
+			"HUD shows a wallet chip with a live total (%s)" % (hud.text if hud != null else "<no hud>"))
+		# mid-run R = reseat (condition penalty), NOT a reload
+		var cond_before: float = float(fresh.get("condition"))
+		_send_restart()
+		await _frames(5)
+		_chk(is_equal_approx(float(fresh.get("condition")), cond_before - 4.0),
+			"mid-run R reseats (condition -4), no reload")
+		# WRECK the fresh run; R during the death-slide must NOT reload
+		fresh.call("apply_damage", 9999.0, "probe")
+		await _frames(5)
+		_send_restart()
+		var still := Time.get_ticks_msec() + 800
+		var no_reload := true
+		while Time.get_ticks_msec() < still:
+			await process_frame
+			if current_scene != fresh:
+				no_reload = false
+				break
+		_chk(no_reload, "R during the wreck death-slide does NOT reload")
+		# card arrives; sub-label carries best_survival
+		var deadline2 := Time.get_ticks_msec() + 15000
+		while Time.get_ticks_msec() < deadline2 and not bool(fresh.get("run_over_card")):
+			await process_frame
+		_chk(bool(fresh.get("run_over_card")), "WRECKED run-end card arrives (run_over_card)")
+		var sub2 := _texts(fresh.get_node_or_null("BustLayer"))
+		_chk(_has(sub2, RegEx.create_from_string("best[ _][0-9]")),
+			"card sub-label shows real best_survival (%s)" % str(sub2))
+		# R on the card = reload
+		var wrecked_run = current_scene
+		_send_restart()
+		var dl3 := Time.get_ticks_msec() + 20000
+		var reloaded := false
+		while Time.get_ticks_msec() < dl3:
+			await process_frame
+			if current_scene != null and current_scene != wrecked_run and current_scene.get("car") != null:
+				reloaded = true
+				break
+		_chk(reloaded, "R on the run-end card reloads the run")
+
 	print("ROGUE_LOOP_PROBE ", "PASS" if _fails == 0 else "FAIL(%d)" % _fails)
 	quit(0 if _fails == 0 else 1)
+
+func _send_restart() -> void:
+	var ev := InputEventAction.new()
+	ev.action = "restart"
+	ev.pressed = true
+	Input.parse_input_event(ev)
 
 func _on_node_added(n: Node) -> void:
 	if n is VehicleWheel3D:

@@ -155,7 +155,33 @@ func _buy(id: String) -> void:
 		return
 	if meta.buy(row["perk"]):
 		meta.save_now()
+		_play_buy_blip()
 	_refresh()
+
+## Slice 6: one synth blip on a successful buy (no audio assets yet — the
+## engine/siren are runtime-synthesized too). COPSLOP_QUIET suppresses it.
+func _play_buy_blip() -> void:
+	if OS.has_environment("COPSLOP_QUIET"):
+		return
+	var rate := 22050
+	var n := int(rate * 0.16)
+	var bytes := PackedByteArray()
+	bytes.resize(n * 2)
+	for i in n:
+		var t := float(i) / rate
+		var f := 660.0 if t < 0.07 else 990.0
+		var env := minf(1.0, t * 40.0) * minf(1.0, (0.16 - t) * 12.0)
+		var s := sin(TAU * f * t) * 0.28 * env
+		bytes.encode_s16(i * 2, int(clampf(s, -1.0, 1.0) * 32000))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = rate
+	stream.data = bytes
+	var pl := AudioStreamPlayer.new()
+	pl.stream = stream
+	add_child(pl)
+	pl.play()
+	pl.finished.connect(pl.queue_free)
 
 func _on_go_racing() -> void:
 	emit_signal("closed")
