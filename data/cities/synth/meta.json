@@ -1,0 +1,26 @@
+{
+ "center": [
+  0.0,
+  0.0
+ ],
+ "projection": "synthetic",
+ "level_h": 4.5,
+ "stats": {
+  "ways_highway": 488,
+  "roads_out": 488,
+  "buildings": 854,
+  "graph_nodes": 260,
+  "graph_edges": 488,
+  "elevated_ways": 0,
+  "tunnel_ways": 0,
+  "classes": {
+   "trunk": 60,
+   "tertiary": 90,
+   "residential": 240,
+   "secondary": 60,
+   "primary": 30,
+   "motorway": 4,
+   "motorway_link": 4
+  }
+ }
+}

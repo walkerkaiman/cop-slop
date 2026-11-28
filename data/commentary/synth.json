@@ -1,0 +1,267 @@
+{
+ "events": {
+  "race_start": {
+   "channel": "host",
+   "lines": [
+    "alright {city}, buckle up, this thing is LIVE",
+    "we are ON AIR in {city}, try not to embarrass yourself",
+    "welcome back to chase watch, the only show where the car is stolen EVERY episode",
+    "gas station on 5th says the car owed them money. the car says nothing. it just RUNS",
+    "our sponsors had NOTHING to do with this. call 'em anyway. tell 'em the host sent you",
+    "breaking news: a sedan has reviewed its options and selected VIOLENCE",
+    "the {city} tourism board is going to have a normal one about this footage",
+    "the suspect is described as caucasian, sweaty, and IN A HURRY",
+    "live from {city}: one car, several crimes, zero lessons learned",
+    "eyewitnesses describe the car as 'loud' and the driver as 'legally distinct from wise'",
+    "this pursuit was prompted when the driver failed a NINE DOLLAR toll like it was a PERSONAL INSULT",
+    "neighbors report a man yelling 'IT'S NOT EVEN MY CAR' before VELOCITY was achieved"
+   ]
+  },
+  "speed_100": {
+   "channel": "dispatch",
+   "lines": [
+    "he's done a hundred, he's done a hundred",
+    "one hundred flat, radar says one hundred",
+    "one hundred even, and the Honda knows what it did",
+    "radar clocks a hundred. dispatch clocks out. draw your own conclusion",
+    "a hundred through a school zone adjacent. ADJACENT. nobody's learning anyway",
+    "at this speed the potholes are a SUGGESTION",
+    "one hundred. dispatch has stopped pronouncing the STREETS we're losing him on",
+    "he blew past a limo full of bachelorettes. they screamed. we can't tell WHICH reason",
+    "one hundred: the dented minivan in his mirror is FRIENDLY. the one ahead is NOT",
+    "at one hundred the roadkill gets Initiative"
+   ]
+  },
+  "speed_120": {
+   "channel": "dispatch",
+   "lines": [
+    "one twenty through {city}, copy that",
+    "he's reached one twenty, he's reached one twenty",
+    "one twenty through {city}. copy that, and I mean that EMOTIONALLY",
+    "one twenty. the windshield-bug union has filed a complaint",
+    "one twenty and the lane discipline is ESOTERIC",
+    "he's passing on the shoulder. the shoulder did not consent",
+    "one twenty. he's not running late, he is ESCALATING",
+    "one twenty: he threaded a church van so tight the DRIVER converted",
+    "one twenty. air traffic control has QUESTIONS",
+    "knocked over the big plywood GATOR. it never hurt nobody. THAT one",
+    "one twenty past the foam party, foam party is now a crime scene"
+   ]
+  },
+  "speed_140": {
+   "channel": "host",
+   "lines": [
+    "oh he is CERTIFIED now",
+    "somebody get this man a lawyer",
+    "somebody get this man a lawyer and a GATORADE",
+    "at that speed he is CERTIFIED. there's paperwork and everything",
+    "one forty. call the families, tell them he's doing GREAT",
+    "at one forty the palm trees look like OPTIONS",
+    "one forty through {city}. somebody's sermon tomorrow is about THIS",
+    "that's not driving, that's a HITMAN WITH A CALENDAR",
+    "one forty. the car's *warranty* just renounced citizenship",
+    "one forty. the State's Attorney is watching and taking notes. LEGIBLE ones",
+    "one forty: he outran a seaplane taking OFF, the seaplane did not deserve that",
+    "he crossed a drawbridge while it was OPENING. physics allowed it. PHYSICS allowed it",
+    "one forty and someone in the car is filming a CUBE of butter for a FOOD channel"
+   ]
+  },
+  "speed_160": {
+   "channel": "dispatch",
+   "lines": [
+    "radar just gave up, we lost him on radar",
+    "one sixty, is anyone ELSE seeing one sixty",
+    "one sixty. physics has filed a protective order",
+    "radar topped out. so has my THRICE-WEDD producer, awake since tuesday",
+    "one sixty. the state troopers are mobilizing a HORSE",
+    "we've reached speeds where insurance becomes a METAPHOR",
+    "one SIXTY. the car isn't speeding, it is FLEEING TIME ITSELF",
+    "one sixty. radar's dead. the OLD radar guys said this would happen and laughed for YEARS",
+    "one sixty: every gator in that canal has legally changed its address",
+    "one sixty. dispatcher asked 'the WHAT is in the WHAT' and hung up on herself",
+    "he's outrunning the AUDIO of his own car. that's not a metaphor. the echo gave up"
+   ]
+  },
+  "offroad": {
+   "channel": "host",
+   "lines": [
+    "he's off the ROAD, what is he doing",
+    "parking lot hero, the lawn is not a highway",
+    "he's OFF the road. nature is healing. the sedan is not",
+    "that was somebody's lawn. their whole personality. GONE",
+    "offroad in a stolen sedan. the golf cart community is SHOOK",
+    "he's doing donuts on a little-league diamond. the parents understand. they do not FORGIVE",
+    "sand trails. this car has visited BEACHES it did not pay for",
+    "he's through the flea market. the beaded seatbelt SECTION is wiped out",
+    "he's mowing the RETENTION POND at ninety. the RETENTION POND",
+    "flipped four trash cans and a decorative lobster. the lobster survived",
+    "he went off road to leave through a backyard. a man in a bathrobe APOLOGIZED to him",
+    "surf and turf: he's ON the turf, headed for the SURF, neither was INVITED"
+   ]
+  },
+  "spike_hit": {
+   "channel": "dispatch",
+   "lines": [
+    "spikes deployed, spikes HIT, we got flats",
+    "he's on the rims now, he's on the rims",
+    "spikes are OUT. those rims are making wind-chime noises",
+    "he took the spikes like a TAX BILL. owed 'em anyway",
+    "blowouts on all sides, and the car still refuses ON CAMERA to die",
+    "spike strips. the city's ONLY infrastructure investment this decade",
+    "spikes hit him so clean the audio sounds like a FIREWORKS finale in a toolbox",
+    "rims sparking. a man filming says 'that's METAL. that is literally metal' and sits down",
+    "he took the strip, the ROUNDABOUT, and a mailbox, in that specific order, all intentional-looking"
+   ]
+  },
+  "big_crash": {
+   "channel": "host",
+   "lines": [
+    "OW, that one hurt me personally",
+    "somebody's insurance is Crying tonight",
+    "he clipped a franchise location. the brand will recover. the FRANCHISEE will not",
+    "parts everywhere. some kid's gonna find a bumper and just... THINK",
+    "that crash had a PREQUEL and a SQUEAKUEL",
+    "the airbag just called shotgun",
+    "crate of oranges: obliterated. Florida loses again",
+    "he's hit a shrimp boat ON A TRAILER. the shrimp boat will be cited for NOTHING",
+    "he's flattened the 'YOU'RE PAYING TOO MUCH FOR CARS' guy's inflatable tube man. it's still GOING",
+    "t-boned a buggy full of beach chairs. chairs everywhere. NO injuries. CHAIRS everywhere",
+    "the dive-bomb of a pelican into his windshield says this car has made ENEMIES",
+    "he hit a palm tree so hard the palm tree is now a potential WITNESS"
+   ]
+  },
+  "pit_attempt": {
+   "channel": "dispatch",
+   "lines": [
+    "they're trying the PIT, they're going for the PIT",
+    "two on his six attempting to spin him",
+    "they're PITTING him like it's a certified technique and not a FELONY with paperwork",
+    "PIT attempt. they learned that in week three and have regretted NOTHING since",
+    "that's the PIT maneuver. my insurance guy just texted a prayer",
+    "PIT maneuver. textbook. the textbook should not have that much GLITTER on it",
+    "that's the PIT. guy in a truck behind is honking APPROVAL",
+    "the PIT failed. the suspect waved. we're reviewing what that WAVE meant"
+   ]
+  },
+  "boxin_close": {
+   "channel": "host",
+   "lines": [
+    "they're closing the net, keep MOVING",
+    "two cruisers boxing him in, this is getting tight",
+    "they're boxing him in like it's Costco on a sunday",
+    "the net is closing. he is out of road and fresh out of LAWS",
+    "box-in forming. this is the ENDING. there is no sequel",
+    "the cops are folding him in like a CHEAP beach towel",
+    "the box-in looks like a car marriage CHOREOGRAPHED by a raccoon",
+    "they've got him between a school bus and a FLAMINGO STATUE. no exits. spiritually or otherwise",
+    "box forming. he's parking the car like he owns the whole INTERSECTION and the DREAM",
+    "they boxed him in at the SELF STORAGE place. everything in town is now evidence INCLUDING the units"
+   ]
+  },
+  "stage_1": {
+   "channel": "dispatch",
+   "lines": [
+    "all available units to {city}, suspect is running",
+    "additional units requested, we're escalating",
+    "all available units to {city}. 'available' is doing HEAVY lifting",
+    "backups rolling. coffee first, JUSTICE second. that's POLICY",
+    "more units inbound. one brought his LUNCH, which explains a lot about the RESPONSE TIME",
+    "squads converging. lights and sirens. 'pretty lights', per one UNLICENSED informant"
+   ]
+  },
+  "stage_2": {
+   "channel": "dispatch",
+   "lines": [
+    "we've got spike units inbound, copy spike units",
+    "they're setting strips up ahead, he doesn't know",
+    "aviation is up. that helicopter fuel is YOUR tax dollars at WARP SPEED",
+    "second wave. the overtime alone will bankrupt the FIREWORK FUND",
+    "K-9's aboard. the dog is the only real professional in this scenario",
+    "second wave with the PIT-certified tactical team. certified by who. we don't ask",
+    "aviation's up. the sky cam operator says he can see VIBES from here",
+    "spike teams PRE-POSITIONED at every exit that a ROAD allows, including the one that ISN'T a road"
+   ]
+  },
+  "stage_3": {
+   "channel": "host",
+   "lines": [
+    "the WHOLE city is after this man",
+    "there is a cruiser on every corner, this is cinema",
+    "this is a STATE event now. the governor is watching and he is LOVING it",
+    "they called the sheriff, the sheriff's cousin, and a guy with a boat. ONE guy. one boat",
+    "everything's permitted now. spikes authorized. walls CONSIDERED. the drone is TALKING",
+    "state mobilized: boats, birds, and a FOUR-WHEELER with a flag on it",
+    "the DOG's been briefed. the dog has opinions and a BADGE",
+    "they're setting up a perimeter that includes TWO tag sales and a church. it's SUNDAY"
+   ]
+  },
+  "cond_75": {
+   "channel": "host",
+   "lines": [
+    "she's losing parts, I can see parts",
+    "whatever that was, it was not the right move",
+    "the car's showing its ribs",
+    "condition dropping. the car is sweating GEARS",
+    "car's got that 'check engine' light AND the engine checked out",
+    "condition's down but he's EXCHANGING parts with the environment at no EXTRA charge"
+   ]
+  },
+  "cond_50": {
+   "channel": "dispatch",
+   "lines": [
+    "suspect vehicle is smoking, suspect vehicle is smoking",
+    "he's leaking EVERYTHING, fluids everywhere",
+    "half the car is back there in the road. the organic half",
+    "that sedan is held together by faith and a SPARE TIRE",
+    "condition fifty percent. the mechanic on our payroll is weeping OPENLY",
+    "the car's at half health and running on CORN DOG energy",
+    "it's leaving parts like a MOLTING crab that owes MONEY",
+    "the sedan has begun donating components to the COMMUNITY"
+   ]
+  },
+  "cond_25": {
+   "channel": "host",
+   "lines": [
+    "that car is 20% vibes at this point",
+    "this man is driving a shopping cart now",
+    "the car is twenty-five percent on FIRE and a hundred percent WILLING",
+    "she's 75% vibes, 25% steel, and the vibes are load-BEARING",
+    "car's dying. car's not STOPPING. there's a DIFFERENCE",
+    "twenty five percent. at this point the duct tape is structural",
+    "the car is a HEADACHE away from becoming a LAWN ORNAMENT",
+    "she's leaking more fluids than a CONVENTION",
+    "that car has three wheels' worth of confidence and a DREAM",
+    "smoke's coming out in a COLOR we had to invent for the REPORT"
+   ]
+  },
+  "bust": {
+   "channel": "host",
+   "lines": [
+    "and that, ladies and gentlemen, is a wrap",
+    "he's DONE, they got him, show's over in {city}",
+    "it's OVER. {seconds} seconds of freedom. that's a STATE RECORD somewhere",
+    "cuffed him LIVE on chase watch. clip it. tag us",
+    "taken down by the very trim package he couldn't AFFORD",
+    "{seconds} seconds. my grandmother's Buick ran longer LAST WEEK",
+    "supper's cold and so is the CONSUMER. BUSTED",
+    "{seconds} seconds. caught him asleep in the CAR. he was ASLEEP. the car was not",
+    "he was cuffed beside a roadside ACCOUNTANT who did not stop FILMING",
+    "he apologized to the CAR. the car. the car is being AUDITED for its CRIMES",
+    "{seconds} seconds of chaos. the DA's opening statement writes itself and it RHYMES",
+    "they found a LIVE MULLET in the glovebox. the FISH. not the haircut. both, actually",
+    "he surrendered to a statue of a cop. that statue. THAT one. it had no AUTHORITY"
+   ]
+  },
+  "wrecked": {
+   "channel": "host",
+   "lines": [
+    "and the car is DONE, folks. it died doing what it loved: FLEEING",
+    "WRECKED. the sedan gave us {seconds} seconds and everything it had. the tow guy gets the rest",
+    "that's a total loss. great run, terrible CAR, {seconds} seconds of color commentary",
+    "it's not BUSTED, it's just BURIED. wrecked at {seconds} seconds",
+    "{seconds} seconds and a smokescreen. the car is now GEOGRAPHY",
+    "WRECKED on the spot. engine's gone, driver's fine, EGO is in the impound"
+   ]
+  }
+ }
+}
