@@ -42,7 +42,7 @@ const CATEGORIES := {
 			"cost": 150, "tier": 0, "prev": "", "mods": {"spike_interval": 1.4}},
 		{"id": "grease", "name": "GREASE", "desc": "fewer live strips, laid shorter",
 			"cost": 340, "tier": 1, "prev": "loud_pipes", "mods": {"spike_max_active": 0.5, "spike_lead": 0.75}},
-		{"id": "ghost_run", "name": "GHOST RUN", "desc": "keeps the wreck drivable: grip +15%, dead-engine floor +20% (the one free escape lands with the WRECK slice)",
+		{"id": "ghost_run", "name": "GHOST RUN", "desc": "one free escape: the first box-in of each run folds open instead of cuffing you",
 			"cost": 800, "tier": 2, "prev": "grease", "mods": {"top_speed_floor": 1.2, "grip_wrecked": 1.15}},
 	],
 }

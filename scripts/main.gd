@@ -570,12 +570,26 @@ func _check_box_in(dt: float) -> void:
 			_boxin_armed = false
 			commentary.post("boxin_close")
 		if box_timer >= BOX_IN_SECONDS:
-			_bust()
+			_arrest()
 	else:
 		# breaking speed or escaping the box bleeds the timer (comeback mechanic)
 		box_timer = maxf(0.0, box_timer - dt * 1.5)
 		if box_timer <= 0.0:
 			_boxin_armed = true
+
+var _ghost_spent := false  # slice 5b: GHOST RUN = one free box-in escape per run
+
+## Arrest decision point: GHOST RUN (locked contract, design 03) is the one
+## perk main.gd special-cases — the first completed box-in folds open instead
+## of ending the run. Second box-in (or no ghost owned) goes straight to _bust.
+func _arrest() -> void:
+	if meta != null and meta.owns("ghost_run") and not _ghost_spent:
+		_ghost_spent = true
+		box_timer = 0.0
+		_boxin_armed = false
+		print("[ghost] GHOST RUN spent — the box folded open")
+		return
+	_bust()
 
 ## Wreck fate (Slice 4): condition 0 stalls the engine. The car COASTS a
 ## wreck_hold-second death-slide on the existing drivable-wreck params (the
