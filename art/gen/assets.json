@@ -125,7 +125,7 @@
     },
     {"id": "school", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a two-story Florida public school building, cream stucco with terracotta accents, rows of windows, covered entry breezeway, flat roof", "faces": 4000, "fit": { "axis": "height", "m": 8.0}
     },
-    {"id": "water_tower", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a municipal steel water tower, white spheroid tank on a single fluted column", "faces": 4000, "fit": { "axis": "height", "m": 32.0}
+    {"id": "water_tower", "group": "building", "framing": "single freestanding structure standing alone on a thin concrete pad, whole structure in frame from base to top, plain flat mid-grey background, soft even studio light", "prompt": "a municipal steel water tower, white spheroid tank on top of one tall fluted steel column, small ladder", "faces": 4000, "fit": { "axis": "height", "m": 32.0}
     }
   ],
   "procedural": [
