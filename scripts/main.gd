@@ -245,6 +245,10 @@ func _physics_process(dt: float) -> void:
 	_chase_siren_update()
 	_update_cam(dt)
 	_check_box_in(dt)
+	if OS.has_environment("COPSLOP_FPS") and _shot_frames % 300 == 0:
+		print("[fps] %.0f fps draw_calls=%d prims=%dM" % [Engine.get_frames_per_second(),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000000.0])
 	if _debug_on and OS.has_environment("COPSLOP_BUST_AT") and survived >= float(OS.get_environment("COPSLOP_BUST_AT")):
 		_bust()  # setpiece/roast probe hook
 	if not caught:

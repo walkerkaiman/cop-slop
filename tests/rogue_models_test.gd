@@ -66,19 +66,58 @@ func _initialize() -> void:
 			wheels_ok += 1
 	_chk(wheels_ok >= 4, "all 4 physics wheels carry wheel visuals (got %d)" % wheels_ok)
 
-	# --- buildings pass: landmark rings carry building_<name>.glb visuals ---
+	# --- buildings pass: hero rings carry building_<name>.glb instances; tier
+	# B covers the rest via per-type MultiMeshes. Coverage = individual hero
+	# nodes + summed MultiMesh instance_count (per-instance truth).
 	var b_ids: Array = []
-	for id in ids:
-		if String(id).begins_with("building_"):
-			b_ids.append(id)
+	var mm_instances := 0
+	var individuals := 0
 	var distinct := {}
-	for i in b_ids:
-		distinct[i] = true
-	_chk(distinct.size() >= 5,
-		"city uses >=5 distinct building glbs (got %d)" % distinct.size())
-	_chk(b_ids.size() >= 80,
-		"landmark rings carry model visuals (got %d)" % b_ids.size())
-	_chk(b_ids.size() < 2000, "building models stay within the perf cap (<2000)")
+	for n in main.find_children("*", "Node3D", true, false):
+		var tag: String = String(n.get_meta("model_id", ""))
+		if not tag.begins_with("building_"):
+			continue
+		distinct[tag] = true
+		if n is MultiMeshInstance3D:
+			var n_i := (n as MultiMeshInstance3D).multimesh.instance_count
+			mm_instances += n_i
+			b_ids.append(tag + "#%d" % n_i)
+		else:
+			individuals += 1
+			b_ids.append(tag)
+	var ring_total := 0
+	var buildings_json: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/cities/tampa/buildings.json"))
+	if buildings_json is Array:
+		ring_total = (buildings_json as Array).size()
+	var covered: int = individuals + mm_instances
+	print("  [probe] individuals=%d mm_instances=%d distinct=%d ring_total=%d" % [individuals, mm_instances, distinct.size(), ring_total])
+	_chk(distinct.size() >= 15,
+		"city uses >=15 distinct building glbs (got %d)" % distinct.size())
+	_chk(covered >= 4500,
+		"building model coverage >= 4500 rings (covered %d of %d)" % [covered, ring_total])
+	_chk(covered < 8000, "building models stay within the perf cap (<8000)")
+	_chk(distinct.size() <= 36, "building types bounded by the manifest (36)")
+
+	# --- culling: nothing renders whole-city or through-occluders ---
+	# 1) the procedural city mesh must be CHUNKED (many small MeshInstance3D
+	#    with per-chunk trimesh collision), not one whole-city mesh
+	var chunk_mis := 0
+	for mi in main.find_children("*", "MeshInstance3D", true, false):
+		if mi.get_meta("city_chunk", "") != "":
+			chunk_mis += 1
+	_chk(chunk_mis >= 16, "procedural city chunks for frustum culling (got %d)" % chunk_mis)
+	# 2) runtime occluders: OccluderInstance3D with an ArrayOccluder3D whose
+	#    triangle pairs cover the big buildings
+	var occ: OccluderInstance3D = null
+	for o in main.find_children("*", "OccluderInstance3D", true, false):
+		occ = o
+		break
+	_chk(occ != null, "city bakes an OccluderInstance3D")
+	var boxes := 0
+	if occ != null and occ.occluder is ArrayOccluder3D:
+		# 12 vertices (4 street-facing triangles) per building "box"
+		boxes = int((occ.occluder as ArrayOccluder3D).vertices.size() / 12.0)
+	_chk(boxes >= 300, "occluder set covers the big buildings (got %d boxes)" % boxes)
 
 	_finish()
 

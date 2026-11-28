@@ -120,11 +120,9 @@ func _build_buildings(buildings: Array) -> void:
 		ArtScript.facade_material(),                                               # 4.5..25 m
 		ArtScript.glass_material(),                                                # >= 25 m
 	]
-	# roofs get their own surface: flat concrete, never facade windows (the
-	# triplanar detail layer would paint windows on the roof plane)
-	var roof_st := SurfaceTool.new()
-	roof_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	roof_st.set_material(ArtScript.scan_material("concrete_floor_02", 6.0, Color(0.45, 0.45, 0.47)))
+	# roofs get their own surface (per 150 m chunk below): flat concrete,
+	# never facade windows (the triplanar detail layer would paint windows
+	# on the roof plane)
 	# ---- buildings model pass: landmark rings get art-team GLBs ----
 	# classify first (area x height), cap the instance count, THEN split the
 	# ring loop: landmark rings skip the merged extrusion and get a model +
@@ -155,13 +153,14 @@ func _build_buildings(buildings: Array) -> void:
 		var score := area * maxf(h, 1.0)
 		classed.append({"i": bi, "area": area, "h": h, "mn": mn, "mx": mx, "cx": (mn.x + mx.x) * 0.5, "cz": (mn.y + mx.y) * 0.5, "score": score})
 	classed.sort_custom(func(a, b): return a["score"] > b["score"])
-	const MODEL_CAP := 380
-	var model_rings: Dictionary = {}  # ring index -> {id, cx, cz, mn, mx, h}
+	const HERO_CAP := 380      # tier A: individual instances, shadows, box bodies
+	const TIER_B_CAP := 5000   # tier B: MultiMesh per (type, 120 m cell), no shadows
+	var model_rings: Dictionary = {}  # ring index -> {id, cx, cz, mn, mx, h, hero, score}
 	var used := 0
 	for c in classed:
-		if used >= MODEL_CAP:
+		if used >= HERO_CAP + TIER_B_CAP:
 			break
-		if c["score"] < 350.0 or c["area"] < 90.0:
+		if c["score"] < 100.0 or c["area"] < 60.0:
 			break  # sorted desc: everything after is small
 		if _fits.is_empty():
 			break
@@ -172,21 +171,27 @@ func _build_buildings(buildings: Array) -> void:
 		ranked.sort_custom(func(a, b): return a["d"] < b["d"])
 		var pick: String = ranked[rng.randi_range(0, mini(3, ranked.size() - 1))]["id"]
 		model_rings[int(c["i"])] = {"id": pick, "cx": c["cx"], "cz": c["cz"],
-			"mn": c["mn"], "mx": c["mx"], "h": c["h"]}
+			"mn": c["mn"], "mx": c["mx"], "h": c["h"], "hero": used < HERO_CAP,
+			"score": c["score"]}
 		used += 1
-	var sts: Array = []
-	for i in mats.size():
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		st.set_material(mats[i])
-		sts.append(st)
 	var _mat_dbg_counts := [0, 0, 0]
+	# ---- 150 m chunks: frustum-cullable city geometry (meta city_chunk) ----
+	const CHUNK := 150.0
+	var wall_sts: Dictionary = {}    # "mx|mz|mat" -> SurfaceTool
+	var roof_sts: Dictionary = {}    # "mx|mz" -> SurfaceTool
+	var chunk_key := func(cx: float, cz: float) -> String:
+		return "%d|%d" % [int(floor(cx / CHUNK)), int(floor(cz / CHUNK))]
 	for bi in buildings.size():
 		var b: Dictionary = buildings[bi]
 		if model_rings.has(bi):
-			continue  # landmark ring: gets a GLB + box collision, not a wall quad
+			continue  # model ring: gets a GLB (tier A/B), not a wall quad
 		var h: float = float(b["height"])
 		var ring: PackedVector3Array = []
+		var center := Vector3.ZERO
+		for v in buildings[bi]["ring"]:
+			center += Vector3(v[0], 0, v[1])
+		center /= float(buildings[bi]["ring"].size())
+		var ckey: String = chunk_key.call(center.x, center.z)
 		for p in b["ring"]:
 			ring.append(Vector3(p[0], float(b["base"]), p[1]))
 		var n := ring.size()
@@ -194,7 +199,14 @@ func _build_buildings(buildings: Array) -> void:
 			continue
 		if OS.get_environment("COPSLOP_MAT_DBG") != "":
 			_mat_dbg_counts[0 if h < 4.5 else (1 if h < 25.0 else 2)] += 1
-		var st: SurfaceTool = sts[0 if h < 4.5 else (1 if h < 25.0 else 2)]
+		var ci := 0 if h < 4.5 else (1 if h < 25.0 else 2)
+		var ckey_m: String = ckey + "|" + str(ci)
+		if not wall_sts.has(ckey_m):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st.set_material(mats[ci])
+			wall_sts[ckey_m] = st
+		var st: SurfaceTool = wall_sts[ckey_m]
 		var d := 0.0  # perimeter distance in m -> U axis (real UVs; triplanar is off for facades)
 		for i in range(n):
 			var a: Vector3 = ring[i]
@@ -210,64 +222,185 @@ func _build_buildings(buildings: Array) -> void:
 			st.set_uv(Vector2(d + el, c.y + h)); st.add_vertex(c + Vector3.UP * h)
 			d += el
 		# crude top fan (works well enough for convex-ish footprints)
-		var center := Vector3.ZERO
+		var center2 := center
+		center2.y = float(b["base"]) + h
+		if not roof_sts.has(ckey):
+			var rst := SurfaceTool.new()
+			rst.begin(Mesh.PRIMITIVE_TRIANGLES)
+			rst.set_material(ArtScript.scan_material("concrete_floor_02", 6.0, Color(0.45, 0.45, 0.47)))
+			roof_sts[ckey] = rst
+		var roof_st: SurfaceTool = roof_sts[ckey]
+		var ring_top: PackedVector3Array = []
 		for v in ring:
-			center += v
-		center /= n
-		center.y += h
+			ring_top.append(v + Vector3.UP * h)
 		for i in range(n):
-			roof_st.set_uv(Vector2(center.x, center.z)); roof_st.add_vertex(center)
+			roof_st.set_uv(Vector2(center2.x, center2.z)); roof_st.add_vertex(center2)
 			roof_st.set_uv(Vector2(ring[i].x, ring[i].z)); roof_st.add_vertex(ring[i] + Vector3.UP * h)
 			roof_st.set_uv(Vector2(ring[(i + 1) % n].x, ring[(i + 1) % n].z)); roof_st.add_vertex(ring[(i + 1) % n] + Vector3.UP * h)
 	if OS.get_environment("COPSLOP_MAT_DBG") != "":
 		print("MATDBG stucco=", _mat_dbg_counts[0], " facade=", _mat_dbg_counts[1], " glass=", _mat_dbg_counts[2])
-	for st in sts:
+	for ckey_m in wall_sts:
+		var st: SurfaceTool = wall_sts[ckey_m]
 		st.generate_normals()
 		var arr: ArrayMesh = st.commit()
 		if arr == null:
 			continue
 		var mi := MeshInstance3D.new()
 		mi.mesh = arr
+		mi.set_meta("city_chunk", ckey_m)
 		add_child(mi)
 		mi.create_trimesh_collision()
-	roof_st.generate_normals()
-	var roof_arr: ArrayMesh = roof_st.commit()
-	if roof_arr != null:
+	for ckey in roof_sts:
+		var rst: SurfaceTool = roof_sts[ckey]
+		rst.generate_normals()
+		var roof_arr: ArrayMesh = rst.commit()
+		if roof_arr == null:
+			continue
 		var rmi := MeshInstance3D.new()
 		rmi.mesh = roof_arr
+		rmi.set_meta("city_chunk", ckey + "|roof")
 		add_child(rmi)
 		rmi.create_trimesh_collision()
-	# ---- place the landmark building GLBs (after the bbox grid index, so the
-	# city_loader is live) + box collision per building ----
+	# ---- place building GLBs: tier A heroes (individual), tier B (MultiMesh
+	# per type x 120 m cell), + runtime occluders for the big ones ----
+	# Occluder strategy: ONE OccluderInstance3D with an ArrayOccluder3D whose
+	# triangles are the big buildings' footprint boxes (BoxOccluder3D is a
+	# Resource, not a Node, so boxes get packed into the triangle soup).
+	var occ := OccluderInstance3D.new()
+	occ.name = "CityOccluders"
+	var occ_tris := PackedVector3Array()
+	var occ_budget := 800
+	var occ_sorted: Array = model_rings.values()
+	occ_sorted.sort_custom(func(a, b): return float(a["score"]) > float(b["score"]))
+	var occ_keys := {}
+	for m in occ_sorted:
+		if occ_keys.size() >= occ_budget:
+			break
+		occ_keys[model_rings.find_key(m)] = true
+	var mm_groups: Dictionary = {}  # "type|cellx|cellz" -> {type, transforms}
+	var heroes_placed := 0
 	for k in model_rings:
 		var m: Dictionary = model_rings[k]
-		var inst: Node3D = ModelLibScript.attach(self, String(m["id"]))
-		if inst == null:
-			continue
 		var w: float = float(m["mx"].x) - float(m["mn"].x)
 		var l: float = float(m["mx"].y) - float(m["mn"].y)
-		var aabb: AABB = _combined_aabb(inst)
-		var sy := float(m["h"]) / maxf(aabb.size.y, 0.01)
-		var sxz: float = minf(w / maxf(aabb.size.x, 0.01), l / maxf(aabb.size.z, 0.01))
-		sxz = minf(sxz, sy * 2.2)  # don't pancake/stretch absurdly
-		inst.scale = Vector3(sxz, sy, sxz)
-		inst.position = Vector3(float(m["cx"]), float(buildings[k]["base"]), float(m["cz"]))
-		# category material stand-in (paint pass will deliver per-building
-		# textures later): stucco < 4.5, facade 4.5-25, glass >= 25
+		var cx: float = float(m["cx"])
+		var cz: float = float(m["cz"])
+		var base: float = float(buildings[k]["base"])
 		var hgt: float = float(m["h"])
-		var mat: Material = mats[0] if hgt < 4.5 else (mats[1] if hgt < 25.0 else mats[2])
-		for mi in inst.find_children("*", "MeshInstance3D", true, false):
-			(mi as MeshInstance3D).material_override = mat
-		# box collision sized to the ring footprint x model height
-		var sb := StaticBody3D.new()
-		sb.collision_layer = 1
-		var cs := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = Vector3(w, float(m["h"]) + 0.5, l)
-		cs.shape = shape
-		sb.add_child(cs)
-		add_child(sb)
-		sb.position = Vector3(float(m["cx"]), float(m["h"]) * 0.5 + float(buildings[k]["base"]), float(m["cz"]))
+		# occluder: cars hide behind the big buildings (score-ranked)
+		if occ_keys.has(k):
+			var hw: float = w * 0.45
+			var hl: float = l * 0.45
+			var y0: float = base
+			var y1: float = base + hgt * 0.95
+			# two X-facing quads (the street-facing faces) per box: enough
+			# geometry for the solver, tiny node cost
+			for sx: float in [-1.0, 1.0]:
+				var x: float = cx + sx * hw
+				occ_tris.append(Vector3(x, y0, cz - hl)); occ_tris.append(Vector3(x, y0, cz + hl)); occ_tris.append(Vector3(x, y1, cz + hl))
+				occ_tris.append(Vector3(x, y0, cz - hl)); occ_tris.append(Vector3(x, y1, cz + hl)); occ_tris.append(Vector3(x, y1, cz - hl))
+		if bool(m["hero"]):
+			var inst: Node3D = ModelLibScript.attach(self, String(m["id"]))
+			if inst == null:
+				continue
+			var aabb: AABB = _combined_aabb(inst)
+			var sy := hgt / maxf(aabb.size.y, 0.01)
+			var sxz: float = minf(w / maxf(aabb.size.x, 0.01), l / maxf(aabb.size.z, 0.01))
+			sxz = minf(sxz, sy * 2.2)  # don't pancake/stretch absurdly
+			inst.scale = Vector3(sxz, sy, sxz)
+			inst.position = Vector3(cx, base, cz)
+			# category material stand-in (paint pass will deliver per-building
+			# textures later): stucco < 4.5, facade 4.5-25, glass >= 25
+			var mat: Material = mats[0] if hgt < 4.5 else (mats[1] if hgt < 25.0 else mats[2])
+			for mi in inst.find_children("*", "MeshInstance3D", true, false):
+				(mi as MeshInstance3D).material_override = mat
+			# box collision sized to the ring footprint x model height
+			var sb := StaticBody3D.new()
+			sb.collision_layer = 1
+			var cs := CollisionShape3D.new()
+			var shape := BoxShape3D.new()
+			shape.size = Vector3(w, hgt + 0.5, l)
+			cs.shape = shape
+			sb.add_child(cs)
+			add_child(sb)
+			sb.position = Vector3(cx, hgt * 0.5 + base, cz)
+			heroes_placed += 1
+		else:
+			# tier B: batch into a MultiMesh keyed type + 120 m cell. One
+			# MMI per key frustum-culls as a block; no shadows (cost).
+			var cell: int = int(floor(cx / 120.0)) * 4096 + int(floor(cz / 120.0))
+			var gkey := String(m["id"]) + "|" + str(cell)
+			if not mm_groups.has(gkey):
+				mm_groups[gkey] = {"id": String(m["id"]), "xf": [], "hsum": 0.0}
+			# orientation: 90-degree steps (seeded off the ring index), keep
+			# the footprint within the ring bbox by using min-side scale
+			var rot_y := float(90 * ((int(k) * 7) % 4))
+			# measure the type mesh once (cached); scale fitted per instance
+			var tmesh: Mesh = _type_mesh(String(m["id"]))
+			var taabb: AABB = tmesh.get_aabb()
+			var syb := hgt / maxf(taabb.size.y, 0.01)
+			var sxzb: float = minf(w / maxf(taabb.size.x, 0.01), l / maxf(taabb.size.z, 0.01))
+			sxzb = minf(sxzb, syb * 2.2)
+			var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(rot_y)).scaled(Vector3(sxzb, syb, sxzb)),
+				Vector3(cx, base, cz))
+			mm_groups[gkey]["xf"].append(xf)
+			mm_groups[gkey]["hsum"] += hgt
+	for gkey in mm_groups:
+		var g: Dictionary = mm_groups[gkey]
+		var n: int = (g["xf"] as Array).size()
+		if n <= 0:
+			continue
+		print("[bldg] tierB group %s n=%d" % [gkey, n])
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _type_mesh(String(g["id"]))
+		mm.instance_count = n
+		for i in n:
+			mm.set_instance_transform(i, g["xf"][i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.set_meta("model_id", g["id"])
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var avg_h: float = float(g["hsum"]) / float(n)
+		mmi.material_override = mats[0] if avg_h < 4.5 else (mats[1] if avg_h < 25.0 else mats[2])
+		add_child(mmi)
+	var mm_sum := 0
+	for gkey in mm_groups:
+		mm_sum += (mm_groups[gkey]["xf"] as Array).size()
+	if OS.has_environment("COPSLOP_DEBUG"):
+		print("[bldg] individuals=%d tierB groups=%d instances=%d occluders=%d" % [heroes_placed, mm_groups.size(), mm_sum, occ_keys.size()])
+	if occ_tris.size() >= 300 * 6:
+		var arr_occ := ArrayOccluder3D.new()
+		arr_occ.vertices = occ_tris  # typed PackedVector3Array: 12 verts/box
+		occ.occluder = arr_occ
+		add_child(occ)
+
+## Merged single-surface mesh for a building type (cached) — MultiMesh needs
+## one Mesh; the GLB scenes carry several child MeshInstances.
+var _type_mesh_cache := {}
+
+func _type_mesh(id: String) -> ArrayMesh:
+	if _type_mesh_cache.has(id):
+		return _type_mesh_cache[id]
+	var inst: Node3D = ModelLibScript.scene(id).instantiate()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		# transform relative to the type root (works for nested nodes too)
+		st.append_from((mi as MeshInstance3D).mesh, 0, _relative_xform(inst, mi))
+	var arr: ArrayMesh = st.commit()
+	arr = arr if arr != null else ArrayMesh.new()
+	_type_mesh_cache[id] = arr
+	inst.free()
+	return arr
+
+func _relative_xform(root: Node3D, n: Node3D) -> Transform3D:
+	var xf := n.transform
+	var p: Node = n.get_parent()
+	while p != null and p != root and p is Node3D:
+		xf = (p as Node3D).transform * xf
+		p = p.get_parent()
+	return xf
 
 ## Union AABB of every MeshInstance3D under root (instance space).
 func _combined_aabb(root: Node3D) -> AABB:
