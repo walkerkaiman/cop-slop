@@ -854,6 +854,8 @@ func _open_shop() -> void:
 		bust_layer.visible = false
 	if hud != null:
 		hud.visible = false  # commentary subs too — the shop owns the screen
+	if subs_label != null:
+		subs_label.visible = false
 	var shop = ShopUIScript.new()
 	shop.name = "ShopLayer"
 	add_child(shop)
