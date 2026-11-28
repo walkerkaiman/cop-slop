@@ -13,6 +13,9 @@ extends CanvasLayer
 signal closed
 
 const PerkTreeScript := preload("res://scripts/perk_tree.gd")
+const UiSkin := preload("res://scripts/ui_skin.gd")
+
+const CARD_FILL := Color(0.075, 0.08, 0.1, 1.0)
 
 var meta: RefCounted = null
 var _wallet_label: Label
@@ -30,19 +33,20 @@ func open(m: RefCounted) -> void:
 	_refresh()
 
 func _build() -> void:
+	UiSkin.install()
 	var dim := ColorRect.new()
-	dim.color = Color(0.01, 0.01, 0.02, 0.92)
+	dim.color = Color(UiSkin.INK, 0.93)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		margin.add_theme_constant_override(side, 36)
+		margin.add_theme_constant_override(side, 44)
 	add_child(margin)
 
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 16)
+	col.add_theme_constant_override("separation", 20)
 	margin.add_child(col)
 
 	# head: title left, wallet right (mockup .head)
@@ -51,22 +55,23 @@ func _build() -> void:
 	col.add_child(head)
 	var title := Label.new()
 	title.text = "THE TREE — WHAT YOU BUY IS FOREVER"
-	title.add_theme_font_size_override("font_size", 40)
-	title.add_theme_color_override("font_color", Color(0.92, 0.12, 0.1))
+	UiSkin.heading(title, 50)          # red is kept for what can be bought
+	title.size_flags_vertical = Control.SIZE_SHRINK_END
 	head.add_child(title)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(spacer)
 	_wallet_label = Label.new()
+	_wallet_label.add_theme_font_override("font", UiSkin.mono(800))
 	_wallet_label.add_theme_font_size_override("font_size", 34)
-	_wallet_label.add_theme_color_override("font_color", Color(0.49, 0.99, 0.6))
+	_wallet_label.add_theme_color_override("font_color", UiSkin.GREEN)
 	_wallet_label.size_flags_vertical = Control.SIZE_SHRINK_END
 	head.add_child(_wallet_label)
 
 	# grid: one column per category, in CATEGORIES order — so the ENGINE column
 	# is first, which is what the loop probe's first-BUY-button click relies on
 	var grid := HBoxContainer.new()
-	grid.add_theme_constant_override("separation", 14)
+	grid.add_theme_constant_override("separation", 18)
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(grid)
 	for cat in PerkTreeScript.CATEGORIES:
@@ -79,8 +84,9 @@ func _build() -> void:
 	exit_row.add_child(exit_spacer)
 	var go := Button.new()
 	go.text = "GO RACING >>"
-	go.custom_minimum_size = Vector2(300, 60)
-	go.add_theme_font_size_override("font_size", 28)
+	go.custom_minimum_size = Vector2(320, 64)
+	go.add_theme_font_size_override("font_size", 26)
+	UiSkin.primary(go)
 	go.pressed.connect(_on_go_racing)
 	exit_row.add_child(go)
 
@@ -93,8 +99,7 @@ func _column(cat: String, perks: Array) -> Control:
 	var head := Label.new()
 	head.text = cat.to_upper()
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	head.add_theme_font_size_override("font_size", 20)
-	head.add_theme_color_override("font_color", Color(0.7, 0.7, 0.74))
+	UiSkin.heading(head, 28, UiSkin.MUTED)
 	box.add_child(head)
 	for i in perks.size():
 		var perk: Dictionary = perks[i]
@@ -103,8 +108,8 @@ func _column(cat: String, perks: Array) -> Control:
 			var chev := Label.new()
 			chev.text = "↓"
 			chev.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			chev.add_theme_font_size_override("font_size", 16)
-			chev.add_theme_color_override("font_color", Color(0.5, 0.5, 0.55))
+			chev.add_theme_font_size_override("font_size", 18)
+			chev.add_theme_color_override("font_color", UiSkin.DIM)
 			box.add_child(chev)
 	return box
 
@@ -113,31 +118,26 @@ func _card(perk: Dictionary) -> Control:
 	var id := String(perk["id"])
 	var panel := PanelContainer.new()
 	panel.name = "Perk_%s" % id
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.06, 0.08, 1.0)
-	sb.border_color = Color(0.3, 0.3, 0.34, 1.0)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 10.0
-	sb.content_margin_right = 10.0
-	sb.content_margin_top = 8.0
-	sb.content_margin_bottom = 8.0
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL   # three tiers share the column height
+	var sb := UiSkin.box(CARD_FILL, UiSkin.LINE, 2, 8, 16.0, 14.0)
 	panel.add_theme_stylebox_override("panel", sb)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 2)
+	box.add_theme_constant_override("separation", 6)
 	panel.add_child(box)
 	var name_lbl := Label.new()
 	name_lbl.text = String(perk["name"])
-	name_lbl.add_theme_font_size_override("font_size", 20)
+	name_lbl.add_theme_font_override("font", UiSkin.mono(700))
+	name_lbl.add_theme_font_size_override("font_size", 21)
 	box.add_child(name_lbl)
 	var desc_lbl := Label.new()
 	desc_lbl.text = String(perk["desc"])
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc_lbl.add_theme_font_size_override("font_size", 14)
-	desc_lbl.add_theme_color_override("font_color", Color(0.66, 0.66, 0.7))
+	desc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL   # pins the button to the card foot
+	desc_lbl.add_theme_font_size_override("font_size", 16)
+	desc_lbl.add_theme_color_override("font_color", UiSkin.MUTED)
 	box.add_child(desc_lbl)
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(0, 34)
+	btn.custom_minimum_size = Vector2(0, 42)
 	btn.add_theme_font_size_override("font_size", 18)
 	btn.pressed.connect(_buy.bind(id))
 	box.add_child(btn)
@@ -196,38 +196,50 @@ func _refresh() -> void:
 		var perk: Dictionary = row["perk"]
 		var btn: Button = row["button"]
 		var name_lbl: Label = row["name"]
+		var desc_lbl: Label = row["desc"]
 		var sb: StyleBoxFlat = row["style"]
-		var panel: PanelContainer = row["panel"]
+		var cost := int(perk["cost"])
+		name_lbl.text = String(perk["name"])
+		# four states, each with its own border, button and text weight:
+		#   OWNED green  |  BUY red + filled button  |  short of cash: amber price
+		#   LOCKED: greyed, but the description stays readable for planning
+		var border := UiSkin.LINE
+		var fill := CARD_FILL
+		var name_color := UiSkin.TEXT
+		var desc_color := UiSkin.MUTED
+		var price_color := UiSkin.MUTED
+		btn.disabled = true
+		for key in ["normal", "hover", "pressed"]:
+			btn.remove_theme_stylebox_override(key)
 		if meta.owns(id):
 			# permanent: owned-ness comes from the save file (meta.perks)
 			name_lbl.text = "%s   OWNED" % String(perk["name"])
 			btn.text = "OWNED"
-			btn.disabled = true
-			sb.border_color = Color(0.49, 0.99, 0.6)
-			sb.bg_color = Color(0.09, 0.16, 0.12, 1.0)
-			panel.modulate = Color(1, 1, 1)
+			border = UiSkin.GREEN
+			fill = Color(0.07, 0.15, 0.11, 1.0)
+			price_color = UiSkin.GREEN
 		elif not PerkTreeScript.tier_ok(id, meta.perks):
-			name_lbl.text = String(perk["name"])
-			btn.text = "LOCKED  $%d" % int(perk["cost"])
-			btn.disabled = true
-			sb.border_color = Color(0.3, 0.3, 0.34, 1.0)
-			sb.bg_color = Color(0.06, 0.06, 0.08, 1.0)
-			panel.modulate = Color(0.38, 0.38, 0.42)  # dimmed tier chain
+			btn.text = "LOCKED  $%d" % cost
+			border = Color(UiSkin.LINE, 0.55)
+			fill = Color(0.05, 0.055, 0.07, 1.0)
+			name_color = UiSkin.MUTED
+			desc_color = UiSkin.DIM.lightened(0.25)
+			price_color = UiSkin.DIM.lightened(0.25)
 		elif meta.can_buy(perk):
-			name_lbl.text = String(perk["name"])
-			btn.text = "BUY  $%d" % int(perk["cost"])
+			btn.text = "BUY  $%d" % cost
 			btn.disabled = false
-			sb.border_color = Color(0.92, 0.12, 0.1)
-			sb.bg_color = Color(0.1, 0.06, 0.07, 1.0)
-			panel.modulate = Color(1, 1, 1)
+			border = UiSkin.RED
+			fill = Color(0.12, 0.07, 0.075, 1.0)
+			UiSkin.primary(btn)
 		else:
-			# unlocked but out of reach: shows the price, no BUY
-			name_lbl.text = String(perk["name"])
-			btn.text = "$%d" % int(perk["cost"])
-			btn.disabled = true
-			sb.border_color = Color(0.3, 0.3, 0.34, 1.0)
-			sb.bg_color = Color(0.06, 0.06, 0.08, 1.0)
-			panel.modulate = Color(1, 1, 1)
+			# unlocked but out of reach: the price, and how far off it is
+			btn.text = "$%d  ·  $%d short" % [cost, cost - int(meta.wallet)]
+			price_color = UiSkin.AMBER
+		sb.border_color = border
+		sb.bg_color = fill
+		name_lbl.add_theme_color_override("font_color", name_color)
+		desc_lbl.add_theme_color_override("font_color", desc_color)
+		btn.add_theme_color_override("font_disabled_color", price_color)
 	# dev shot hook (slice-3 proof): AFTER button text is written, two frames
 	# out, save the built shop to /tmp/cop_slop_shop.png.
 	if OS.has_environment("COPSLOP_SHOT_SHOP") and not _shop_shotted:

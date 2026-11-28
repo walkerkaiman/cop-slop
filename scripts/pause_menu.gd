@@ -8,6 +8,7 @@ extends CanvasLayer
 ## Ignored while the shop overlay is open — the shop owns the pause state.
 
 const SettingsScript := preload("res://scripts/game_settings.gd")
+const UiSkin := preload("res://scripts/ui_skin.gd")
 
 var meta: RefCounted = null       # main hands its meta_state instance
 var _panel: Control
@@ -49,6 +50,9 @@ func _toggle() -> void:
 	_open = not _open
 	visible = _open
 	get_tree().paused = _open
+	var hud_layer := get_node_or_null("../HudLayer") as CanvasLayer
+	if hud_layer != null:
+		hud_layer.visible = not _open   # the menu owns the screen; no readouts ghosting behind it
 	if _open and _saved_lbl != null:
 		_saved_lbl.text = "wallet $%d   runs %d   best %d:%02d" % [
 			int(meta.wallet) if meta != null else 0,
@@ -89,36 +93,45 @@ func _build() -> void:
 	_panel = Control.new()
 	_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_panel)
+	UiSkin.install()
 	var dim := ColorRect.new()
-	dim.color = Color(0.01, 0.01, 0.02, 0.86)
+	dim.color = Color(UiSkin.INK, 0.8)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_panel.add_child(dim)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_panel.add_child(center)
+	# one framed card holds everything, settings included
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiSkin.box(Color(UiSkin.INK, 0.96), UiSkin.LINE, 2, 10, 44.0, 34.0))
+	center.add_child(card)
 	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(560, 0)
-	box.add_theme_constant_override("separation", 10)
-	center.add_child(box)
+	box.custom_minimum_size = Vector2(520, 0)
+	box.add_theme_constant_override("separation", 12)
+	card.add_child(box)
 
 	var title := Label.new()
 	title.text = "PAUSED"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 52)
-	title.add_theme_color_override("font_color", Color(0.92, 0.12, 0.1))
+	UiSkin.heading(title, 72)          # neutral: pausing is not a failure state
 	box.add_child(title)
 
 	var stat := Label.new()
 	stat.name = "Stats"
 	stat.text = ""
 	stat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stat.add_theme_font_size_override("font_size", 20)
-	stat.add_theme_color_override("font_color", Color(0.75, 0.75, 0.78))
+	stat.add_theme_font_size_override("font_size", 18)
+	stat.add_theme_color_override("font_color", UiSkin.MUTED)
 	box.add_child(stat)
 	_saved_lbl = stat
 
-	box.add_child(_menu_button("RESUME", _resume))
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 8)
+	box.add_child(gap)
+	var resume := _menu_button("RESUME", _resume)
+	UiSkin.primary(resume)
+	box.add_child(resume)
 	box.add_child(_menu_button("SAVE", _do_save))
 	box.add_child(_menu_button("RESTART RUN", _restart_run))
 	box.add_child(_menu_button("QUIT TO DESKTOP", _quit_game))
@@ -126,7 +139,10 @@ func _build() -> void:
 	var sethead := Label.new()
 	sethead.text = "SETTINGS"
 	sethead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sethead.add_theme_font_size_override("font_size", 26)
+	UiSkin.heading(sethead, 28, UiSkin.MUTED)
+	var rule := HSeparator.new()
+	rule.add_theme_constant_override("separation", 22)
+	box.add_child(rule)
 	box.add_child(sethead)
 
 	var volrow := HBoxContainer.new()
@@ -149,7 +165,7 @@ func _build() -> void:
 func _menu_button(label: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = label
-	b.custom_minimum_size = Vector2(0, 54)
-	b.add_theme_font_size_override("font_size", 26)
+	b.custom_minimum_size = Vector2(0, 56)
+	b.add_theme_font_size_override("font_size", 22)
 	b.pressed.connect(action)
 	return b

@@ -7,6 +7,7 @@ const PoliceDirectorScript := preload("res://scripts/police_director.gd")
 const TrafficDirectorScript := preload("res://scripts/traffic_director.gd")
 const TuningScript := preload("res://scripts/tuning.gd")
 const ArtScript := preload("res://scripts/art.gd")
+const UiSkin := preload("res://scripts/ui_skin.gd")
 const MetaScript := preload("res://scripts/meta_state.gd")
 const ShopUIScript := preload("res://scripts/shop_ui.gd")
 const PauseMenuScript := preload("res://scripts/pause_menu.gd")
@@ -21,6 +22,7 @@ var tuning: Resource
 var car: VehicleBody3D
 var chase_cam: Camera3D
 var hud: Label
+var _rec_lamp: Label              # blinking REC on the HUD plate
 var subs_label: Label
 var commentary: Node
 var CommentaryScript := preload("res://scripts/commentary.gd")
@@ -191,18 +193,34 @@ func _spawn_police() -> void:
 	traffic.setup(car, police.graph)
 
 func _build_hud() -> void:
+	UiSkin.install()
 	var layer := CanvasLayer.new()
+	layer.name = "HudLayer"
+	# camera on-screen display: REC lamp + the readout strip on one dark plate
+	var osd := PanelContainer.new()
+	osd.name = "Osd"
+	osd.position = Vector2(24, 20)
+	osd.add_theme_stylebox_override("panel", UiSkin.plate())
+	layer.add_child(osd)
+	var strip := HBoxContainer.new()
+	strip.add_theme_constant_override("separation", 14)
+	osd.add_child(strip)
+	_rec_lamp = Label.new()
+	_rec_lamp.text = "● REC"
+	_rec_lamp.add_theme_font_override("font", UiSkin.mono(700))
+	_rec_lamp.add_theme_font_size_override("font_size", 20)
+	_rec_lamp.add_theme_color_override("font_color", UiSkin.RED)
+	strip.add_child(_rec_lamp)
 	hud = Label.new()
-	hud.position = Vector2(24, 20)
-	hud.add_theme_font_size_override("font_size", 22)
-	layer.add_child(hud)
+	hud.add_theme_font_size_override("font_size", 20)
+	strip.add_child(hud)
 	# commentary subtitle strip (decision 11); doubles as the audio-stand-in
 	subs_label = Label.new()
 	subs_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	subs_label.offset_top = -74.0
-	subs_label.offset_bottom = -30.0
+	subs_label.offset_top = -82.0
+	subs_label.offset_bottom = -34.0
 	subs_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subs_label.add_theme_font_size_override("font_size", 26)
+	UiSkin.over_scene(subs_label, 24)
 	layer.add_child(subs_label)
 	add_child(layer)
 	commentary = CommentaryScript.new()
@@ -422,6 +440,10 @@ func _update_hud() -> void:
 	if box_timer > 0.0:
 		txt += "    BOXED %d%%" % int(box_timer / BOX_IN_SECONDS * 100.0)
 	hud.text = txt
+	# the strip goes red while the box-in clock is running; REC blinks once a second
+	hud.add_theme_color_override("font_color", UiSkin.RED if box_timer > 0.0 else UiSkin.TEXT)
+	if _rec_lamp != null:
+		_rec_lamp.modulate.a = 1.0 if fmod(survived, 1.0) < 0.6 else 0.25
 
 # ---------- condition damage (decision 10: ONE scalar, floor-clamped) ----------
 
@@ -708,11 +730,11 @@ func _bust_overlay() -> void:
 	_bust_roast_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_bust_roast_label.offset_left = 140.0
 	_bust_roast_label.offset_right = -140.0
-	_bust_roast_label.offset_top = -245.0
-	_bust_roast_label.offset_bottom = -125.0
+	_bust_roast_label.offset_top = -318.0
+	_bust_roast_label.offset_bottom = -196.0
 	_bust_roast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_bust_roast_label.add_theme_font_size_override("font_size", 30)
-	_bust_roast_label.add_theme_color_override("font_color", Color(0.95, 0.9, 0.7))
+	_bust_roast_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	UiSkin.over_scene(_bust_roast_label, 26, Color(0.97, 0.93, 0.78))
 	layer.add_child(_bust_roast_label)
 
 func _busted_update(dt: float) -> void:
@@ -789,20 +811,26 @@ func _show_busted_card(verdict: String = "BUSTED") -> void:
 		add_child(layer)
 	# Slice 4: WRECKED gets a distinct title + dull-orange instead of red.
 	var big_title := "BUSTED"
-	var big_color := Color(0.92, 0.12, 0.1)
+	var big_color := UiSkin.RED
 	if verdict == "WRECKED":
 		big_title = "WRECKED"
-		big_color = Color(0.85, 0.5, 0.2)
+		big_color = UiSkin.ORANGE
+	# The card lives in two bands, top (verdict + payout) and bottom (roast,
+	# buttons, stats), each on a scrim; the middle stays clear for the setpiece.
+	layer.add_child(UiSkin.scrim(true, 330.0))
+	layer.add_child(UiSkin.scrim(false, 400.0, 0.86))
 	var big := Label.new()
 	big.text = big_title
-	big.set_anchors_preset(Control.PRESET_FULL_RECT)
+	big.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	big.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	big.offset_top = 80.0
-	big.add_theme_font_size_override("font_size", 120)
-	big.add_theme_color_override("font_color", big_color)
+	big.offset_top = 28.0
+	big.offset_bottom = 200.0
+	UiSkin.heading(big, 150, big_color, true)
 	layer.add_child(big)
 	hud.text = ""  # strip the live HUD off the end card
+	var osd := get_node_or_null("HudLayer/Osd") as Control
+	if osd != null:
+		osd.visible = false
 	var m := int(survived) / 60
 	var s := int(survived) % 60
 	var bm := int(meta.best_survival) / 60
@@ -810,31 +838,32 @@ func _show_busted_card(verdict: String = "BUSTED") -> void:
 	var sub := Label.new()
 	sub.text = "survived %d:%02d    best %d:%02d    press R to run it back" % [m, s, bm, bs]
 	sub.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	sub.offset_top = -95.0
-	sub.offset_bottom = -55.0
+	sub.offset_top = -78.0
+	sub.offset_bottom = -40.0
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 28)
+	UiSkin.over_scene(sub, 20, UiSkin.MUTED)
 	layer.add_child(sub)
 	# Slice 1: the run-end card earns a payout line and stops being a dead end
 	# — [OPEN THE TREE] spends it, [RUN AGAIN] is the old press-R behaviour.
 	var pay := Label.new()
 	pay.text = "bail fund    +$%d" % _last_payout
 	pay.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	pay.offset_top = 240.0
-	pay.offset_bottom = 286.0
+	pay.offset_top = 196.0
+	pay.offset_bottom = 244.0
 	pay.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pay.add_theme_font_size_override("font_size", 34)
-	pay.add_theme_color_override("font_color", Color(0.95, 0.85, 0.4))
+	UiSkin.over_scene(pay, 30, UiSkin.AMBER, 700)
 	layer.add_child(pay)
 	var btns := CenterContainer.new()
 	btns.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	btns.offset_top = -340.0
-	btns.offset_bottom = -274.0
+	btns.offset_top = -176.0
+	btns.offset_bottom = -110.0
 	layer.add_child(btns)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 28)
 	btns.add_child(row)
-	row.add_child(_card_button("OPEN THE TREE", _open_shop))
+	var tree_btn := _card_button("OPEN THE TREE", _open_shop)
+	UiSkin.primary(tree_btn)
+	row.add_child(tree_btn)
 	# slice-3 proof hook: COPSLOP_SHOT_SHOP auto-opens the tree and lets
 	# shop_ui save the frame to /tmp/cop_slop_shop.png (bounded, dev-only).
 	if OS.has_environment("COPSLOP_SHOT_SHOP"):
@@ -847,7 +876,7 @@ func _card_button(txt: String, fn: Callable) -> Button:
 	var b := Button.new()
 	b.text = txt
 	b.custom_minimum_size = Vector2(320.0, 66.0)
-	b.add_theme_font_size_override("font_size", 26)
+	b.add_theme_font_size_override("font_size", 24)
 	b.pressed.connect(fn)
 	return b
 
