@@ -5,10 +5,19 @@ extends Node3D
 const RoadGraphScript := preload("res://scripts/road_graph.gd")
 const CopScript := preload("res://scripts/cop_car.gd")
 const SpikeScript := preload("res://scripts/spike_strip.gd")
+# Slice 5: cop-escalation scalar. Locked contract (tests/rogue_escalation_test)
+# is ceil(base*(1+0.15*power_index)) clamped to [base, cap]; kept here as a
+# class constant so the STATIC scale_counts() stays self-contained.
+const POWER_COP_SCALE := 0.15
 
 var tuning: Resource  # scripts/tuning.gd instance from main
 var graph: RefCounted
 var player: VehicleBody3D
+## Slice 5: static cop-escalation count math (locked contract).
+## ceil(base * (1 + POWER_COP_SCALE * power_index)), clamped to [base, cap].
+static func scale_counts(base: int, power_index: float, cap: int) -> int:
+	return clampi(ceili(base * (1.0 + POWER_COP_SCALE * power_index)), base, cap)
+
 var sink: Node        # main: receives spike damage into the condition scalar
 var cops: Array = []
 var enabled := true
@@ -20,11 +29,15 @@ var _stage_scale := 1.0   # COPSLOP_STAGE_TIME_SCALE: fast-forward the ladder fo
 var _stage_idx := -1
 var _spike_tick := 0.0
 var _spikes: Node3D
+var _power_index := 0.0   # Slice 5: threaded in from main.gd (meta.power_index())
 
 
-func setup(player_car: VehicleBody3D, city_dir: String, damage_sink: Node = null) -> bool:
+func setup(player_car: VehicleBody3D, city_dir: String, damage_sink: Node = null, power_index: float = 0.0) -> bool:
 	player = player_car
 	sink = damage_sink
+	# Slice 5: the player's meta power scalar (sum of owned perk costs / 100).
+	# Default 0.0 preserves slices 1-4 behaviour exactly (scale_counts(x,0,c)=x).
+	_power_index = power_index
 	_debug = OS.has_environment("COPSLOP_DEBUG")
 	if OS.has_environment("COPSLOP_STAGE_TIME_SCALE"):
 		_stage_scale = maxf(0.1, float(OS.get_environment("COPSLOP_STAGE_TIME_SCALE")))
@@ -196,23 +209,35 @@ func _cutter_key(pz: float) -> String:
 	return p[p.size() - 1]
 
 
+
 ## Stage ladder (decision 9): time-keyed counts; density creeps every
 ## creep_period s once the last stage is reached. No wanted levels, ever.
+## Slice 5: counts are scaled by the player's power_index via scale_counts,
+## still clamped to tuning.pursuer_max.
 func _stage_now() -> Dictionary:
 	var t := _elapsed
 	var idx := 0
 	for i in tuning.stages.size():
 		if t >= float(tuning.stages[i]["t"]):
 			idx = i
+	# Slice 5: every stage count escalates with the player's power_index via
+	# scale_counts, still clamped by tuning.pursuer_max (the cap). power_index=0
+	# is a no-op, so slices 1-4 output is byte-for-byte identical.
+	var base_p := int(tuning.stages[idx]["pursuers"])
+	var base_c := int(tuning.stages[idx]["cutters"])
+	var pursuers := scale_counts(base_p, _power_index, tuning.pursuer_max)
+	var cutters := scale_counts(base_c, _power_index, tuning.pursuer_max)
+	if idx == tuning.stages.size() - 1:
+		# density creep: add whole creep periods on top of the scaled base,
+		# still capped at pursuer_max (identical clamp as scale_counts).
+		var extra := int((t - float(tuning.stages[idx]["t"])) / float(tuning.creep_period))
+		pursuers = mini(int(tuning.pursuer_max), pursuers + extra)
 	var out := {
 		"idx": idx,
-		"pursuers": int(tuning.stages[idx]["pursuers"]),
-		"cutters": int(tuning.stages[idx]["cutters"]),
+		"pursuers": pursuers,
+		"cutters": cutters,
 		"spikes": bool(tuning.stages[idx]["spikes"]),
 	}
-	if idx == tuning.stages.size() - 1:
-		var extra := int((t - float(tuning.stages[idx]["t"])) / float(tuning.creep_period))
-		out["pursuers"] = mini(int(tuning.pursuer_max), int(out["pursuers"]) + extra)
 	return out
 
 

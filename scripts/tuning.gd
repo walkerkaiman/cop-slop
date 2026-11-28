@@ -10,6 +10,10 @@ extends Resource
 ]
 @export var creep_period := 90.0   # density creep every 90 s after the last stage
 @export var pursuer_max := 9
+# Slice 5: cop-escalation scalar fed into director.scale_counts by the
+# player's power_index (sum of owned perk costs / 100). 0.15 = +15% cops per
+# full power point, matching the locked contract in tests/rogue_escalation_test.
+@export var power_cop_scale := 0.15
 
 # ---- fugitive car (Slice 3: MOVED OUT of main.gd's wheel hardcodes) ----
 # base per-drive-wheel engine force; perk_tree multiplies it, main negates it

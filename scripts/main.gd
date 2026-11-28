@@ -167,7 +167,9 @@ func _spawn_police() -> void:
 	police = PoliceDirectorScript.new()
 	police.tuning = tuning
 	add_child(police)
-	if not police.setup(car, city_dir, self):
+	# Slice 5: feed the director the player's meta power scalar so stage cop
+	# counts escalate with owned perks. Default (0.0) preserved when absent.
+	if not police.setup(car, city_dir, self, meta.power_index()):
 		police = null
 		return
 	# traffic shares the graph cops built (decision 12), obstacles not enemies
