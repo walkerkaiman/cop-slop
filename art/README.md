@@ -11,7 +11,10 @@ Local tools make the start, Blender scripts refine it:
 | concept + mesh | `bash gen/payload.sh --stage all` | Krea2 concept, rembg cutout, Hunyuan3D mesh (ComfyUI farm, GPU) |
 | game LOD | `blender/run.sh prep_lod.py gen/out` | voxel-manifold, smooth, decimate to the `faces` budget |
 | paint | `bash gen/payload.sh --stage paint` | Hunyuan3D-Paint on the LOD (one free GPU, ~21 GB, ~1 min each) |
-| refine | `blender/run.sh refine.py gen/out ../assets/models` | normal-map bake from the raw mesh, face -Z, real metres, ground origin; player-car wheels cut off and replaced; pawns rigged + clips |
+| refine | `blender/run.sh refine.py gen/out ../assets/models` | normal-map bake from the raw mesh, face -Z, real metres, ground origin; vehicles segmented into parts (`blender/cs_parts.py`); pawns leave as `rig_input.glb` |
+| rig | `bash gen/payload.sh --stage rig` | UniRig on the pawns (one free GPU, ~45 s each): joint positions + skin weights |
+| free clips | `bash gen/fetch_ual.sh` | Quaternius Universal Animation Library 1 + 2, Standard editions (CC0), into `gen/out/ual/` |
+| animate | `blender/run.sh animate.py gen/out ../assets/models` | pawns onto the library skeleton (`blender/cs_rig.py`), clips loaded, exported |
 | procedural | `blender/run.sh procedural.py gen/out ../assets/models` | spike strip, wheel, chainlink panel, bumper, roof vent |
 | verify | `tools/Godot* --headless --path . --script res://art/verify_models.gd` | every GLB loads in Godot and matches the manifest |
 
@@ -21,6 +24,23 @@ intermediates and is not tracked. If the local LLM holds both GPUs, run the GPU
 stages through `gen/launch_dive.sh` (gpu-spacewalk).
 
 Conventions: metres, Godot frame (-Z forward, +Y up), origin at ground centre.
-`player_car.glb` = `body` + `underbody` + `wheel_fl/fr/rl/rr` nodes (positions
-and radius in the manifest). Both pawns share one skeleton; clips are in the
-manifest (`idle walk yank` / `idle dragged cuffed`).
+`manifest.json` is the contract for whoever wires these in; `gen/rig_sheet.jpg`
+shows the doors open and one frame of every clip.
+
+**Vehicles** are one root with part nodes (listed per vehicle under `nodes`):
+
+| node | on | use |
+|---|---|---|
+| `wheel_fl/fr/rl/rr` | all six road vehicles | spin about local X; positions + radius in `wheels` |
+| `door_fl` | player car, both cop cars | driver door, origin on the hinge; rotate about Y to `door.open_deg` |
+| `bumper_front/rear` | all six | detach or hide for condition damage; `*_backing` plates stay |
+| `lamp_l`, `lamp_r` | both cop cars | self-lit red/blue; flash by toggling visibility |
+| `rotor_main` | helicopter | spin about Y at `rotor_main.pivot` |
+| `body`, `underbody`, `cabin` | | shell and the dark fill behind openings |
+
+**Pawns** share one skeleton, the Universal Animation Library humanoid (65
+bones, UE-style names), so any clip from that library drops in: add a line to
+the pawn's `clips` in `gen/assets.json` (`"game_name": "Library_Clip"`) and
+rerun `animate.py`. `"@name"` picks a procedural clip from `cs_rig.py`, used for
+the events the library has nothing for (yank, dragged, cuffed). Current clips
+and their sources are in the manifest.

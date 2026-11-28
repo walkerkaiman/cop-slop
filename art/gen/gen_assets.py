@@ -5,11 +5,12 @@ Runs on the local ComfyUI farm through blender-image-sculpt's farm_client
 already on disk is skipped. GEN_SKIP_GPU=1 stops before the first farm call
 (CPU smoke of argument/template resolution).
 
-  python gen_assets.py [--only id,id] [--stage concept|mesh|paint|all] [--seed N]
+  python gen_assets.py [--only id,id] [--stage concept|mesh|paint|rig|all] [--seed N]
 
 concept+mesh run on the ComfyUI farm; paint runs the Hunyuan3D-2.1 checkout
 directly on a free GPU and needs lod.glb (art/blender/prep_lod.py) first, so
-"all" means concept+mesh only.
+"all" means concept+mesh only. rig runs UniRig on the characters' rig_input.glb
+(art/blender/refine.py), also on a free GPU.
 """
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ import zlib
 from pathlib import Path
 
 from studio import farm_client
+from studio.auto_rig import UniRigRunner
 from studio.auto_texture import TextureError, TextureRunner
 from studio.intake import strip_background
 
@@ -84,10 +86,20 @@ async def paint(asset: dict, d: Path) -> None:
     Path(got).rename(out)
 
 
+async def rig(asset: dict, d: Path) -> None:
+    out = d / "rigged.glb"
+    if out.exists():
+        return
+    if not (d / "rig_input.glb").exists():
+        raise RuntimeError(f"{asset['id']}: rig_input.glb missing (run art/blender/refine.py)")
+    got = await asyncio.to_thread(UniRigRunner().run, d / "rig_input.glb", d)
+    Path(got).rename(out)
+
+
 async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
-    ap.add_argument("--stage", default="all", choices=["concept", "mesh", "paint", "all"])
+    ap.add_argument("--stage", default="all", choices=["concept", "mesh", "paint", "rig", "all"])
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
 
@@ -109,15 +121,17 @@ async def main() -> int:
         return 0
 
     failed = []
-    if args.stage == "paint":
+    if args.stage in ("paint", "rig"):
+        if args.stage == "rig":
+            assets = [a for a in assets if a["group"] == "character"]
         for a in assets:
             t = time.monotonic()
             try:
-                await paint(a, OUT / a["id"])
-                print(f"[paint] {a['id']} ok {time.monotonic() - t:.0f}s", flush=True)
+                await (paint if args.stage == "paint" else rig)(a, OUT / a["id"])
+                print(f"[{args.stage}] {a['id']} ok {time.monotonic() - t:.0f}s", flush=True)
             except Exception as e:  # noqa: BLE001 — one bad asset must not sink the batch
-                failed.append(("paint", a["id"]))
-                print(f"[paint] {a['id']} FAILED: {e!r}", flush=True)
+                failed.append((args.stage, a["id"]))
+                print(f"[{args.stage}] {a['id']} FAILED: {e!r}", flush=True)
         print(f"done; failed={failed}", flush=True)
         return 1 if failed else 0
 

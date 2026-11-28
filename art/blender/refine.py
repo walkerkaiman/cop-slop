@@ -3,8 +3,8 @@
 Per asset: bake a tangent normal map from the raw high-poly onto the painted
 low-poly (flat panels shade clean again), turn it to face Godot -Z, scale to
 real metres, put the origin at ground centre, then the group-specific pass:
-  vehicle + "wheels": cut the fused wheels off, add clean spinning wheels
-  character:          shared skeleton, auto weights, baked clips
+  vehicle "parts": segmented into wheels/door/bumpers/lamps/rotor (cs_parts.py)
+  character:       handed to UniRig as rig_input.glb, finished by animate.py
 Writes a lit preview sheet next to the GLB source and one manifest entry.
 
   run.sh refine.py <gen_out_dir> <models_dir> [ids...]
@@ -21,7 +21,7 @@ from mathutils import Matrix
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import cs_common as cs  # noqa: E402
-import cs_rig  # noqa: E402
+import cs_parts  # noqa: E402
 
 args = cs.script_args()
 gen_out, models = Path(args[0]), Path(args[1])
@@ -105,88 +105,6 @@ def place(obj, yaw_deg: float, fit: dict) -> float:
     return stretch
 
 
-# ------------------------------------------------------------------ wheels
-def find_wheels(body, stretch: float) -> list[dict]:
-    """Locate the four fused wheels from their ground contact patches.
-    Radius comes from the chord the tyre cuts at a known height above ground
-    (chord measured along the length, so undo the length stretch)."""
-    lo, hi = cs.bbox(body)
-    height = hi.z
-    verts = [v.co for v in body.data.vertices]
-    patch = [c for c in verts if c.z < height * 0.03]
-    wheels = []
-    for sx in (-1, 1):
-        for sy in (1, -1):
-            pts = [c for c in patch if c.x * sx > 0 and c.y * sy > 0]
-            if not pts:
-                raise RuntimeError("wheel contact patch not found")
-            yc = sum(c.y for c in pts) / len(pts)
-            x_out = max(abs(c.x) for c in pts)
-            zs = height * 0.07
-            band = [c for c in verts if c.x * sx > 0 and abs(c.z - zs) < height * 0.012
-                    and abs(c.y - yc) < height * 0.45 and abs(c.x) > x_out - 0.12]
-            chord = (max(c.y for c in band) - min(c.y for c in band)) / 2 / stretch
-            radius = (chord * chord + zs * zs) / (2 * zs)
-            wheels.append({"sx": sx, "sy": sy, "x_out": x_out, "y": yc, "r": radius})
-    r = sorted(w["r"] for w in wheels)[1:3]
-    for w in wheels:   # one tyre size per car; the median pair is the robust read
-        w["r"] = sum(r) / 2
-    return wheels
-
-
-def cut_wheels(body, wheels: list[dict], width: float, stretch: float):
-    """Delete the fused wheel faces and back the open arches with a dark tub."""
-    bm = bmesh.new()
-    bm.from_mesh(body.data)
-    doomed = []
-    for f in bm.faces:
-        for w in wheels:
-            if all(v.co.x * w["sx"] > w["x_out"] - width * 1.25
-                   and math.hypot((v.co.y - w["y"]) / stretch, v.co.z - w["r"]) < w["r"] * 1.06 for v in f.verts):
-                doomed.append(f)
-                break
-    bmesh.ops.delete(bm, geom=doomed, context="FACES")
-    bm.to_mesh(body.data)
-    bm.free()
-    lo, hi = cs.bbox(body)
-    r = wheels[0]["r"]
-    x_in = min(w["x_out"] for w in wheels) - width * 0.9
-    y_f = max(w["y"] for w in wheels) + r * 1.15 * stretch
-    y_r = min(w["y"] for w in wheels) - r * 1.15 * stretch
-    bpy.ops.mesh.primitive_cube_add(size=1)
-    tub = bpy.context.active_object
-    tub.name = "underbody"
-    tub.scale = (x_in * 2, y_f - y_r, r * 1.9)
-    tub.location = (0, (y_f + y_r) / 2, r * 0.35 + r * 0.95)
-    tub.data.materials.append(cs.flat_material("underbody", (0.012, 0.012, 0.014), 0.95))
-    set_active(tub)
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    return tub
-
-
-def build_wheels(body, root, stretch: float, width: float = 0.2) -> dict:
-    wheels = find_wheels(body, stretch)
-    x_out = sum(w["x_out"] for w in wheels) / 4          # one track width, one y per axle
-    for w in wheels:
-        w["x_out"] = x_out
-        w["y"] = sum(o["y"] for o in wheels if o["sy"] == w["sy"]) / 2
-    tub = cut_wheels(body, wheels, width, stretch)
-    tub.parent = root
-    mesh = cs.make_wheel(wheels[0]["r"], width)
-    info = {"radius": round(wheels[0]["r"], 3), "width": width, "nodes": {}}
-    for w in wheels:
-        name = f"wheel_{'f' if w['sy'] > 0 else 'r'}{'r' if w['sx'] > 0 else 'l'}"
-        obj = bpy.data.objects.new(name, mesh)
-        bpy.context.scene.collection.objects.link(obj)
-        obj.location = (w["sx"] * (w["x_out"] - width / 2), w["y"], w["r"])
-        if w["sx"] < 0:
-            obj.rotation_euler = (0, 0, math.pi)
-        obj.parent = root
-        # Godot frame: x right, y up, z back (Blender y forward -> Godot -z)
-        info["nodes"][name] = [round(obj.location.x, 3), round(obj.location.z, 3), round(-obj.location.y, 3)]
-    return info
-
-
 # ------------------------------------------------------------------ main loop
 manifest_path = models / "manifest.json"
 manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {
@@ -208,23 +126,26 @@ for asset in ids:
     shrink_textures(low, size)
     for poly in low.data.polygons:
         poly.use_smooth = True
+    if a["group"] == "character":
+        # pawns leave here still in Hunyuan's pose: UniRig (gen_assets --stage rig)
+        # rigs that, then animate.py places, retargets clips and exports
+        cs.export_glb(d / "rig_input.glb", [low])
+        print(f"REFINE {asset} -> rig_input.glb")
+        continue
     stretch = place(low, HUNYUAN_FRONT_YAW + float(a.get("yaw", 0.0)), a["fit"])
 
     entry = {"group": a["group"], "file": f"{a['group']}/{asset}.glb"}
     export = [low]
-    if a.get("wheels"):
+    if a.get("parts"):
         root = bpy.data.objects.new(asset, None)
         bpy.context.scene.collection.objects.link(root)
         low.name = "body"
         low.parent = root
-        entry["wheels"] = build_wheels(low, root, stretch)
+        entry.update(cs_parts.segment(low, root, a["parts"], stretch))
         export = [root] + list(root.children)
-    elif a["group"] == "character":
-        arm = cs_rig.rig(low, a.get("clips", ["idle", "walk"]))
-        entry["clips"] = [t.name for t in arm.animation_data.nla_tracks]
-        entry["bones"] = [b.name for b in arm.data.bones]
-        export = [arm, low]
+        entry["nodes"] = sorted(o.name for o in root.children)
 
+    bpy.context.view_layer.update()             # new parts' transforms -> matrix_world
     meshes = [o for o in export if o.type == "MESH"]
     los, his = zip(*(cs.bbox(o) for o in meshes))
     entry["size"] = [round(max(h.x for h in his) - min(l.x for l in los), 3),
@@ -236,9 +157,9 @@ for asset in ids:
     manifest["assets"][asset] = entry
     manifest_path.write_text(json.dumps(manifest, indent=1) + "\n")
     print(f"REFINE {asset} {entry}")
-    if export[0].type == "ARMATURE":            # exported; stop the NLA stack overriding hand-set poses
-        export[0].animation_data.use_nla = False
     cs.render_views(meshes, str(d / "final_preview.png"))
-    for clip in entry.get("clips", []):        # one mid-clip pose each, to eyeball the skin
-        cs_rig.pose_at(export[0], clip, 0.25)
-        cs.render_views(meshes, str(d / f"pose_{clip}.png"))
+    door = bpy.data.objects.get("door_fl")
+    if door is not None:                        # second sheet with the door swung open
+        door.rotation_euler = (0, 0, math.radians(entry["door"]["open_deg"]))
+        bpy.context.view_layer.update()
+        cs.render_views(meshes, str(d / "door_open.png"))

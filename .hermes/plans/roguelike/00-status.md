@@ -42,7 +42,14 @@
 ## Art assets (2026-11-27)
 - 24 game-ready GLBs in assets/models/ (+ manifest.json): 7 vehicles, 2 rigged
   pawns, 10 props, 5 procedural. Pipeline + how to redo one: art/README.md.
+- Vehicles are segmented (wheels, driver door on its hinge, bumpers, cop
+  lamps, helicopter rotor). Pawns sit on the Universal Animation Library
+  skeleton (CC0) with 14 clips each mapped to the bust/wreck events: cop =
+  idle, walk, jog, sprint, aim, door_open, yank, shove, escort, cuff_kneel,
+  radio, talk, idle_arms_folded, drive; perp = idle, drive, hit, knockback,
+  collapse, get_up, dragged, cuffed, deny, plead, stagger, walk, sit_curb, dance.
 - NOT wired into the game yet: scripts still build box placeholders
   (main.gd car, cop_car.gd, cop_pawn.gd, spike strip, rooftop/palm scatter).
-  Wiring notes: origins are at ground centre; player_car wheel positions and
-  radius (0.35) differ from main.gd's VehicleWheel3D numbers (0.42, +-0.9/+-1.4).
+  Wiring notes: origins are at ground centre; wheel positions and radius are
+  per vehicle in the manifest and differ from main.gd's VehicleWheel3D numbers
+  (0.42, +-0.9/+-1.4); pawns face -Z through a turned root node.

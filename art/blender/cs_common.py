@@ -191,8 +191,21 @@ def export_glb(path, objs=None, animations: bool = False) -> None:
                               export_animations=animations, **kw)
 
 
-def render_views(objs, out_png, res: int = 480, samples: int = 24) -> None:
-    """Lit 2x2 turntable (front-3/4, right, back-3/4, top) with Cycles CPU."""
+VIEWS = {"front34": (0.7, 0.9, 0.45), "right": (1, 0, 0.12), "back34": (-0.7, -0.9, 0.45), "top": (0, 0.001, 1)}
+
+
+def _deformed_bbox(obj):
+    """World bbox of the mesh as posed (modifiers and armature applied)."""
+    ev = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    pts = [ev.matrix_world @ v.co for v in ev.data.vertices]
+    return (Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts))),
+            Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts))))
+
+
+def render_views(objs, out_png, res: int = 480, samples: int = 24, views=tuple(VIEWS)) -> None:
+    """Lit contact sheet, two views per row, Cycles on CPU. Blender frame: +Y is
+    the asset's FRONT (glTF -Z after export). Safe to call repeatedly."""
+    import numpy as np
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
@@ -201,47 +214,47 @@ def render_views(objs, out_png, res: int = 480, samples: int = 24) -> None:
     scene.render.resolution_x = scene.render.resolution_y = res
     scene.render.film_transparent = False
     scene.view_settings.view_transform = "Standard"
-    world = bpy.data.worlds.new("w")
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs[0].default_value = (0.55, 0.58, 0.62, 1)
-    world.node_tree.nodes["Background"].inputs[1].default_value = 0.6
-    scene.world = world
-    los, his = zip(*(bbox(o) for o in objs if o.type == "MESH"))
+    if scene.world is None:
+        world = bpy.data.worlds.new("preview")
+        world.use_nodes = True
+        world.node_tree.nodes["Background"].inputs[0].default_value = (0.55, 0.58, 0.62, 1)
+        world.node_tree.nodes["Background"].inputs[1].default_value = 0.6
+        scene.world = world
+        for name, energy, direction in (("key", 4.0, (0.6, -0.7, 1.0)), ("fill", 1.5, (-0.8, -0.3, 0.4)),
+                                        ("rim", 2.0, (0.2, 0.9, 0.6))):
+            light = bpy.data.objects.new(name, bpy.data.lights.new(name, "SUN"))
+            light.data.energy = energy
+            light.rotation_euler = Vector(direction).to_track_quat("Z", "Y").to_euler()
+            scene.collection.objects.link(light)
+        cam = bpy.data.objects.new("preview_cam", bpy.data.cameras.new("preview_cam"))
+        cam.data.type = "ORTHO"
+        scene.collection.objects.link(cam)
+        scene.camera = cam
+    cam = scene.camera
+    los, his = zip(*(_deformed_bbox(o) for o in objs if o.type == "MESH"))
     lo = Vector((min(v.x for v in los), min(v.y for v in los), min(v.z for v in los)))
     hi = Vector((max(v.x for v in his), max(v.y for v in his), max(v.z for v in his)))
     center, radius = (lo + hi) / 2, (hi - lo).length / 2
-    for name, energy, direction in (("key", 4.0, (0.6, -0.7, 1.0)), ("fill", 1.5, (-0.8, -0.3, 0.4)),
-                                    ("rim", 2.0, (0.2, 0.9, 0.6))):
-        light = bpy.data.objects.new(name, bpy.data.lights.new(name, "SUN"))
-        light.data.energy = energy
-        light.rotation_euler = Vector(direction).to_track_quat("Z", "Y").to_euler()
-        scene.collection.objects.link(light)
-    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
-    cam.data.type = "ORTHO"
     cam.data.ortho_scale = radius * 2.1
     cam.data.clip_end = radius * 20 + 100
-    scene.collection.objects.link(cam)
-    scene.camera = cam
-    # Blender frame: +Y is the asset's FRONT (glTF -Z after export), Z up
-    views = {"front34": (0.7, 0.9, 0.45), "right": (1, 0, 0.12), "back34": (-0.7, -0.9, 0.45), "top": (0, 0.001, 1)}
-    paths = []
-    for name, d in views.items():
-        dv = Vector(d).normalized()
+    cols = 2
+    rows = -(-len(views) // cols)
+    buf = np.zeros((res * rows, res * cols, 4), dtype=np.float32)
+    for i, name in enumerate(views):
+        dv = Vector(VIEWS[name]).normalized()
         cam.location = center + dv * (radius * 6 + 5)
         cam.rotation_euler = dv.to_track_quat("Z", "Y").to_euler()
         scene.render.filepath = f"{out_png}.{name}.png"
         bpy.ops.render.render(write_still=True)
-        paths.append(scene.render.filepath)
-    sheet = bpy.data.images.new("sheet", res * 2, res * 2)
-    import numpy as np
-    buf = np.zeros((res * 2, res * 2, 4), dtype=np.float32)
-    for i, p in enumerate(paths):
-        img = bpy.data.images.load(p)
+        img = bpy.data.images.load(scene.render.filepath)
         px = np.array(img.pixels[:], dtype=np.float32).reshape(res, res, 4)
-        r, c = 1 - i // 2, i % 2  # image rows are bottom-up
+        r, c = rows - 1 - i // cols, i % cols      # image rows are bottom-up
         buf[r * res:(r + 1) * res, c * res:(c + 1) * res] = px
-        Path(p).unlink()
+        bpy.data.images.remove(img)
+        Path(scene.render.filepath).unlink()
+    sheet = bpy.data.images.new("sheet", res * cols, res * rows)
     sheet.pixels = buf.ravel()
     sheet.filepath_raw = str(out_png)
     sheet.file_format = "PNG"
     sheet.save()
+    bpy.data.images.remove(sheet)

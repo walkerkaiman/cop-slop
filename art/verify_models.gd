@@ -1,6 +1,7 @@
 extends SceneTree
 ## Asset-pipeline check: every GLB in assets/models/manifest.json loads in
-## Godot and matches what the manifest promises (size, wheels, clips, textures).
+## Godot and matches what the manifest promises (size, part nodes, wheels, door hinge,
+## clips, bones, textures).
 ##   tools/Godot* --headless --path . --script res://art/verify_models.gd
 
 const MODELS := "res://assets/models/"
@@ -62,6 +63,14 @@ func _check(id: String, entry: Dictionary) -> PackedStringArray:
 				problems.append("missing node %s" % wheel)
 			elif node.position.distance_to(Vector3(at[0], at[1], at[2])) > 0.01:
 				problems.append("%s at %s, manifest %s" % [wheel, node.position, at])
+	for part in entry.get("nodes", []):
+		if root.find_child(str(part), true, false) == null and root.name != str(part):
+			problems.append("missing node %s" % part)
+	if entry.has("door"):
+		var door := root.find_child(str(entry["door"]["node"]), true, false) as Node3D
+		var hinge: Array = entry["door"]["hinge"]
+		if door == null or door.position.distance_to(Vector3(hinge[0], hinge[1], hinge[2])) > 0.01:
+			problems.append("door hinge off manifest")
 	if entry.has("clips"):
 		var player := root.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		var skeleton := root.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -71,6 +80,8 @@ func _check(id: String, entry: Dictionary) -> PackedStringArray:
 			for clip in entry["clips"]:
 				if not player.has_animation(str(clip)):
 					problems.append("missing clip %s (has %s)" % [clip, player.get_animation_list()])
+				elif player.get_animation(str(clip)).get_track_count() == 0:
+					problems.append("clip %s has no tracks" % clip)
 			for bone in entry["bones"]:
 				if skeleton.find_bone(str(bone)) < 0:
 					problems.append("missing bone %s" % bone)

@@ -6,36 +6,72 @@
    "file": "vehicle/player_car.glb",
    "wheels": {
     "radius": 0.35,
-    "width": 0.2,
+    "width": 0.21,
     "nodes": {
      "wheel_fl": [
-      -0.686,
+      -0.681,
       0.35,
       -1.266
      ],
      "wheel_rl": [
-      -0.686,
+      -0.681,
       0.35,
       1.199
      ],
      "wheel_fr": [
-      0.686,
+      0.681,
       0.35,
       -1.267
      ],
      "wheel_rr": [
-      0.686,
+      0.681,
       0.35,
       1.201
      ]
     }
    },
+   "door": {
+    "node": "door_fl",
+    "hinge": [
+     -0.966,
+     0.909,
+     -0.753
+    ],
+    "axis": "y",
+    "open_deg": -65.0
+   },
+   "bumpers": {
+    "bumper_front": [
+     -0.015,
+     0.369,
+     -1.98
+    ],
+    "bumper_rear": [
+     0.042,
+     0.418,
+     1.976
+    ]
+   },
+   "nodes": [
+    "body",
+    "bumper_front",
+    "bumper_front_backing",
+    "bumper_rear",
+    "bumper_rear_backing",
+    "cabin",
+    "door_fl",
+    "underbody",
+    "wheel_fl",
+    "wheel_fr",
+    "wheel_rl",
+    "wheel_rr"
+   ],
    "size": [
     1.935,
     1.45,
     4.2
    ],
-   "tris": 18868
+   "tris": 23994
   },
   "spike_strip": {
    "group": "procedural",
@@ -84,126 +120,642 @@
   "cop_interceptor": {
    "group": "vehicle",
    "file": "vehicle/cop_interceptor.glb",
+   "wheels": {
+    "radius": 0.353,
+    "width": 0.212,
+    "nodes": {
+     "wheel_fl": [
+      -0.745,
+      0.353,
+      -1.39
+     ],
+     "wheel_rl": [
+      -0.745,
+      0.353,
+      1.252
+     ],
+     "wheel_fr": [
+      0.745,
+      0.353,
+      -1.39
+     ],
+     "wheel_rr": [
+      0.745,
+      0.353,
+      1.251
+     ]
+    }
+   },
+   "door": {
+    "node": "door_fl",
+    "hinge": [
+     -0.982,
+     0.96,
+     -0.907
+    ],
+    "axis": "y",
+    "open_deg": -65.0
+   },
+   "bumpers": {
+    "bumper_front": [
+     0.002,
+     0.387,
+     -2.33
+    ],
+    "bumper_rear": [
+     -0.0,
+     0.393,
+     2.33
+    ]
+   },
+   "lamps": {
+    "lamp_l": [
+     -0.198,
+     1.459,
+     0.127
+    ],
+    "lamp_r": [
+     0.145,
+     1.459,
+     0.126
+    ]
+   },
+   "nodes": [
+    "body",
+    "bumper_front",
+    "bumper_front_backing",
+    "bumper_rear",
+    "bumper_rear_backing",
+    "cabin",
+    "door_fl",
+    "lamp_l",
+    "lamp_r",
+    "underbody",
+    "wheel_fl",
+    "wheel_fr",
+    "wheel_rl",
+    "wheel_rr"
+   ],
    "size": [
     1.967,
     1.55,
     4.9
    ],
-   "tris": 16000
+   "tris": 17008
   },
   "cop_suv": {
    "group": "vehicle",
    "file": "vehicle/cop_suv.glb",
+   "wheels": {
+    "radius": 0.33,
+    "width": 0.198,
+    "nodes": {
+     "wheel_fl": [
+      -0.766,
+      0.33,
+      -1.273
+     ],
+     "wheel_rl": [
+      -0.766,
+      0.33,
+      1.379
+     ],
+     "wheel_fr": [
+      0.766,
+      0.33,
+      -1.282
+     ],
+     "wheel_rr": [
+      0.766,
+      0.33,
+      1.373
+     ]
+    }
+   },
+   "door": {
+    "node": "door_fl",
+    "hinge": [
+     -1.015,
+     1.148,
+     -0.801
+    ],
+    "axis": "y",
+    "open_deg": -65.0
+   },
+   "bumpers": {
+    "bumper_front": [
+     0.0,
+     0.499,
+     -2.28
+    ],
+    "bumper_rear": [
+     0.004,
+     0.523,
+     2.28
+    ]
+   },
+   "lamps": {
+    "lamp_l": [
+     -0.26,
+     1.978,
+     0.469
+    ],
+    "lamp_r": [
+     0.26,
+     1.978,
+     0.469
+    ]
+   },
+   "nodes": [
+    "body",
+    "bumper_front",
+    "bumper_front_backing",
+    "bumper_rear",
+    "bumper_rear_backing",
+    "cabin",
+    "door_fl",
+    "lamp_l",
+    "lamp_r",
+    "underbody",
+    "wheel_fl",
+    "wheel_fr",
+    "wheel_rl",
+    "wheel_rr"
+   ],
    "size": [
     2.034,
-    1.95,
+    2.023,
     4.8
    ],
-   "tris": 16000
+   "tris": 19738
   },
   "traffic_sedan": {
    "group": "vehicle",
    "file": "vehicle/traffic_sedan.glb",
+   "wheels": {
+    "radius": 0.32,
+    "width": 0.192,
+    "nodes": {
+     "wheel_fl": [
+      -0.707,
+      0.32,
+      -1.356
+     ],
+     "wheel_rl": [
+      -0.707,
+      0.32,
+      1.244
+     ],
+     "wheel_fr": [
+      0.707,
+      0.32,
+      -1.359
+     ],
+     "wheel_rr": [
+      0.707,
+      0.32,
+      1.239
+     ]
+    }
+   },
+   "bumpers": {
+    "bumper_front": [
+     -0.0,
+     0.354,
+     -2.13
+    ],
+    "bumper_rear": [
+     0.0,
+     0.4,
+     2.13
+    ]
+   },
+   "nodes": [
+    "body",
+    "bumper_front",
+    "bumper_front_backing",
+    "bumper_rear",
+    "bumper_rear_backing",
+    "underbody",
+    "wheel_fl",
+    "wheel_fr",
+    "wheel_rl",
+    "wheel_rr"
+   ],
    "size": [
     1.933,
     1.45,
     4.5
    ],
-   "tris": 12000
+   "tris": 11429
   },
   "traffic_pickup": {
    "group": "vehicle",
    "file": "vehicle/traffic_pickup.glb",
+   "wheels": {
+    "radius": 0.322,
+    "width": 0.193,
+    "nodes": {
+     "wheel_fl": [
+      -0.763,
+      0.322,
+      -1.835
+     ],
+     "wheel_rl": [
+      -0.763,
+      0.322,
+      1.531
+     ],
+     "wheel_fr": [
+      0.763,
+      0.322,
+      -1.831
+     ],
+     "wheel_rr": [
+      0.763,
+      0.322,
+      1.531
+     ]
+    }
+   },
+   "bumpers": {
+    "bumper_front": [
+     0.015,
+     0.495,
+     -2.63
+    ],
+    "bumper_rear": [
+     0.009,
+     0.579,
+     2.63
+    ]
+   },
+   "nodes": [
+    "body",
+    "bumper_front",
+    "bumper_front_backing",
+    "bumper_rear",
+    "bumper_rear_backing",
+    "underbody",
+    "wheel_fl",
+    "wheel_fr",
+    "wheel_rl",
+    "wheel_rr"
+   ],
    "size": [
     2.116,
     1.95,
     5.5
    ],
-   "tris": 12000
+   "tris": 14072
   },
   "traffic_van": {
    "group": "vehicle",
    "file": "vehicle/traffic_van.glb",
+   "wheels": {
+    "radius": 0.412,
+    "width": 0.247,
+    "nodes": {
+     "wheel_fl": [
+      -0.807,
+      0.412,
+      -2.262
+     ],
+     "wheel_rl": [
+      -0.807,
+      0.412,
+      1.427
+     ],
+     "wheel_fr": [
+      0.807,
+      0.412,
+      -2.262
+     ],
+     "wheel_rr": [
+      0.807,
+      0.412,
+      1.429
+     ]
+    }
+   },
+   "bumpers": {
+    "bumper_front": [
+     0.002,
+     0.668,
+     -3.08
+    ],
+    "bumper_rear": [
+     -0.0,
+     0.691,
+     3.079
+    ]
+   },
+   "nodes": [
+    "body",
+    "bumper_front",
+    "bumper_front_backing",
+    "bumper_rear",
+    "bumper_rear_backing",
+    "underbody",
+    "wheel_fl",
+    "wheel_fr",
+    "wheel_rl",
+    "wheel_rr"
+   ],
    "size": [
     2.346,
     2.9,
     6.4
    ],
-   "tris": 12000
+   "tris": 12529
   },
   "cop_pawn": {
    "group": "character",
    "file": "character/cop_pawn.glb",
-   "clips": [
-    "idle",
-    "walk",
-    "yank"
+   "size": [
+    1.721,
+    1.796,
+    0.38
    ],
+   "tris": 14000,
+   "skeleton": "Quaternius Universal Animation Library (CC0)",
+   "clips": {
+    "idle": {
+     "source": "Idle_Loop",
+     "frames": 75
+    },
+    "idle_arms_folded": {
+     "source": "Idle_FoldArms_Loop",
+     "frames": 75
+    },
+    "radio": {
+     "source": "Idle_TalkingPhone_Loop",
+     "frames": 88
+    },
+    "talk": {
+     "source": "Idle_Talking_Loop",
+     "frames": 88
+    },
+    "walk": {
+     "source": "Walk_Loop",
+     "frames": 40
+    },
+    "jog": {
+     "source": "Jog_Fwd_Loop",
+     "frames": 28
+    },
+    "sprint": {
+     "source": "Sprint_Loop",
+     "frames": 20
+    },
+    "aim": {
+     "source": "Pistol_Idle_Loop",
+     "frames": 50
+    },
+    "door_open": {
+     "source": "Interact",
+     "frames": 60
+    },
+    "yank": {
+     "source": "@yank",
+     "frames": 36
+    },
+    "shove": {
+     "source": "Push_Loop",
+     "frames": 80
+    },
+    "escort": {
+     "source": "Walk_Carry_Loop",
+     "frames": 60
+    },
+    "cuff_kneel": {
+     "source": "Fixing_Kneeling",
+     "frames": 156
+    },
+    "drive": {
+     "source": "Driving_Loop",
+     "frames": 50
+    }
+   },
    "bones": [
     "root",
-    "hips",
-    "spine",
-    "chest",
-    "neck",
-    "head",
-    "upper_arm.R",
-    "forearm.R",
-    "hand.R",
-    "upper_arm.L",
-    "forearm.L",
-    "hand.L",
-    "thigh.R",
-    "shin.R",
-    "foot.R",
-    "thigh.L",
-    "shin.L",
-    "foot.L"
-   ],
-   "size": [
-    1.755,
-    1.8,
-    0.35
-   ],
-   "tris": 14000
+    "pelvis",
+    "spine_01",
+    "spine_02",
+    "spine_03",
+    "neck_01",
+    "Head",
+    "clavicle_l",
+    "upperarm_l",
+    "lowerarm_l",
+    "hand_l",
+    "index_01_l",
+    "index_02_l",
+    "index_03_l",
+    "index_04_leaf_l",
+    "middle_01_l",
+    "middle_02_l",
+    "middle_03_l",
+    "middle_04_leaf_l",
+    "pinky_01_l",
+    "pinky_02_l",
+    "pinky_03_l",
+    "pinky_04_leaf_l",
+    "ring_01_l",
+    "ring_02_l",
+    "ring_03_l",
+    "ring_04_leaf_l",
+    "thumb_01_l",
+    "thumb_02_l",
+    "thumb_03_l",
+    "thumb_04_leaf_l",
+    "clavicle_r",
+    "upperarm_r",
+    "lowerarm_r",
+    "hand_r",
+    "index_01_r",
+    "index_02_r",
+    "index_03_r",
+    "index_04_leaf_r",
+    "middle_01_r",
+    "middle_02_r",
+    "middle_03_r",
+    "middle_04_leaf_r",
+    "pinky_01_r",
+    "pinky_02_r",
+    "pinky_03_r",
+    "pinky_04_leaf_r",
+    "ring_01_r",
+    "ring_02_r",
+    "ring_03_r",
+    "ring_04_leaf_r",
+    "thumb_01_r",
+    "thumb_02_r",
+    "thumb_03_r",
+    "thumb_04_leaf_r",
+    "thigh_l",
+    "calf_l",
+    "foot_l",
+    "ball_l",
+    "ball_leaf_l",
+    "thigh_r",
+    "calf_r",
+    "foot_r",
+    "ball_r",
+    "ball_leaf_r"
+   ]
   },
   "perp_pawn": {
    "group": "character",
    "file": "character/perp_pawn.glb",
-   "clips": [
-    "idle",
-    "dragged",
-    "cuffed"
+   "size": [
+    1.688,
+    1.75,
+    0.388
    ],
+   "tris": 13998,
+   "skeleton": "Quaternius Universal Animation Library (CC0)",
+   "clips": {
+    "idle": {
+     "source": "Idle_Loop",
+     "frames": 75
+    },
+    "drive": {
+     "source": "Driving_Loop",
+     "frames": 50
+    },
+    "hit": {
+     "source": "Hit_Chest",
+     "frames": 10
+    },
+    "knockback": {
+     "source": "Hit_Knockback",
+     "frames": 25
+    },
+    "collapse": {
+     "source": "Death01",
+     "frames": 72
+    },
+    "get_up": {
+     "source": "LayToIdle",
+     "frames": 46
+    },
+    "dragged": {
+     "source": "@dragged",
+     "frames": 40
+    },
+    "cuffed": {
+     "source": "@cuffed",
+     "frames": 60
+    },
+    "deny": {
+     "source": "Idle_No_Loop",
+     "frames": 75
+    },
+    "plead": {
+     "source": "Idle_Talking_Loop",
+     "frames": 88
+    },
+    "stagger": {
+     "source": "Zombie_Walk_Fwd_Loop",
+     "frames": 40
+    },
+    "walk": {
+     "source": "Walk_Loop",
+     "frames": 40
+    },
+    "sit_curb": {
+     "source": "Sitting_Idle_Loop",
+     "frames": 50
+    },
+    "dance": {
+     "source": "Dance_Loop",
+     "frames": 30
+    }
+   },
    "bones": [
     "root",
-    "hips",
-    "spine",
-    "chest",
-    "neck",
-    "head",
-    "upper_arm.R",
-    "forearm.R",
-    "hand.R",
-    "upper_arm.L",
-    "forearm.L",
-    "hand.L",
-    "thigh.R",
-    "shin.R",
-    "foot.R",
-    "thigh.L",
-    "shin.L",
-    "foot.L"
-   ],
-   "size": [
-    1.722,
-    1.75,
-    0.342
-   ],
-   "tris": 13998
+    "pelvis",
+    "spine_01",
+    "spine_02",
+    "spine_03",
+    "neck_01",
+    "Head",
+    "clavicle_l",
+    "upperarm_l",
+    "lowerarm_l",
+    "hand_l",
+    "index_01_l",
+    "index_02_l",
+    "index_03_l",
+    "index_04_leaf_l",
+    "middle_01_l",
+    "middle_02_l",
+    "middle_03_l",
+    "middle_04_leaf_l",
+    "pinky_01_l",
+    "pinky_02_l",
+    "pinky_03_l",
+    "pinky_04_leaf_l",
+    "ring_01_l",
+    "ring_02_l",
+    "ring_03_l",
+    "ring_04_leaf_l",
+    "thumb_01_l",
+    "thumb_02_l",
+    "thumb_03_l",
+    "thumb_04_leaf_l",
+    "clavicle_r",
+    "upperarm_r",
+    "lowerarm_r",
+    "hand_r",
+    "index_01_r",
+    "index_02_r",
+    "index_03_r",
+    "index_04_leaf_r",
+    "middle_01_r",
+    "middle_02_r",
+    "middle_03_r",
+    "middle_04_leaf_r",
+    "pinky_01_r",
+    "pinky_02_r",
+    "pinky_03_r",
+    "pinky_04_leaf_r",
+    "ring_01_r",
+    "ring_02_r",
+    "ring_03_r",
+    "ring_04_leaf_r",
+    "thumb_01_r",
+    "thumb_02_r",
+    "thumb_03_r",
+    "thumb_04_leaf_r",
+    "thigh_l",
+    "calf_l",
+    "foot_l",
+    "ball_l",
+    "ball_leaf_l",
+    "thigh_r",
+    "calf_r",
+    "foot_r",
+    "ball_r",
+    "ball_leaf_r"
+   ]
   },
   "police_helicopter": {
    "group": "vehicle",
    "file": "vehicle/police_helicopter.glb",
+   "rotor_main": {
+    "pivot": [
+     0.0,
+     2.88,
+     -0.684
+    ],
+    "axis": "y"
+   },
+   "nodes": [
+    "body",
+    "rotor_main"
+   ],
    "size": [
     5.94,
     3.6,
