@@ -32,6 +32,7 @@ var police: Node3D
 var traffic: Node3D
 var survived := 0.0
 var caught := false
+var _wrecked := false   # Slice 4: true once condition 0 triggers the death-slide
 var box_timer := 0.0
 var busted_t := 0.0
 var _shot := false
@@ -432,6 +433,10 @@ func apply_damage(amount: float, source: String) -> void:
 			commentary.post("spike_hit", {}, true)
 		elif amount >= 20.0:
 			commentary.post("big_crash")
+	# Slice 4: condition 0 ends the run. A total loss stalls the engine and
+	# coasts a death-slide (wreck_hold s) before sharing the run-end tail.
+	if condition <= 0.0 and not caught and not _wrecked:
+		_wreck()
 
 
 var _debug_on := false
@@ -569,6 +574,42 @@ func _check_box_in(dt: float) -> void:
 		if box_timer <= 0.0:
 			_boxin_armed = true
 
+## Wreck fate (Slice 4): condition 0 stalls the engine. The car COASTS a
+## wreck_hold-second death-slide on the existing drivable-wreck params (the
+## wheels are settled, low wreck-grip is already live), then shares the run-end
+## tail with the bust path — same payout, save, card and roast. No new art,
+## setpiece or arrest audio: the smoke hook already exists, the card/overlay
+## are reused, and caught=true gates the HUD off exactly like the bust path.
+func _wreck() -> void:
+	_wrecked = true
+	# ANY run-over sets caught (the run-over contract). This stops fresh drive
+	# input and hides the live HUD, mirroring the bust path.
+	caught = true
+	busted_t = 0.0
+	box_timer = 0.0
+	# it COASTS — never freeze the body; settle the wheels so the slide dies on
+	# momentum + low wreck-grip rather than lingering thrust.
+	for w in _wheels():
+		w.engine_force = 0.0
+		w.brake = 0.35
+	if police:
+		police.freeze_all()
+	if traffic:
+		traffic.freeze_all()
+	if _eng_player != null:
+		_eng_player.volume_db = -40.0   # engine stalled, car is a dead weight
+	# hold the death-slide for wreck_hold seconds, then share the tail.
+	await get_tree().create_timer(float(tuning.wreck_hold)).timeout
+	_end_run("WRECKED")
+	if roast == null:
+		roast = RoastScript.new()
+		roast.city = city_dir.trim_suffix("/").get_file()
+		add_child(roast)
+	roast.label = _bust_roast_label
+	roast.run(stats)
+	if OS.has_environment("COPSLOP_DEBUG"):
+		print("WRECKED at t=%.1fs" % survived)
+
 func _bust() -> void:
 	print("[bust] fired survived=", survived)
 	caught = true
@@ -685,17 +726,18 @@ var _last_payout := 0
 ## then show the end card. Slice 4 routes _wreck() through here too.
 func _end_run(verdict: String) -> void:
 	caught = true
+	stats["verdict"] = verdict  # Slice 4: handed to the live roast; tolerant of absence
 	var payout := int(survived * float(tuning.payout_per_sec))
 	_last_payout = payout
 	meta.add_money(payout)
 	meta.runs += 1
 	meta.best_survival = maxf(meta.best_survival, survived)
 	meta.save_now()
-	if _debug_on:
-		# top_mph is the perk diagnostic readout: the same AUTO drive line with a
-		# different save should measure a different car.
-		print("[run] verdict=%s payout=%d wallet=%d runs=%d best_survival=%.1f top_mph=%.1f" % [verdict, payout, meta.wallet, meta.runs, meta.best_survival, float(stats["top_mph"])])
-	_show_busted_card()
+	# top_mph is the perk diagnostic readout: the same AUTO drive line with a
+	# different save should measure a different car. Slice 4 prints for WRECKED
+	# too (the wreck probe runs without COPSLOP_DEBUG), so this is unconditional.
+	print("[run] verdict=%s payout=%d wallet=%d runs=%d best_survival=%.1f top_mph=%.1f" % [verdict, payout, meta.wallet, meta.runs, meta.best_survival, float(stats["top_mph"])])
+	_show_busted_card(verdict)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if caught and event.is_action_pressed("restart"):
@@ -703,20 +745,26 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif not caught and event.is_action_pressed("restart"):
 		_reseat_car()  # mid-run R = drop back onto the nearest road node
 
-func _show_busted_card() -> void:
+func _show_busted_card(verdict: String = "BUSTED") -> void:
 	var layer := get_node_or_null("BustLayer") as CanvasLayer
 	if layer == null:
 		layer = CanvasLayer.new()
 		layer.name = "BustLayer"
 		add_child(layer)
+	# Slice 4: WRECKED gets a distinct title + dull-orange instead of red.
+	var big_title := "BUSTED"
+	var big_color := Color(0.92, 0.12, 0.1)
+	if verdict == "WRECKED":
+		big_title = "WRECKED"
+		big_color = Color(0.85, 0.5, 0.2)
 	var big := Label.new()
-	big.text = "BUSTED"
+	big.text = big_title
 	big.set_anchors_preset(Control.PRESET_FULL_RECT)
 	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	big.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	big.offset_top = 80.0
 	big.add_theme_font_size_override("font_size", 120)
-	big.add_theme_color_override("font_color", Color(0.92, 0.12, 0.1))
+	big.add_theme_color_override("font_color", big_color)
 	layer.add_child(big)
 	hud.text = ""  # strip the live HUD off the end card
 	var m := int(survived) / 60

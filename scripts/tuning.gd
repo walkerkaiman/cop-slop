@@ -29,6 +29,9 @@ extends Resource
 @export var wobble_below := 0.5        # condition fraction where wobble/pull starts
 @export var cond_thresholds: Array = [75.0, 50.0, 25.0]  # commentary cue points
 
+# ---- wreck fate (Slice 4) ----
+@export var wreck_hold := 3.0          # s of the dead-engine death-slide before the run-end tail
+
 # ---- spike strips (decision 6: scripted phase event, not AI) ----
 @export var spike_interval := 26.0     # s between strip deployments (stage 3+)
 @export var spike_lead := 160.0        # m ahead on the player's projected path

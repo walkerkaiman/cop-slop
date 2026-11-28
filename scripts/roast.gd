@@ -45,7 +45,7 @@ func run(stats: Dictionary) -> void:
 			int(stats["top_mph"]), int(stats["bust_mph"])] \
 		+ "vehicle_condition=%d/100 spike_strip_hits=%d hard_crashes=%d " \
 		% [int(stats["condition"]), int(stats["spike_hits"]), int(stats["crashes"])] \
-		+ "cops_at_bust=%d" % int(stats["cops"])
+		+ "cops_at_bust=%d outcome=%s" % [int(stats["cops"]), stats.get("verdict", "BUSTED")]
 	var body := {
 		"model": "local",  # llama.cpp :8080 serves whatever is loaded
 		"messages": [{"role": "system", "content": sys}, {"role": "user", "content": user}],
@@ -98,6 +98,7 @@ func _fallback(s: Dictionary) -> String:
 		"vehicle left at %d out of 100. he called that a chase. dispatch called it a wrap." % int(s["condition"]),
 		"%d hard crashes, %d spike strips, zero Getaways. respect the effort, not the arithmetic." % [int(s["crashes"]), int(s["spike_hits"])],
 		"outran %d cop cars for %d:%02d then lost to a curb. that's the whole story." % [int(s["cops"]), mm, ss],
+		"%s: tops %d mph, one lucky night in {city}." % [str(s.get("verdict", "BUSTED")).to_upper(), int(s["top_mph"])],
 	]
 	var line: String = pool[randi() % pool.size()]
 	return line.replace("{city}", city.capitalize())
