@@ -58,7 +58,8 @@ extends Resource
 # ---- art pass (decision 12: material-realistic "footage" look) ----
 @export var hdri := "kloofendal_48d_partly_cloudy_puresky"  # assets/hdri key
 @export var fog_density := 0.0012
-@export var grain := 0.05         # dashcam sensor grain
+@export var grain := 0.03         # dashcam sensor grain (strongest in shadow)
+@export var barrel := 0.03        # wide-lens barrel distortion
 @export var chroma := 0.0018      # lens chromatic aberration
 @export var vignette := 0.38
 @export var palms_max := 420      # destructible palm scatter budget
