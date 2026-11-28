@@ -882,7 +882,13 @@
     "m": 6.0
    },
    "faces": 4000,
-   "height_m": 6.0
+   "height_m": 6.0,
+   "size": [
+    16.589,
+    6.0,
+    12.997
+   ],
+   "tris": 4000
   },
   "building_bank_branch": {
    "group": "building",
@@ -892,7 +898,13 @@
     "m": 6.5
    },
    "faces": 4000,
-   "height_m": 6.5
+   "height_m": 6.5,
+   "size": [
+    15.212,
+    6.5,
+    14.628
+   ],
+   "tris": 4000
   },
   "building_big_box_store": {
    "group": "building",
@@ -902,7 +914,13 @@
     "m": 11.0
    },
    "faces": 4000,
-   "height_m": 11.0
+   "height_m": 11.0,
+   "size": [
+    38.187,
+    11.0,
+    42.327
+   ],
+   "tris": 4000
   },
   "building_bungalow": {
    "group": "building",
@@ -912,7 +930,13 @@
     "m": 5.5
    },
    "faces": 4000,
-   "height_m": 5.5
+   "height_m": 5.5,
+   "size": [
+    8.533,
+    5.5,
+    10.721
+   ],
+   "tris": 4000
   },
   "building_car_wash": {
    "group": "building",
@@ -922,7 +946,13 @@
     "m": 5.0
    },
    "faces": 4000,
-   "height_m": 5.0
+   "height_m": 5.0,
+   "size": [
+    19.83,
+    5.0,
+    12.373
+   ],
+   "tris": 4000
   },
   "building_casita": {
    "group": "building",
@@ -932,7 +962,13 @@
     "m": 5.0
    },
    "faces": 4000,
-   "height_m": 5.0
+   "height_m": 5.0,
+   "size": [
+    4.749,
+    5.0,
+    8.206
+   ],
+   "tris": 4000
   },
   "building_church": {
    "group": "building",
@@ -942,7 +978,13 @@
     "m": 12.0
    },
    "faces": 4000,
-   "height_m": 12.0
+   "height_m": 12.0,
+   "size": [
+    13.999,
+    12.0,
+    18.894
+   ],
+   "tris": 4000
   },
   "building_cigar_factory": {
    "group": "building",
@@ -952,7 +994,13 @@
     "m": 16.0
    },
    "faces": 4000,
-   "height_m": 16.0
+   "height_m": 16.0,
+   "size": [
+    26.521,
+    16.0,
+    12.266
+   ],
+   "tris": 4000
   },
   "building_condo_tower": {
    "group": "building",
@@ -962,7 +1010,13 @@
     "m": 42.0
    },
    "faces": 4000,
-   "height_m": 42.0
+   "height_m": 42.0,
+   "size": [
+    37.042,
+    42.0,
+    29.427
+   ],
+   "tris": 4000
   },
   "building_cuban_cafe": {
    "group": "building",
@@ -972,7 +1026,13 @@
     "m": 5.0
    },
    "faces": 4000,
-   "height_m": 5.0
+   "height_m": 5.0,
+   "size": [
+    7.768,
+    5.0,
+    11.543
+   ],
+   "tris": 4000
   },
   "building_diner": {
    "group": "building",
@@ -982,7 +1042,13 @@
     "m": 5.0
    },
    "faces": 4000,
-   "height_m": 5.0
+   "height_m": 5.0,
+   "size": [
+    11.852,
+    5.0,
+    13.273
+   ],
+   "tris": 4000
   },
   "building_dollar_store": {
    "group": "building",
@@ -992,7 +1058,13 @@
     "m": 6.5
    },
    "faces": 4000,
-   "height_m": 6.5
+   "height_m": 6.5,
+   "size": [
+    11.389,
+    6.5,
+    11.55
+   ],
+   "tris": 4000
   },
   "building_duplex": {
    "group": "building",
@@ -1002,7 +1074,13 @@
     "m": 4.5
    },
    "faces": 4000,
-   "height_m": 4.5
+   "height_m": 4.5,
+   "size": [
+    9.62,
+    4.5,
+    9.222
+   ],
+   "tris": 4000
   },
   "building_fast_food": {
    "group": "building",
@@ -1012,7 +1090,13 @@
     "m": 5.5
    },
    "faces": 4000,
-   "height_m": 5.5
+   "height_m": 5.5,
+   "size": [
+    7.506,
+    5.5,
+    8.213
+   ],
+   "tris": 4000
   },
   "building_fire_station": {
    "group": "building",
@@ -1022,7 +1106,13 @@
     "m": 8.0
    },
    "faces": 4000,
-   "height_m": 8.0
+   "height_m": 8.0,
+   "size": [
+    8.999,
+    8.0,
+    13.632
+   ],
+   "tris": 4000
   },
   "building_garden_apartments": {
    "group": "building",
@@ -1032,7 +1122,13 @@
     "m": 10.0
    },
    "faces": 4000,
-   "height_m": 10.0
+   "height_m": 10.0,
+   "size": [
+    15.596,
+    10.0,
+    12.127
+   ],
+   "tris": 4000
   },
   "building_gas_station": {
    "group": "building",
@@ -1042,7 +1138,13 @@
     "m": 6.0
    },
    "faces": 4000,
-   "height_m": 6.0
+   "height_m": 6.0,
+   "size": [
+    13.413,
+    6.0,
+    16.911
+   ],
+   "tris": 4000
   },
   "building_grocery_store": {
    "group": "building",
@@ -1052,7 +1154,13 @@
     "m": 8.5
    },
    "faces": 4000,
-   "height_m": 8.5
+   "height_m": 8.5,
+   "size": [
+    17.022,
+    8.5,
+    16.717
+   ],
+   "tris": 4000
   },
   "building_laundromat": {
    "group": "building",
@@ -1062,7 +1170,13 @@
     "m": 4.8
    },
    "faces": 4000,
-   "height_m": 4.8
+   "height_m": 4.8,
+   "size": [
+    10.47,
+    4.8,
+    12.115
+   ],
+   "tris": 4000
   },
   "building_liquor_store": {
    "group": "building",
@@ -1072,7 +1186,13 @@
     "m": 5.0
    },
    "faces": 4000,
-   "height_m": 5.0
+   "height_m": 5.0,
+   "size": [
+    5.138,
+    5.0,
+    5.764
+   ],
+   "tris": 4000
   },
   "building_mediterranean_house": {
    "group": "building",
@@ -1082,7 +1202,13 @@
     "m": 8.0
    },
    "faces": 4000,
-   "height_m": 8.0
+   "height_m": 8.0,
+   "size": [
+    8.977,
+    8.0,
+    8.262
+   ],
+   "tris": 3997
   },
   "building_mobile_home": {
    "group": "building",
@@ -1092,7 +1218,13 @@
     "m": 3.6
    },
    "faces": 4000,
-   "height_m": 3.6
+   "height_m": 3.6,
+   "size": [
+    5.857,
+    3.6,
+    10.984
+   ],
+   "tris": 3998
   },
   "building_motel": {
    "group": "building",
@@ -1102,7 +1234,13 @@
     "m": 7.0
    },
    "faces": 4000,
-   "height_m": 7.0
+   "height_m": 7.0,
+   "size": [
+    26.906,
+    7.0,
+    10.845
+   ],
+   "tris": 3998
   },
   "building_nightclub": {
    "group": "building",
@@ -1112,7 +1250,13 @@
     "m": 6.5
    },
    "faces": 4000,
-   "height_m": 6.5
+   "height_m": 6.5,
+   "size": [
+    12.151,
+    6.5,
+    17.815
+   ],
+   "tris": 4000
   },
   "building_office_midrise": {
    "group": "building",
@@ -1122,7 +1266,13 @@
     "m": 26.0
    },
    "faces": 4000,
-   "height_m": 26.0
+   "height_m": 26.0,
+   "size": [
+    25.245,
+    26.0,
+    21.208
+   ],
+   "tris": 4000
   },
   "building_office_tower": {
    "group": "building",
@@ -1132,7 +1282,13 @@
     "m": 120.0
    },
    "faces": 4000,
-   "height_m": 120.0
+   "height_m": 120.0,
+   "size": [
+    71.402,
+    120.0,
+    70.716
+   ],
+   "tris": 4000
   },
   "building_parking_garage": {
    "group": "building",
@@ -1142,7 +1298,13 @@
     "m": 14.0
    },
    "faces": 4000,
-   "height_m": 14.0
+   "height_m": 14.0,
+   "size": [
+    21.529,
+    14.0,
+    21.423
+   ],
+   "tris": 4000
   },
   "building_pawn_shop": {
    "group": "building",
@@ -1152,7 +1314,13 @@
     "m": 5.0
    },
    "faces": 4000,
-   "height_m": 5.0
+   "height_m": 5.0,
+   "size": [
+    6.672,
+    5.0,
+    8.378
+   ],
+   "tris": 4000
   },
   "building_ranch_house": {
    "group": "building",
@@ -1162,7 +1330,13 @@
     "m": 4.2
    },
    "faces": 4000,
-   "height_m": 4.2
+   "height_m": 4.2,
+   "size": [
+    13.87,
+    4.2,
+    9.55
+   ],
+   "tris": 4000
   },
   "building_school": {
    "group": "building",
@@ -1172,7 +1346,13 @@
     "m": 8.0
    },
    "faces": 4000,
-   "height_m": 8.0
+   "height_m": 8.0,
+   "size": [
+    24.912,
+    8.0,
+    14.964
+   ],
+   "tris": 4000
   },
   "building_self_storage": {
    "group": "building",
@@ -1182,7 +1362,13 @@
     "m": 4.0
    },
    "faces": 4000,
-   "height_m": 4.0
+   "height_m": 4.0,
+   "size": [
+    11.5,
+    4.0,
+    17.405
+   ],
+   "tris": 4000
   },
   "building_stilt_house": {
    "group": "building",
@@ -1192,7 +1378,13 @@
     "m": 9.0
    },
    "faces": 4000,
-   "height_m": 9.0
+   "height_m": 9.0,
+   "size": [
+    8.697,
+    9.0,
+    12.436
+   ],
+   "tris": 4000
   },
   "building_strip_mall": {
    "group": "building",
@@ -1202,7 +1394,13 @@
     "m": 6.0
    },
    "faces": 4000,
-   "height_m": 6.0
+   "height_m": 6.0,
+   "size": [
+    19.548,
+    6.0,
+    15.391
+   ],
+   "tris": 3998
   },
   "building_warehouse": {
    "group": "building",
@@ -1212,7 +1410,13 @@
     "m": 9.0
    },
    "faces": 4000,
-   "height_m": 9.0
+   "height_m": 9.0,
+   "size": [
+    34.848,
+    9.0,
+    23.533
+   ],
+   "tris": 4000
   },
   "building_water_tower": {
    "group": "building",
@@ -1222,7 +1426,13 @@
     "m": 32.0
    },
    "faces": 4000,
-   "height_m": 32.0
+   "height_m": 32.0,
+   "size": [
+    15.47,
+    32.0,
+    16.018
+   ],
+   "tris": 4000
   },
   "building_ybor_brick_shop": {
    "group": "building",
@@ -1232,7 +1442,13 @@
     "m": 9.5
    },
    "faces": 4000,
-   "height_m": 9.5
+   "height_m": 9.5,
+   "size": [
+    7.905,
+    9.5,
+    13.601
+   ],
+   "tris": 3999
   }
  }
 }
