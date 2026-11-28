@@ -49,7 +49,7 @@ func _build_ground(meta: Dictionary) -> void:
 	plane.size = Vector2(11000, 7000)
 	var mi := MeshInstance3D.new()
 	mi.mesh = plane
-	mi.material_override = ArtScript.scan_material("sand_01", 4.0, Color(0.85, 0.8, 0.68))
+	mi.material_override = ArtScript.ground_material()
 	add_child(mi)
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
@@ -63,12 +63,19 @@ func _build_ground(meta: Dictionary) -> void:
 func _build_roads(roads: Array) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_material(ArtScript.scan_material("asphalt_02", 2.0, Color(0.45, 0.45, 0.47)))
+	st.set_material(ArtScript.road_material())
 	for r in roads:
 		var pts: PackedVector3Array = []
 		for p in r["pts"]:
 			pts.append(Vector3(p[0], p[1] + 0.06, p[2]))  # lift slightly above ground
 		var hw: float = float(r["width"]) * 0.5
+		# lane paint (art.road_material) reads UV = (metres off the centreline,
+		# metres along) and UV2 = (half width, whole road length)
+		var total := 0.0
+		for i in range(pts.size() - 1):
+			total += Vector2(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z).length()
+		var info := Vector2(hw, total)
+		var run := 0.0
 		for i in range(pts.size() - 1):
 			var a: Vector3 = pts[i]
 			var b: Vector3 = pts[i + 1]
@@ -77,8 +84,14 @@ func _build_roads(roads: Array) -> void:
 			if dir.length() < 0.01:
 				continue
 			var n := dir.normalized().cross(Vector3.UP) * hw
-			st.add_vertex(a - n); st.add_vertex(b - n); st.add_vertex(a + n)
-			st.add_vertex(a + n); st.add_vertex(b - n); st.add_vertex(b + n)
+			var run_b := run + dir.length()
+			var quad := [[a - n, -hw, run], [b - n, -hw, run_b], [a + n, hw, run],
+				[a + n, hw, run], [b - n, -hw, run_b], [b + n, hw, run_b]]
+			for v in quad:
+				st.set_uv(Vector2(v[1], v[2]))
+				st.set_uv2(info)
+				st.add_vertex(v[0])
+			run = run_b
 	st.generate_normals()
 	var arr := st.commit()
 	var mi := MeshInstance3D.new()

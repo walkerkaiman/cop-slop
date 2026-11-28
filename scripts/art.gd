@@ -48,6 +48,104 @@ static func facade_material() -> StandardMaterial3D:
 	m.uv1_world_triplanar = false
 	return m
 
+## Open ground: dry Florida lawn breaking into sand in patches, so the lots
+## between buildings stop reading as one flat colour. World-space UVs at two
+## scales hide the tile; a macro term varies tone block to block.
+static func ground_material() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+uniform sampler2D grass_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D sand_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D sand_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D patches : filter_linear_mipmap, repeat_enable;
+uniform vec3 grass_tint : source_color = vec3(0.78, 1.0, 0.72);
+uniform vec3 sand_tint : source_color = vec3(0.85, 0.8, 0.68);
+varying vec3 wp;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec2 uv = wp.xz;
+	float n = texture(patches, uv / 210.0).r * 0.6 + texture(patches, uv / 37.0).r * 0.4;
+	float lawn = smoothstep(0.40, 0.52, n);
+	vec3 g = mix(texture(grass_a, uv / 3.0).rgb, texture(grass_a, uv / 19.0).rgb, 0.4) * grass_tint;
+	vec3 s = texture(sand_a, uv / 4.0).rgb * sand_tint;
+	float macro = 0.82 + 0.36 * texture(patches, uv / 640.0).r;
+	ALBEDO = mix(s, g, lawn) * macro;
+	NORMAL_MAP = mix(texture(sand_n, uv / 4.0).rgb, texture(grass_n, uv / 3.0).rgb, lawn);
+	ROUGHNESS = 0.95;
+}
+"""
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.012
+	noise.fractal_octaves = 4
+	var tex := NoiseTexture2D.new()
+	tex.width = 512
+	tex.height = 512
+	tex.seamless = true
+	tex.noise = noise
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("grass_a", load(TEX_DIR + "sparse_grass-diff.jpg"))
+	m.set_shader_parameter("grass_n", load(TEX_DIR + "sparse_grass-nor_gl.jpg"))
+	m.set_shader_parameter("sand_a", load(TEX_DIR + "sand_01-diff.jpg"))
+	m.set_shader_parameter("sand_n", load(TEX_DIR + "sand_01-nor_gl.jpg"))
+	m.set_shader_parameter("patches", tex)
+	return m
+
+## Road surface: sun-bleached asphalt plus painted markings chosen by width.
+## Needs UV = (metres from the centreline, metres along the road) and
+## UV2 = (half width, road length) on every vertex (city_loader bakes them).
+##   under 6 m   bare residential street
+##   6 to 9 m    double yellow centreline
+##   9 m and up  double yellow, dashed white lane lines, white edge lines
+## Paint stops short of each road's ends so lines do not cross in junctions.
+static func road_material() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+uniform sampler2D asphalt_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D asphalt_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D asphalt_r : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 tint : source_color = vec3(0.62, 0.62, 0.63);
+uniform vec3 yellow : source_color = vec3(0.80, 0.58, 0.10);
+uniform vec3 white : source_color = vec3(0.80, 0.80, 0.76);
+varying vec3 wp;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+float stripe(float d, float half_w) {
+	float aa = fwidth(d) + 0.001;
+	return 1.0 - smoothstep(half_w - aa, half_w + aa, abs(d));
+}
+void fragment() {
+	vec2 uv = wp.xz / 2.0;
+	vec3 base = texture(asphalt_a, uv).rgb * tint;
+	base *= 0.86 + 0.28 * texture(asphalt_a, wp.xz / 41.0).g;       // patched, uneven wear
+	float x = UV.x;
+	float along = UV.y;
+	float hw = UV2.x;
+	float ends = smoothstep(5.0, 9.0, along) * smoothstep(5.0, 9.0, UV2.y - along);
+	float marked = step(3.0, hw);
+	float wide = step(4.5, hw);
+	float centre = stripe(abs(x) - 0.16, 0.055) * marked;
+	float dash = step(fract(along / 12.0), 0.25);
+	float lanes = stripe(abs(x) - hw * 0.5, 0.06) * dash * wide;
+	float edges = stripe(abs(x) - (hw - 0.3), 0.06) * wide;
+	float worn = 0.55 + 0.45 * texture(asphalt_r, wp.xz / 3.0).r;   // paint flakes with the surface
+	float y_amt = centre * ends * worn;
+	float w_amt = max(lanes, edges) * ends * worn;
+	ALBEDO = mix(mix(base, yellow, y_amt), white, w_amt);
+	NORMAL_MAP = texture(asphalt_n, uv).rgb;
+	ROUGHNESS = mix(texture(asphalt_r, uv).r, 0.6, max(y_amt, w_amt));
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("asphalt_a", load(TEX_DIR + "asphalt_02-diff.jpg"))
+	m.set_shader_parameter("asphalt_n", load(TEX_DIR + "asphalt_02-nor_gl.jpg"))
+	m.set_shader_parameter("asphalt_r", load(TEX_DIR + "asphalt_02-rough.jpg"))
+	return m
+
 static func glass_material() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(0.14, 0.17, 0.2)
@@ -101,7 +199,7 @@ static func build_environment(parent: Node, tuning: Resource) -> void:
 	env.fog_enabled = true
 	env.fog_light_color = s.fog
 	env.fog_density = float(tuning.fog_density)
-	env.fog_aerial_perspective = 0.6
+	env.fog_aerial_perspective = 0.9
 	env.fog_sky_affect = 0.0  # otherwise exponential fog paints over the whole sky
 	env.fog_sun_scatter = 0.3
 	env.glow_enabled = true
@@ -123,7 +221,7 @@ static func attach_post(camera: Camera3D, tuning: Resource) -> void:
 shader_type spatial;
 render_mode blend_mix, unshaded, depth_draw_never, shadows_disabled;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
-uniform float grain_amt = 0.03;
+uniform float grain_amt = 0.02;
 uniform float chroma_amt = 0.0018;
 uniform float vig_amt = 0.38;
 uniform float barrel_amt = 0.03;

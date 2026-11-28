@@ -55,10 +55,24 @@ extends Resource
 @export var traffic_despawn := 1400.0
 @export var traffic_speed_factor := 0.9  # fraction of the graph edge speed limit
 
+# ---- police helicopter (aviation escalation element, stage-gated) ----
+## Stage INDEX at which aviation arrives. Kept as a tunable so the director
+## keys heli spawning off the time-keyed ladder exactly like cop counts.
+@export var heli_stage := 2            # stage index aviation arrives (stage 2 sings 'aviation is up')
+@export var heli_altitude := 28.0      # follow/cruise hover altitude above the car (m)
+@export var heli_min_altitude := 8.0   # never dive below this (cleans the skyline, no building hits)
+@export var heli_swoop_altitude := 14.0  # altitude during the close pass, above the car (m)
+@export var heli_follow_lag := 14.0    # horizontal stand-off behind the car in cruise (m)
+@export var heli_pullout_dist := 26.0  # horizontal distance after pulling out of a swoop (m)
+@export var heli_swoop_grace := 4.0    # s before the first swoop after spawn
+@export var heli_swoop_period := 10.0  # s between successive swoops (nominal 10-14)
+@export var heli_steering := 3.0       # horizontal tracking rate toward targets (1/s, exponential)
+@export var heli_max_speed := 34.0     # max horizontal m/s during a pass
+
 # ---- art pass (decision 12: material-realistic "footage" look) ----
 @export var hdri := "kloofendal_48d_partly_cloudy_puresky"  # assets/hdri key
 @export var fog_density := 0.0012
-@export var grain := 0.03         # dashcam sensor grain (strongest in shadow)
+@export var grain := 0.02         # dashcam sensor grain (strongest in shadow)
 @export var barrel := 0.03        # wide-lens barrel distortion
 @export var chroma := 0.0018      # lens chromatic aberration
 @export var vignette := 0.38
