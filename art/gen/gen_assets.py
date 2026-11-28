@@ -1,11 +1,15 @@
-"""First-pass asset generation: Krea2 concept -> rembg -> Hunyuan3D mesh.
+"""First-pass asset generation: Krea2 concept -> rembg -> Hunyuan3D mesh -> Hunyuan3D-Paint.
 
 Runs on the local ComfyUI farm through blender-image-sculpt's farm_client
 (run with that repo's venv python and PYTHONPATH). Resumable: any artifact
 already on disk is skipped. GEN_SKIP_GPU=1 stops before the first farm call
 (CPU smoke of argument/template resolution).
 
-  python gen_assets.py [--only id,id] [--stage concept|mesh|all] [--seed N]
+  python gen_assets.py [--only id,id] [--stage concept|mesh|paint|all] [--seed N]
+
+concept+mesh run on the ComfyUI farm; paint runs the Hunyuan3D-2.1 checkout
+directly on a free GPU and needs lod.glb (art/blender/prep_lod.py) first, so
+"all" means concept+mesh only.
 """
 from __future__ import annotations
 
@@ -19,11 +23,13 @@ import zlib
 from pathlib import Path
 
 from studio import farm_client
+from studio.auto_texture import TextureError, TextureRunner
 from studio.intake import strip_background
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "out"
 SIZE = int(os.environ.get("GEN_CONCEPT_SIZE", "1024"))
+GPU_WAIT_S = float(os.environ.get("GEN_GPU_WAIT_S", "120"))
 
 
 def seed_for(asset_id: str, base: int) -> int:
@@ -58,10 +64,30 @@ async def mesh(client, asset: dict, d: Path, seed: int) -> None:
     got.rename(glb)
 
 
+async def paint(asset: dict, d: Path) -> None:
+    out = d / "painted.glb"
+    if out.exists():
+        return
+    if not (d / "lod.glb").exists():
+        raise RuntimeError(f"{asset['id']}: lod.glb missing (run art/blender/prep_lod.py)")
+    # the previous paint's VRAM takes a few seconds to drain; a "no free GPU"
+    # right after it is a wait, not a failure
+    deadline = time.monotonic() + GPU_WAIT_S
+    while True:
+        try:
+            got = await asyncio.to_thread(TextureRunner().run, d / "lod.glb", d / "concept_rgba.png", d)
+            break
+        except TextureError as e:
+            if "No GPU is free" not in str(e) or time.monotonic() > deadline:
+                raise
+            await asyncio.sleep(5)
+    Path(got).rename(out)
+
+
 async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
-    ap.add_argument("--stage", default="all", choices=["concept", "mesh", "all"])
+    ap.add_argument("--stage", default="all", choices=["concept", "mesh", "paint", "all"])
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
 
@@ -82,11 +108,23 @@ async def main() -> int:
         print("GEN_SKIP_GPU=1: resolution OK, stopping before the farm")
         return 0
 
+    failed = []
+    if args.stage == "paint":
+        for a in assets:
+            t = time.monotonic()
+            try:
+                await paint(a, OUT / a["id"])
+                print(f"[paint] {a['id']} ok {time.monotonic() - t:.0f}s", flush=True)
+            except Exception as e:  # noqa: BLE001 — one bad asset must not sink the batch
+                failed.append(("paint", a["id"]))
+                print(f"[paint] {a['id']} FAILED: {e!r}", flush=True)
+        print(f"done; failed={failed}", flush=True)
+        return 1 if failed else 0
+
     if not farm_client.start(wait_ready=180.0):
         print("farm did not come up")
         return 3
     client = farm_client.ComfyClient()
-    failed = []
     # all concepts first, then all meshes: the farm swaps models once, not per asset
     stages = [s for s in ("concept", "mesh") if args.stage in (s, "all")]
     for stage in stages:

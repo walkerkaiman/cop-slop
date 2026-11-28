@@ -5,7 +5,9 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STUDIO="${SCULPT_STUDIO_ROOT:-$HOME/Documents/Software-Repos/blender-image-sculpt}"
 UNIT="${SCULPT_FARM_UNIT:-comfy-llm3d-8188.service}"
-trap 'systemctl --user stop "$UNIT"' EXIT
+# a CPU smoke (GEN_SKIP_GPU=1) never touches the farm, so it must not stop one
+# that another run is using
+[ "${GEN_SKIP_GPU:-0}" = 1 ] || trap 'systemctl --user stop "$UNIT"' EXIT
 cd "$HERE" || exit 1
 env -i HOME="$HOME" PATH="/usr/local/bin:/usr/bin:/bin" \
   XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \

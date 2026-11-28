@@ -38,3 +38,11 @@
   it after Gate 1 approval)
 - Repo plans live in .hermes/plans/ (NOT docs/plans/)
 - Mode B "THE INTERVIEW" is a separate product; untouched by this feature
+
+## Art assets (2026-11-27)
+- 24 game-ready GLBs in assets/models/ (+ manifest.json): 7 vehicles, 2 rigged
+  pawns, 10 props, 5 procedural. Pipeline + how to redo one: art/README.md.
+- NOT wired into the game yet: scripts still build box placeholders
+  (main.gd car, cop_car.gd, cop_pawn.gd, spike strip, rooftop/palm scatter).
+  Wiring notes: origins are at ground centre; player_car wheel positions and
+  radius (0.35) differ from main.gd's VehicleWheel3D numbers (0.42, +-0.9/+-1.4).
