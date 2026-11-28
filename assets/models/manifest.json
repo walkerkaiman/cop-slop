@@ -873,6 +873,366 @@
    ],
    "tris": 542,
    "note": "rooftop scatter; turbine is material slot 1 (spin it in a shader or leave static)"
+  },
+  "building_auto_shop": {
+   "group": "building",
+   "file": "building/auto_shop.glb",
+   "fit": {
+    "axis": "height",
+    "m": 6.0
+   },
+   "faces": 4000,
+   "height_m": 6.0
+  },
+  "building_bank_branch": {
+   "group": "building",
+   "file": "building/bank_branch.glb",
+   "fit": {
+    "axis": "height",
+    "m": 6.5
+   },
+   "faces": 4000,
+   "height_m": 6.5
+  },
+  "building_big_box_store": {
+   "group": "building",
+   "file": "building/big_box_store.glb",
+   "fit": {
+    "axis": "height",
+    "m": 11.0
+   },
+   "faces": 4000,
+   "height_m": 11.0
+  },
+  "building_bungalow": {
+   "group": "building",
+   "file": "building/bungalow.glb",
+   "fit": {
+    "axis": "height",
+    "m": 5.5
+   },
+   "faces": 4000,
+   "height_m": 5.5
+  },
+  "building_car_wash": {
+   "group": "building",
+   "file": "building/car_wash.glb",
+   "fit": {
+    "axis": "height",
+    "m": 5.0
+   },
+   "faces": 4000,
+   "height_m": 5.0
+  },
+  "building_casita": {
+   "group": "building",
+   "file": "building/casita.glb",
+   "fit": {
+    "axis": "height",
+    "m": 5.0
+   },
+   "faces": 4000,
+   "height_m": 5.0
+  },
+  "building_church": {
+   "group": "building",
+   "file": "building/church.glb",
+   "fit": {
+    "axis": "height",
+    "m": 12.0
+   },
+   "faces": 4000,
+   "height_m": 12.0
+  },
+  "building_cigar_factory": {
+   "group": "building",
+   "file": "building/cigar_factory.glb",
+   "fit": {
+    "axis": "height",
+    "m": 16.0
+   },
+   "faces": 4000,
+   "height_m": 16.0
+  },
+  "building_condo_tower": {
+   "group": "building",
+   "file": "building/condo_tower.glb",
+   "fit": {
+    "axis": "height",
+    "m": 42.0
+   },
+   "faces": 4000,
+   "height_m": 42.0
+  },
+  "building_cuban_cafe": {
+   "group": "building",
+   "file": "building/cuban_cafe.glb",
+   "fit": {
+    "axis": "height",
+    "m": 5.0
+   },
+   "faces": 4000,
+   "height_m": 5.0
+  },
+  "building_diner": {
+   "group": "building",
+   "file": "building/diner.glb",
+   "fit": {
+    "axis": "height",
+    "m": 5.0
+   },
+   "faces": 4000,
+   "height_m": 5.0
+  },
+  "building_dollar_store": {
+   "group": "building",
+   "file": "building/dollar_store.glb",
+   "fit": {
+    "axis": "height",
+    "m": 6.5
+   },
+   "faces": 4000,
+   "height_m": 6.5
+  },
+  "building_duplex": {
+   "group": "building",
+   "file": "building/duplex.glb",
+   "fit": {
+    "axis": "height",
+    "m": 4.5
+   },
+   "faces": 4000,
+   "height_m": 4.5
+  },
+  "building_fast_food": {
+   "group": "building",
+   "file": "building/fast_food.glb",
+   "fit": {
+    "axis": "height",
+    "m": 5.5
+   },
+   "faces": 4000,
+   "height_m": 5.5
+  },
+  "building_fire_station": {
+   "group": "building",
+   "file": "building/fire_station.glb",
+   "fit": {
+    "axis": "height",
+    "m": 8.0
+   },
+   "faces": 4000,
+   "height_m": 8.0
+  },
+  "building_garden_apartments": {
+   "group": "building",
+   "file": "building/garden_apartments.glb",
+   "fit": {
+    "axis": "height",
+    "m": 10.0
+   },
+   "faces": 4000,
+   "height_m": 10.0
+  },
+  "building_gas_station": {
+   "group": "building",
+   "file": "building/gas_station.glb",
+   "fit": {
+    "axis": "height",
+    "m": 6.0
+   },
+   "faces": 4000,
+   "height_m": 6.0
+  },
+  "building_grocery_store": {
+   "group": "building",
+   "file": "building/grocery_store.glb",
+   "fit": {
+    "axis": "height",
+    "m": 8.5
+   },
+   "faces": 4000,
+   "height_m": 8.5
+  },
+  "building_laundromat": {
+   "group": "building",
+   "file": "building/laundromat.glb",
+   "fit": {
+    "axis": "height",
+    "m": 4.8
+   },
+   "faces": 4000,
+   "height_m": 4.8
+  },
+  "building_liquor_store": {
+   "group": "building",
+   "file": "building/liquor_store.glb",
+   "fit": {
+    "axis": "height",
+    "m": 5.0
+   },
+   "faces": 4000,
+   "height_m": 5.0
+  },
+  "building_mediterranean_house": {
+   "group": "building",
+   "file": "building/mediterranean_house.glb",
+   "fit": {
+    "axis": "height",
+    "m": 8.0
+   },
+   "faces": 4000,
+   "height_m": 8.0
+  },
+  "building_mobile_home": {
+   "group": "building",
+   "file": "building/mobile_home.glb",
+   "fit": {
+    "axis": "height",
+    "m": 3.6
+   },
+   "faces": 4000,
+   "height_m": 3.6
+  },
+  "building_motel": {
+   "group": "building",
+   "file": "building/motel.glb",
+   "fit": {
+    "axis": "height",
+    "m": 7.0
+   },
+   "faces": 4000,
+   "height_m": 7.0
+  },
+  "building_nightclub": {
+   "group": "building",
+   "file": "building/nightclub.glb",
+   "fit": {
+    "axis": "height",
+    "m": 6.5
+   },
+   "faces": 4000,
+   "height_m": 6.5
+  },
+  "building_office_midrise": {
+   "group": "building",
+   "file": "building/office_midrise.glb",
+   "fit": {
+    "axis": "height",
+    "m": 26.0
+   },
+   "faces": 4000,
+   "height_m": 26.0
+  },
+  "building_office_tower": {
+   "group": "building",
+   "file": "building/office_tower.glb",
+   "fit": {
+    "axis": "height",
+    "m": 120.0
+   },
+   "faces": 4000,
+   "height_m": 120.0
+  },
+  "building_parking_garage": {
+   "group": "building",
+   "file": "building/parking_garage.glb",
+   "fit": {
+    "axis": "height",
+    "m": 14.0
+   },
+   "faces": 4000,
+   "height_m": 14.0
+  },
+  "building_pawn_shop": {
+   "group": "building",
+   "file": "building/pawn_shop.glb",
+   "fit": {
+    "axis": "height",
+    "m": 5.0
+   },
+   "faces": 4000,
+   "height_m": 5.0
+  },
+  "building_ranch_house": {
+   "group": "building",
+   "file": "building/ranch_house.glb",
+   "fit": {
+    "axis": "height",
+    "m": 4.2
+   },
+   "faces": 4000,
+   "height_m": 4.2
+  },
+  "building_school": {
+   "group": "building",
+   "file": "building/school.glb",
+   "fit": {
+    "axis": "height",
+    "m": 8.0
+   },
+   "faces": 4000,
+   "height_m": 8.0
+  },
+  "building_self_storage": {
+   "group": "building",
+   "file": "building/self_storage.glb",
+   "fit": {
+    "axis": "height",
+    "m": 4.0
+   },
+   "faces": 4000,
+   "height_m": 4.0
+  },
+  "building_stilt_house": {
+   "group": "building",
+   "file": "building/stilt_house.glb",
+   "fit": {
+    "axis": "height",
+    "m": 9.0
+   },
+   "faces": 4000,
+   "height_m": 9.0
+  },
+  "building_strip_mall": {
+   "group": "building",
+   "file": "building/strip_mall.glb",
+   "fit": {
+    "axis": "height",
+    "m": 6.0
+   },
+   "faces": 4000,
+   "height_m": 6.0
+  },
+  "building_warehouse": {
+   "group": "building",
+   "file": "building/warehouse.glb",
+   "fit": {
+    "axis": "height",
+    "m": 9.0
+   },
+   "faces": 4000,
+   "height_m": 9.0
+  },
+  "building_water_tower": {
+   "group": "building",
+   "file": "building/water_tower.glb",
+   "fit": {
+    "axis": "height",
+    "m": 32.0
+   },
+   "faces": 4000,
+   "height_m": 32.0
+  },
+  "building_ybor_brick_shop": {
+   "group": "building",
+   "file": "building/ybor_brick_shop.glb",
+   "fit": {
+    "axis": "height",
+    "m": 9.5
+   },
+   "faces": 4000,
+   "height_m": 9.5
   }
  }
 }

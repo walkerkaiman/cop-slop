@@ -105,6 +105,55 @@ func _build_buildings(buildings: Array) -> void:
 	var roof_st := SurfaceTool.new()
 	roof_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	roof_st.set_material(ArtScript.scan_material("concrete_floor_02", 6.0, Color(0.45, 0.45, 0.47)))
+	# ---- buildings model pass: landmark rings get art-team GLBs ----
+	# classify first (area x height), cap the instance count, THEN split the
+	# ring loop: landmark rings skip the merged extrusion and get a model +
+	# box collision instead. Deterministic pick (seeded rng) so the city is
+	# reproducible run to run.
+	var bldr_entries: Dictionary = {}
+	if ModelLibScript.has("building_bungalow"):
+		for id in ModelLibScript.ids_by_prefix("building_"):
+			bldr_entries[id] = ModelLibScript.entry(id)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1337
+	var _fits: Array = []  # [ {id, fit_m, aabb_cache?} ]
+	for id in bldr_entries:
+		var e: Dictionary = bldr_entries[id]
+		var f: Variant = e.get("fit")
+		if f is Dictionary and float((f as Dictionary).get("m", 0.0)) > 0.0:
+			_fits.append({"id": id, "fit_m": float((f as Dictionary)["m"])})
+	var classed: Array = []
+	for bi in buildings.size():
+		var b: Dictionary = buildings[bi]
+		var mn := Vector2(INF, INF)
+		var mx := Vector2(-INF, -INF)
+		for p in b["ring"]:
+			mn = Vector2(minf(mn.x, p[0]), minf(mn.y, p[1]))
+			mx = Vector2(maxf(mx.x, p[0]), maxf(mx.y, p[1]))
+		var area := (mx.x - mn.x) * (mx.y - mn.y)
+		var h: float = float(b["height"])
+		var score := area * maxf(h, 1.0)
+		classed.append({"i": bi, "area": area, "h": h, "mn": mn, "mx": mx, "cx": (mn.x + mx.x) * 0.5, "cz": (mn.y + mx.y) * 0.5, "score": score})
+	classed.sort_custom(func(a, b): return a["score"] > b["score"])
+	const MODEL_CAP := 380
+	var model_rings: Dictionary = {}  # ring index -> {id, cx, cz, mn, mx, h}
+	var used := 0
+	for c in classed:
+		if used >= MODEL_CAP:
+			break
+		if c["score"] < 350.0 or c["area"] < 90.0:
+			break  # sorted desc: everything after is small
+		if _fits.is_empty():
+			break
+		# nearest-fit height, pick among the 4 closest for variety
+		var ranked: Array = []
+		for f in _fits:
+			ranked.append({"id": f["id"], "d": absf(float(f["fit_m"]) - float(c["h"]))})
+		ranked.sort_custom(func(a, b): return a["d"] < b["d"])
+		var pick: String = ranked[rng.randi_range(0, mini(3, ranked.size() - 1))]["id"]
+		model_rings[int(c["i"])] = {"id": pick, "cx": c["cx"], "cz": c["cz"],
+			"mn": c["mn"], "mx": c["mx"], "h": c["h"]}
+		used += 1
 	var sts: Array = []
 	for i in mats.size():
 		var st := SurfaceTool.new()
@@ -112,11 +161,14 @@ func _build_buildings(buildings: Array) -> void:
 		st.set_material(mats[i])
 		sts.append(st)
 	var _mat_dbg_counts := [0, 0, 0]
-	for b in buildings:
+	for bi in buildings.size():
+		var b: Dictionary = buildings[bi]
+		if model_rings.has(bi):
+			continue  # landmark ring: gets a GLB + box collision, not a wall quad
+		var h: float = float(b["height"])
 		var ring: PackedVector3Array = []
 		for p in b["ring"]:
 			ring.append(Vector3(p[0], float(b["base"]), p[1]))
-		var h: float = float(b["height"])
 		var n := ring.size()
 		if n < 3:
 			continue
@@ -165,6 +217,49 @@ func _build_buildings(buildings: Array) -> void:
 		rmi.mesh = roof_arr
 		add_child(rmi)
 		rmi.create_trimesh_collision()
+	# ---- place the landmark building GLBs (after the bbox grid index, so the
+	# city_loader is live) + box collision per building ----
+	for k in model_rings:
+		var m: Dictionary = model_rings[k]
+		var inst: Node3D = ModelLibScript.attach(self, String(m["id"]))
+		if inst == null:
+			continue
+		var w: float = float(m["mx"].x) - float(m["mn"].x)
+		var l: float = float(m["mx"].y) - float(m["mn"].y)
+		var aabb: AABB = _combined_aabb(inst)
+		var sy := float(m["h"]) / maxf(aabb.size.y, 0.01)
+		var sxz: float = minf(w / maxf(aabb.size.x, 0.01), l / maxf(aabb.size.z, 0.01))
+		sxz = minf(sxz, sy * 2.2)  # don't pancake/stretch absurdly
+		inst.scale = Vector3(sxz, sy, sxz)
+		inst.position = Vector3(float(m["cx"]), float(buildings[k]["base"]), float(m["cz"]))
+		# category material stand-in (paint pass will deliver per-building
+		# textures later): stucco < 4.5, facade 4.5-25, glass >= 25
+		var hgt: float = float(m["h"])
+		var mat: Material = mats[0] if hgt < 4.5 else (mats[1] if hgt < 25.0 else mats[2])
+		for mi in inst.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).material_override = mat
+		# box collision sized to the ring footprint x model height
+		var sb := StaticBody3D.new()
+		sb.collision_layer = 1
+		var cs := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(w, float(m["h"]) + 0.5, l)
+		cs.shape = shape
+		sb.add_child(cs)
+		add_child(sb)
+		sb.position = Vector3(float(m["cx"]), float(m["h"]) * 0.5 + float(buildings[k]["base"]), float(m["cz"]))
+
+## Union AABB of every MeshInstance3D under root (instance space).
+func _combined_aabb(root: Node3D) -> AABB:
+	var out := AABB()
+	var first := true
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var a: AABB = (mi as MeshInstance3D).get_aabb()
+		var xf: Transform3D = (mi as Node3D).transform
+		a = xf * a
+		out = a if first else out.merge(a)
+		first = false
+	return out
 
 # ---------- building bbox grid (palm/collision queries) ----------
 

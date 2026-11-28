@@ -66,6 +66,20 @@ func _initialize() -> void:
 			wheels_ok += 1
 	_chk(wheels_ok >= 4, "all 4 physics wheels carry wheel visuals (got %d)" % wheels_ok)
 
+	# --- buildings pass: landmark rings carry building_<name>.glb visuals ---
+	var b_ids: Array = []
+	for id in ids:
+		if String(id).begins_with("building_"):
+			b_ids.append(id)
+	var distinct := {}
+	for i in b_ids:
+		distinct[i] = true
+	_chk(distinct.size() >= 5,
+		"city uses >=5 distinct building glbs (got %d)" % distinct.size())
+	_chk(b_ids.size() >= 80,
+		"landmark rings carry model visuals (got %d)" % b_ids.size())
+	_chk(b_ids.size() < 2000, "building models stay within the perf cap (<2000)")
+
 	_finish()
 
 func _finish() -> void:

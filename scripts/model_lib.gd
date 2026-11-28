@@ -25,6 +25,19 @@ static func _manifest_dict() -> Dictionary:
 static func has(id: String) -> bool:
 	return _manifest_dict().has(id)
 
+## All ids whose manifest entry carries the given group.
+static func entry(id: String) -> Dictionary:
+	var e: Variant = _manifest_dict().get(id)
+	return e if e is Dictionary else {}
+
+## Every manifest id starting with `prefix` (building_* etc.).
+static func ids_by_prefix(prefix: String) -> Array:
+	var out: Array = []
+	for id in _manifest_dict():
+		if String(id).begins_with(prefix):
+			out.append(id)
+	return out
+
 ## Load (ResourceLoader-cached) PackedScene for an id, or null if missing/broken.
 static func scene(id: String) -> PackedScene:
 	var assets := _manifest_dict()
