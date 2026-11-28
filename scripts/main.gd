@@ -730,11 +730,11 @@ func _bust_overlay() -> void:
 	_bust_roast_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_bust_roast_label.offset_left = 140.0
 	_bust_roast_label.offset_right = -140.0
-	_bust_roast_label.offset_top = -318.0
-	_bust_roast_label.offset_bottom = -196.0
+	_bust_roast_label.offset_top = -262.0
+	_bust_roast_label.offset_bottom = -166.0
 	_bust_roast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bust_roast_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	UiSkin.over_scene(_bust_roast_label, 26, Color(0.97, 0.93, 0.78))
+	UiSkin.over_scene(_bust_roast_label, 24, Color(0.97, 0.93, 0.78))
 	layer.add_child(_bust_roast_label)
 
 func _busted_update(dt: float) -> void:
@@ -818,7 +818,7 @@ func _show_busted_card(verdict: String = "BUSTED") -> void:
 	# The card lives in two bands, top (verdict + payout) and bottom (roast,
 	# buttons, stats), each on a scrim; the middle stays clear for the setpiece.
 	layer.add_child(UiSkin.scrim(true, 330.0))
-	layer.add_child(UiSkin.scrim(false, 400.0, 0.86))
+	layer.add_child(UiSkin.scrim(false, 340.0, 0.88))
 	var big := Label.new()
 	big.text = big_title
 	big.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -838,8 +838,8 @@ func _show_busted_card(verdict: String = "BUSTED") -> void:
 	var sub := Label.new()
 	sub.text = "survived %d:%02d    best %d:%02d    press R to run it back" % [m, s, bm, bs]
 	sub.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	sub.offset_top = -78.0
-	sub.offset_bottom = -40.0
+	sub.offset_top = -66.0
+	sub.offset_bottom = -30.0
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiSkin.over_scene(sub, 20, UiSkin.MUTED)
 	layer.add_child(sub)
@@ -855,8 +855,8 @@ func _show_busted_card(verdict: String = "BUSTED") -> void:
 	layer.add_child(pay)
 	var btns := CenterContainer.new()
 	btns.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	btns.offset_top = -176.0
-	btns.offset_bottom = -110.0
+	btns.offset_top = -150.0
+	btns.offset_bottom = -90.0
 	layer.add_child(btns)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 28)
@@ -875,7 +875,7 @@ func _show_busted_card(verdict: String = "BUSTED") -> void:
 func _card_button(txt: String, fn: Callable) -> Button:
 	var b := Button.new()
 	b.text = txt
-	b.custom_minimum_size = Vector2(320.0, 66.0)
+	b.custom_minimum_size = Vector2(320.0, 60.0)
 	b.add_theme_font_size_override("font_size", 24)
 	b.pressed.connect(fn)
 	return b

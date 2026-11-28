@@ -79,7 +79,7 @@ static func install() -> void:
 	th.set_font("font", "Button", mono(700))
 	var track := box(Color(1, 1, 1, 0.16), Color(0, 0, 0, 0), 0, 3, 0.0, 3.0)
 	th.set_stylebox("slider", "HSlider", track)
-	var fill := box(AMBER, Color(0, 0, 0, 0), 0, 3, 0.0, 3.0)
+	var fill := box(TEXT, Color(0, 0, 0, 0), 0, 3, 0.0, 3.0)
 	th.set_stylebox("grabber_area", "HSlider", fill)
 	th.set_stylebox("grabber_area_highlight", "HSlider", fill)
 
