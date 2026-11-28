@@ -12,6 +12,7 @@ const ShopUIScript := preload("res://scripts/shop_ui.gd")
 const PauseMenuScript := preload("res://scripts/pause_menu.gd")
 const GameSettingsScript := preload("res://scripts/game_settings.gd")
 const PerkTreeScript := preload("res://scripts/perk_tree.gd")
+const ModelLibScript := preload("res://scripts/model_lib.gd")
 
 # roguelike meta: wallet / owned perks / run stats, saved to user:// (Slice 2)
 var meta: RefCounted
@@ -86,14 +87,17 @@ func _wheel_engine_force() -> float:
 func _spawn_car() -> void:
 	car = VehicleBody3D.new()
 	car.mass = 1500.0
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(2.0, 0.9, 4.4)
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.85, 0.15, 0.1)
-	mi.material_override = mat
-	car.add_child(mi)
+	# Art pass: the greybox BoxMesh is replaced by the art team's player_car glb.
+	# CollisionShape3D + contact monitor + smoke/sparks stay EXACTLY as before;
+	# only the visual mesh changes. The baked wheel meshes are hidden because a
+	# separate wheel visual is attached to each physics Wheel node below.
+	var body := ModelLibScript.attach(car, "player_car",
+		["wheel_fl", "wheel_rl", "wheel_fr", "wheel_rr"])
+	if body != null:
+		# manifest: wheels sit 0.35 m above the model ground origin while the
+		# physics wheels hang at -0.35 with droop — a slight negative offset sits
+		# the chassis on the road without burying it.
+		body.position = Vector3(0.0, -0.15, 0.0)
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(2.0, 0.9, 4.4)
@@ -131,17 +135,13 @@ func _spawn_car() -> void:
 		w.use_as_steering = cfg["steer"]
 		w.use_as_traction = cfg["drive"]
 		w.steering = 0.0
-		var wm := CylinderMesh.new()
-		wm.height = 0.34
-		wm.top_radius = 0.42
-		wm.bottom_radius = 0.42
-		var wmi := MeshInstance3D.new()
-		wmi.mesh = wm
-		# axle along X — the wheel node spins about its local X; a cylinder's
-		# default Y axis must be rotated by Z, not X (X puts the disc facing
-		# forward like a tumbling barrel)
-		wmi.rotation.z = PI / 2
-		w.add_child(wmi)
+		# Art pass: the greybox CylinderMesh is replaced by procedural/wheel.glb.
+		# The glb is authored with its axle along local X (per manifest note), so
+		# it spins about the wheel node's local X — no Z rotation like the old
+		# cylinder needed. Scale to the physics wheel radius (0.42 m base).
+		var wvis := ModelLibScript.attach(w, "wheel")
+		if wvis != null:
+			wvis.scale = Vector3.ONE * (w.wheel_radius / 0.42)
 		car.add_child(w)
 	# spawn on the road-graph node nearest the bake origin, at street level
 	add_child(car)

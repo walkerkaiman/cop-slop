@@ -3,11 +3,13 @@ extends Node3D
 ## + collision with art-pass materials (decision 12). City dir on the root.
 
 const ArtScript := preload("res://scripts/art.gd")
+const ModelLibScript := preload("res://scripts/model_lib.gd")
 
 @export_dir var city_dir := "res://data/cities/tampa"
 @export var tuning: Resource
 
 var _bgrid := {}  # building bbox index: cell_key -> [AABB, ...] for palm scatter
+var _palm_scene: PackedScene   # shared preload for the palm glb scatter
 
 func _ready() -> void:
 	var meta: Dictionary = _read_json(city_dir + "/meta.json")
@@ -27,6 +29,7 @@ func _ready() -> void:
 	_build_buildings(buildings)
 	_index_buildings(buildings)
 	_scatter_rooftops(buildings)
+	_scatter_props(roads, buildings)
 	_scatter_palms(roads)
 
 func _read_json(path: String) -> Variant:
@@ -254,6 +257,128 @@ func _scatter_rooftops(buildings: Array) -> void:
 	for i in range(xf.size()):
 		mm.multimesh.set_instance_transform(i, xf[i])
 
+# ---------- street + sidewalk + rooftop props (art pass, COSMETIC) ----------
+## Sparse scatter along the existing road graph. No collisions on these props in
+## this pass — they are pure visual fill. Total instances kept well under ~250;
+## shared preloaded scenes are instantiated repeatedly.
+var _prop_preloads: Dictionary = {}
+
+func _prop_scene(id: String) -> PackedScene:
+	if not _prop_preloads.has(id):
+		_prop_preloads[id] = ModelLibScript.scene(id)
+	return _prop_preloads[id] as PackedScene
+
+func _spawn_prop(id: String, pos: Vector3) -> bool:
+	var sc := _prop_scene(id)
+	if sc == null:
+		return false
+	var m: Node3D = sc.instantiate()
+	if m == null:
+		return false
+	add_child(m)
+	m.set_meta("model_id", id)
+	m.global_position = pos
+	return true
+
+func _scatter_props(roads: Array, buildings: Array) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4917
+	var total := 0
+
+	# street_light + traffic_signal along major-road edges, alternating type and
+	# side, ~90 m apart. Budgeted so it never starves the sidewalk/roof passes.
+	total += _scatter_along(roads, rng, ["street_light", "traffic_signal"],
+		90.0, 48.0, 1.8)
+
+	# low-density sidewalk props: fire_hydrant/dumpster/traffic_cone/jersey_barrier/
+	# stop_sign, ~130 m apart, off the curb line (jersey barriers sit on the road).
+	var _sidewalk: Array = ["fire_hydrant", "dumpster", "traffic_cone",
+		"jersey_barrier", "stop_sign"]
+	total += _scatter_along(roads, rng, _sidewalk, 130.0, 55.0, 2.0)
+
+	# rooftop plant: hvac_unit / water_tank / roof_vent on some tall buildings,
+	# biased to the near grid (chase mostly stays within 900 m of spawn).
+	var _roof: Array = ["hvac_unit", "water_tank", "roof_vent"]
+	var near_list: Array = []
+	for b in buildings:
+		var r0: Array = b["ring"]
+		if r0.is_empty():
+			continue
+		var c0 := Vector3(r0[0][0], 0.0, r0[0][1])
+		if c0.length() < 900.0:
+			near_list.append(b)
+	for b in near_list:
+		if total >= 250:
+			return
+		var h: float = float(b["height"])
+		if h < 8.0:
+			continue
+		var ring: PackedVector3Array = []
+		for p in b["ring"]:
+			ring.append(Vector3(p[0], h + float(b["base"]), p[1]))
+		if ring.size() < 4:
+			continue
+		var c := Vector3.ZERO
+		for v in ring:
+			c += v
+		c /= ring.size()
+		var nprops := 1 + rng.randi() % 2
+		var idx := ring.size()
+		var start := rng.randi() % idx
+		for j in range(nprops):
+			if total >= 250:
+				return
+			var v: Vector3 = ring[(start + j * maxi(1, idx / nprops)) % idx]
+			var p := v.lerp(c, 0.25)
+			var rid: String = _roof[int(rng.randi() % _roof.size())]
+			if _spawn_prop(rid, p + Vector3.UP * (0.3 + rng.randf() * 0.4)):
+				total += 1
+
+	if OS.has_environment("COPSLOP_DEBUG"):
+		print("[art] props street+sidewalk+roof total=", total)
+
+## Spawn up to `budget` instances of the given prop kinds along major-road edges,
+## spacing them ~`spacing` m apart and dropping them `off` metres off the curb.
+## Returns how many were placed. Self-limiting (never exits the caller), so each
+## category in _scatter_props runs even after an earlier one fills its budget.
+func _scatter_along(roads: Array, rng: RandomNumberGenerator, kinds: Array,
+		spacing: float, budget: float, off: float) -> int:
+	var added := 0
+	for r in roads:
+		if float(added) >= budget:
+			break
+		var cls := String(r["cls"])
+		if cls not in ["primary", "secondary", "motorway", "trunk", "tertiary"]:
+			continue
+		var pts: PackedVector3Array = []
+		for p in r["pts"]:
+			pts.append(Vector3(p[0], 0.0, p[2]))
+		var hw := float(r["width"]) * 0.5
+		for i in range(pts.size() - 1):
+			if float(added) >= budget:
+				break
+			var a: Vector3 = pts[i]
+			var b: Vector3 = pts[i + 1]
+			var seg := (b - a)
+			var L := seg.length()
+			if L < spacing * 0.5:
+				continue
+			seg = seg.normalized()
+			var side := seg.cross(Vector3.UP)
+			var nsteps := int(L / spacing)
+			for s in range(1, nsteps + 1):
+				if float(added) >= budget:
+					break
+				var t := float(s) * spacing + rng.randf() * spacing * 0.4
+				if t >= L:
+					break
+				var pid: String = kinds[int(rng.randi() % kinds.size())]
+				# jersey barriers hug the road; the rest step onto the sidewalk
+				var side_off := (off - 1.2) if pid == "jersey_barrier" else off
+				if _spawn_prop(pid, a + seg * t + side * side_off):
+					added += 1
+	return added
+
 # ---------- destructible palms (decision 12: median-climp comedy) ----------
 
 func _palm_mesh() -> ArrayMesh:
@@ -350,7 +475,11 @@ func _scatter_palms(roads: Array) -> void:
 			near.append(p)
 		else:
 			far.append(p)
-	var mesh := _palm_mesh()
+	# Art pass: the procedural palm ArrayMesh is replaced by prop/palm_tree.glb.
+	# Group, destructibility and collision (CylinderShape3D) stay identical. A
+	# single preloaded scene is instantiated per palm (bounded to `limit`).
+	if _palm_scene == null:
+		_palm_scene = ModelLibScript.scene("palm_tree")
 	var shape := CylinderShape3D.new()
 	shape.radius = 0.2
 	shape.height = 4.6
@@ -381,9 +510,11 @@ func _scatter_palms(roads: Array) -> void:
 		rb.contact_monitor = true
 		rb.max_contacts_reported = 4
 		rb.add_to_group("palm")
-		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
-		rb.add_child(mi)
+		if _palm_scene != null:
+			var pvis: Node3D = _palm_scene.instantiate()
+			if pvis != null:
+				pvis.set_meta("model_id", "palm_tree")
+			rb.add_child(pvis)
 		var cs := CollisionShape3D.new()
 		cs.shape = shape
 		cs.position = Vector3(0, 2.3, 0)

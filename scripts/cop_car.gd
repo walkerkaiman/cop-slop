@@ -1,4 +1,5 @@
 extends RigidBody3D
+const ModelLibScript := preload("res://scripts/model_lib.gd")
 ## Road-locked pawn: drives A* waypoints with impulse steering (road-locked
 ## per design; comedic crashes are fine, falling off the world gets recycled).
 ## role "pursuer"/"cutter" = police (chase the player); role "traffic" =
@@ -46,18 +47,30 @@ func _ready() -> void:
 	continuous_cd = true
 	can_sleep = false
 	angular_damp = 2.0
-	var mat := StandardMaterial3D.new()
+	# Art pass: the greybox BoxMesh is replaced by an art team GLB. Traffic
+	# cars get a random sedan/pickup/van; cops get an interceptor (or SUV ~30%).
+	# The collision box shape below stays EXACTLY as before.
+	var vis_id := "traffic_sedan"
 	if role == "traffic":
-		var g := randf() * 0.5 + 0.2
-		mat.albedo_color = Color(g * 1.1, g, g * 0.9)
+		var _roll: Array = ["traffic_sedan", "traffic_pickup", "traffic_van"]
+		vis_id = _roll[int(randf() * 3.0)]
 	else:
-		mat.albedo_color = Color(0.92, 0.92, 0.95)
-	var mi := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(2.0, 0.9, 4.4)
-	mi.mesh = mesh
-	mi.material_override = mat
-	add_child(mi)
+		vis_id = "cop_suv" if randf() < 0.3 else "cop_interceptor"
+	var mi := ModelLibScript.attach(self, vis_id)
+	if mi == null:
+		# fail soft to the greybox primitive
+		var fallback := BoxMesh.new()
+		fallback.size = Vector3(2.0, 0.9, 4.4)
+		var fmi := MeshInstance3D.new()
+		var mat := StandardMaterial3D.new()
+		if role == "traffic":
+			var g := randf() * 0.5 + 0.2
+			mat.albedo_color = Color(g * 1.1, g, g * 0.9)
+		else:
+			mat.albedo_color = Color(0.92, 0.92, 0.95)
+		fmi.mesh = fallback
+		fmi.material_override = mat
+		add_child(fmi)
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(2.0, 0.9, 4.4)
@@ -65,14 +78,17 @@ func _ready() -> void:
 	add_child(col)
 	if role == "traffic":
 		return
-	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.08, 0.08, 0.1)
-	var smi := MeshInstance3D.new()
-	var stripe := BoxMesh.new()
-	stripe.size = Vector3(2.02, 0.3, 1.6)
-	smi.mesh = stripe
-	smi.material_override = smat
-	add_child(smi)
+	# Art pass: the cop sits inside the car — a cop_pawn driver model (scaled to
+	# fit the cabin) replaces the empty cockpit. No collision shape, so physics
+	# is untouched; this also keeps a tagged cop figure in the tree during normal
+	# chase play (the setpiece reuses the same glb on foot later).
+	var _driver := ModelLibScript.attach(self, "cop_pawn")
+	if _driver != null:
+		_driver.scale = Vector3.ONE * 0.5
+		_driver.position = Vector3(-0.42, 0.34, 0.18)
+		_driver.rotation.y = PI
+	# Cop livery lives in the glb; the gameplay light source is kept: the two
+	# emissive red/blue chase lamps sit on top of the cop visual.
 	_lamp_r = _make_lamp(Color(1.0, 0.1, 0.1), Vector3(-0.45, 0.62, 0.0))
 	_lamp_b = _make_lamp(Color(0.1, 0.3, 1.0), Vector3(0.45, 0.62, 0.0))
 

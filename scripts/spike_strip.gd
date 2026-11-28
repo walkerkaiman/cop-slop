@@ -3,6 +3,8 @@ extends Area3D
 ## feeds a big hit into the single condition scalar (blowout) + fires the
 ## commentary event, then it's gone. Expire unstripped strips after a while.
 
+const ModelLibScript := preload("res://scripts/model_lib.gd")
+
 var player: Node
 var sink: Node        # node with apply_damage(amount, source)
 var tuning: Resource
@@ -11,6 +13,9 @@ var _life := 0.0
 
 
 func _ready() -> void:
+	# Art pass: the previously-invisible strip gets its procedural glb at ground
+	# level, centred on the Area (the manifest note says x spans the road).
+	ModelLibScript.attach(self, "spike_strip")
 	body_entered.connect(_on_body)
 
 
