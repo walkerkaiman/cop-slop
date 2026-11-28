@@ -309,11 +309,12 @@ func _build_buildings(buildings: Array) -> void:
 			sxz = minf(sxz, sy * 2.2)  # don't pancake/stretch absurdly
 			inst.scale = Vector3(sxz, sy, sxz)
 			inst.position = Vector3(cx, base, cz)
-			# category material stand-in (paint pass will deliver per-building
-			# textures later): stucco < 4.5, facade 4.5-25, glass >= 25
-			var mat: Material = mats[0] if hgt < 4.5 else (mats[1] if hgt < 25.0 else mats[2])
-			for mi in inst.find_children("*", "MeshInstance3D", true, false):
-				(mi as MeshInstance3D).material_override = mat
+			# art paint pass bakes real materials into the glbs -- only use the
+			# category stand-in when a model ships unpainted
+			if not _painted(inst):
+				var mat: Material = mats[0] if hgt < 4.5 else (mats[1] if hgt < 25.0 else mats[2])
+				for mi in inst.find_children("*", "MeshInstance3D", true, false):
+					(mi as MeshInstance3D).material_override = mat
 			# box collision sized to the ring footprint x model height
 			var sb := StaticBody3D.new()
 			sb.collision_layer = 1
@@ -378,6 +379,15 @@ func _build_buildings(buildings: Array) -> void:
 ## Merged single-surface mesh for a building type (cached) — MultiMesh needs
 ## one Mesh; the GLB scenes carry several child MeshInstances.
 var _type_mesh_cache := {}
+
+## A GLB is "painted" when the art team's baked materials are present.
+static func _painted(inst: Node3D) -> bool:
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		var mat := (mi as MeshInstance3D).mesh.surface_get_material(0) if \
+			(mi as MeshInstance3D).mesh.get_surface_count() > 0 else null
+		if mat != null:
+			return true
+	return false
 
 func _type_mesh(id: String) -> ArrayMesh:
 	if _type_mesh_cache.has(id):
