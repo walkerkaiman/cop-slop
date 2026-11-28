@@ -1449,6 +1449,646 @@
     13.601
    ],
    "tris": 3999
+  },
+  "ck_co_building_a": {
+   "group": "building",
+   "file": "city_kit/commercial-building-a.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.29
+   },
+   "faces": 1252,
+   "height_m": 1.29,
+   "size": [
+    2.0,
+    1.29,
+    2.0
+   ],
+   "tris": 1252
+  },
+  "ck_co_building_b": {
+   "group": "building",
+   "file": "city_kit/commercial-building-b.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.29
+   },
+   "faces": 1276,
+   "height_m": 1.29,
+   "size": [
+    2.0,
+    1.29,
+    2.0
+   ],
+   "tris": 1276
+  },
+  "ck_co_building_c": {
+   "group": "building",
+   "file": "city_kit/commercial-building-c.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.0
+   },
+   "faces": 1195,
+   "height_m": 1.0,
+   "size": [
+    2.0,
+    1.0,
+    2.0
+   ],
+   "tris": 1195
+  },
+  "ck_co_building_d": {
+   "group": "building",
+   "file": "city_kit/commercial-building-d.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.29
+   },
+   "faces": 1100,
+   "height_m": 1.29,
+   "size": [
+    2.0,
+    1.29,
+    2.0
+   ],
+   "tris": 1100
+  },
+  "ck_co_building_e": {
+   "group": "building",
+   "file": "city_kit/commercial-building-e.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.0
+   },
+   "faces": 1509,
+   "height_m": 1.0,
+   "size": [
+    2.0,
+    1.0,
+    2.0
+   ],
+   "tris": 1509
+  },
+  "ck_co_building_f": {
+   "group": "building",
+   "file": "city_kit/commercial-building-f.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.69
+   },
+   "faces": 1794,
+   "height_m": 1.69,
+   "size": [
+    2.0,
+    1.69,
+    2.0
+   ],
+   "tris": 1794
+  },
+  "ck_co_building_g": {
+   "group": "building",
+   "file": "city_kit/commercial-building-g.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.69
+   },
+   "faces": 2006,
+   "height_m": 1.69,
+   "size": [
+    2.0,
+    1.69,
+    2.0
+   ],
+   "tris": 2006
+  },
+  "ck_co_building_h": {
+   "group": "building",
+   "file": "city_kit/commercial-building-h.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.29
+   },
+   "faces": 1512,
+   "height_m": 1.29,
+   "size": [
+    2.0,
+    1.29,
+    2.0
+   ],
+   "tris": 1512
+  },
+  "ck_co_building_i": {
+   "group": "building",
+   "file": "city_kit/commercial-building-i.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.68
+   },
+   "faces": 2544,
+   "height_m": 1.68,
+   "size": [
+    2.0,
+    1.68,
+    2.0
+   ],
+   "tris": 2544
+  },
+  "ck_co_building_j": {
+   "group": "building",
+   "file": "city_kit/commercial-building-j.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.69
+   },
+   "faces": 5246,
+   "height_m": 1.69,
+   "size": [
+    2.08,
+    1.69,
+    2.0
+   ],
+   "tris": 5246
+  },
+  "ck_co_building_k": {
+   "group": "building",
+   "file": "city_kit/commercial-building-k.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.47
+   },
+   "faces": 2960,
+   "height_m": 1.47,
+   "size": [
+    2.08,
+    1.47,
+    2.0
+   ],
+   "tris": 2960
+  },
+  "ck_co_building_l": {
+   "group": "building",
+   "file": "city_kit/commercial-building-l.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 2.27
+   },
+   "faces": 3512,
+   "height_m": 2.27,
+   "size": [
+    2.0,
+    2.27,
+    2.0
+   ],
+   "tris": 3512
+  },
+  "ck_co_building_m": {
+   "group": "building",
+   "file": "city_kit/commercial-building-m.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 3.15
+   },
+   "faces": 3740,
+   "height_m": 3.15,
+   "size": [
+    2.0,
+    3.15,
+    2.0
+   ],
+   "tris": 3740
+  },
+  "ck_co_building_n": {
+   "group": "building",
+   "file": "city_kit/commercial-building-n.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 2.48
+   },
+   "faces": 4350,
+   "height_m": 2.48,
+   "size": [
+    2.32,
+    2.48,
+    2.0
+   ],
+   "tris": 4350
+  },
+  "ck_co_building_skyscraper_a": {
+   "group": "building",
+   "file": "city_kit/commercial-building-skyscraper-a.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 2.88
+   },
+   "faces": 1292,
+   "height_m": 2.88,
+   "size": [
+    2.0,
+    2.88,
+    2.0
+   ],
+   "tris": 1292
+  },
+  "ck_co_building_skyscraper_b": {
+   "group": "building",
+   "file": "city_kit/commercial-building-skyscraper-b.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 4.48
+   },
+   "faces": 1592,
+   "height_m": 4.48,
+   "size": [
+    2.0,
+    4.48,
+    2.0
+   ],
+   "tris": 1592
+  },
+  "ck_co_building_skyscraper_c": {
+   "group": "building",
+   "file": "city_kit/commercial-building-skyscraper-c.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 4.08
+   },
+   "faces": 1704,
+   "height_m": 4.08,
+   "size": [
+    2.0,
+    4.08,
+    2.0
+   ],
+   "tris": 1704
+  },
+  "ck_co_building_skyscraper_d": {
+   "group": "building",
+   "file": "city_kit/commercial-building-skyscraper-d.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 5.47
+   },
+   "faces": 1892,
+   "height_m": 5.47,
+   "size": [
+    2.0,
+    5.47,
+    2.0
+   ],
+   "tris": 1892
+  },
+  "ck_co_building_skyscraper_e": {
+   "group": "building",
+   "file": "city_kit/commercial-building-skyscraper-e.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 4.08
+   },
+   "faces": 1156,
+   "height_m": 4.08,
+   "size": [
+    2.0,
+    4.08,
+    2.0
+   ],
+   "tris": 1156
+  },
+  "ck_su_building_type_a": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-a.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.0
+   },
+   "faces": 1174,
+   "height_m": 1.0,
+   "size": [
+    2.0,
+    1.0,
+    2.0
+   ],
+   "tris": 1174
+  },
+  "ck_su_building_type_b": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-b.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.14
+   },
+   "faces": 1748,
+   "height_m": 1.14,
+   "size": [
+    2.0,
+    1.14,
+    2.0
+   ],
+   "tris": 1748
+  },
+  "ck_su_building_type_c": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-c.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.03
+   },
+   "faces": 1196,
+   "height_m": 1.03,
+   "size": [
+    2.0,
+    1.03,
+    2.0
+   ],
+   "tris": 1196
+  },
+  "ck_su_building_type_d": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-d.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.24
+   },
+   "faces": 1757,
+   "height_m": 1.24,
+   "size": [
+    2.0,
+    1.24,
+    2.0
+   ],
+   "tris": 1757
+  },
+  "ck_su_building_type_e": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-e.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.14
+   },
+   "faces": 1731,
+   "height_m": 1.14,
+   "size": [
+    2.0,
+    1.14,
+    2.0
+   ],
+   "tris": 1731
+  },
+  "ck_su_building_type_f": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-f.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.14
+   },
+   "faces": 1616,
+   "height_m": 1.14,
+   "size": [
+    2.0,
+    1.14,
+    2.0
+   ],
+   "tris": 1616
+  },
+  "ck_su_building_type_g": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-g.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.0
+   },
+   "faces": 1067,
+   "height_m": 1.0,
+   "size": [
+    2.0,
+    1.0,
+    2.0
+   ],
+   "tris": 1067
+  },
+  "ck_su_building_type_h": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-h.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.0
+   },
+   "faces": 770,
+   "height_m": 1.0,
+   "size": [
+    2.0,
+    1.0,
+    2.0
+   ],
+   "tris": 770
+  },
+  "ck_su_building_type_i": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-i.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.0
+   },
+   "faces": 800,
+   "height_m": 1.0,
+   "size": [
+    2.0,
+    1.0,
+    2.0
+   ],
+   "tris": 800
+  },
+  "ck_su_building_type_j": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-j.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.04
+   },
+   "faces": 1210,
+   "height_m": 1.04,
+   "size": [
+    2.0,
+    1.04,
+    2.0
+   ],
+   "tris": 1210
+  },
+  "ck_su_building_type_k": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-k.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.15
+   },
+   "faces": 1024,
+   "height_m": 1.15,
+   "size": [
+    2.0,
+    1.15,
+    2.0
+   ],
+   "tris": 1024
+  },
+  "ck_su_building_type_l": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-l.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.05
+   },
+   "faces": 1310,
+   "height_m": 1.05,
+   "size": [
+    2.0,
+    1.05,
+    2.0
+   ],
+   "tris": 1310
+  },
+  "ck_su_building_type_m": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-m.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.0
+   },
+   "faces": 1112,
+   "height_m": 1.0,
+   "size": [
+    2.0,
+    1.0,
+    2.0
+   ],
+   "tris": 1112
+  },
+  "ck_su_building_type_n": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-n.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.14
+   },
+   "faces": 1612,
+   "height_m": 1.14,
+   "size": [
+    2.0,
+    1.14,
+    2.0
+   ],
+   "tris": 1612
+  },
+  "ck_su_building_type_o": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-o.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.14
+   },
+   "faces": 1326,
+   "height_m": 1.14,
+   "size": [
+    2.0,
+    1.14,
+    2.0
+   ],
+   "tris": 1326
+  },
+  "ck_su_building_type_p": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-p.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.0
+   },
+   "faces": 1282,
+   "height_m": 1.0,
+   "size": [
+    2.0,
+    1.0,
+    2.0
+   ],
+   "tris": 1282
+  },
+  "ck_su_building_type_q": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-q.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.0
+   },
+   "faces": 1140,
+   "height_m": 1.0,
+   "size": [
+    2.0,
+    1.0,
+    2.0
+   ],
+   "tris": 1140
+  },
+  "ck_su_building_type_r": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-r.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.14
+   },
+   "faces": 1030,
+   "height_m": 1.14,
+   "size": [
+    2.0,
+    1.14,
+    2.0
+   ],
+   "tris": 1030
+  },
+  "ck_su_building_type_s": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-s.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.14
+   },
+   "faces": 1212,
+   "height_m": 1.14,
+   "size": [
+    2.0,
+    1.14,
+    2.0
+   ],
+   "tris": 1212
+  },
+  "ck_su_building_type_t": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-t.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.16
+   },
+   "faces": 2062,
+   "height_m": 1.16,
+   "size": [
+    2.0,
+    1.16,
+    2.0
+   ],
+   "tris": 2062
+  },
+  "ck_su_building_type_u": {
+   "group": "building",
+   "file": "city_kit/suburban-building-type-u.glb",
+   "fit": {
+    "axis": "footprint",
+    "m": 1.14
+   },
+   "faces": 1332,
+   "height_m": 1.14,
+   "size": [
+    2.0,
+    1.14,
+    2.0
+   ],
+   "tris": 1332
   }
  }
 }

@@ -75,7 +75,7 @@ func _initialize() -> void:
 	var distinct := {}
 	for n in main.find_children("*", "Node3D", true, false):
 		var tag: String = String(n.get_meta("model_id", ""))
-		if not tag.begins_with("building_"):
+		if not tag.begins_with("building_") and not tag.begins_with("ck_"):
 			continue
 		distinct[tag] = true
 		if n is MultiMeshInstance3D:
@@ -93,9 +93,9 @@ func _initialize() -> void:
 	print("  [probe] individuals=%d mm_instances=%d distinct=%d ring_total=%d" % [individuals, mm_instances, distinct.size(), ring_total])
 	_chk(distinct.size() >= 15,
 		"city uses >=15 distinct building glbs (got %d)" % distinct.size())
-	_chk(covered >= 4500,
-		"building model coverage >= 4500 rings (covered %d of %d)" % [covered, ring_total])
-	_chk(covered < 8000, "building models stay within the perf cap (<8000)")
+	_chk(covered >= 25000,
+		"building model coverage >= 25000 rings (covered %d of %d)" % [covered, ring_total])
+	_chk(covered <= ring_total, "coverage is a full replacement, no phantom instances")
 	_chk(distinct.size() <= 36, "building types bounded by the manifest (36)")
 
 	# --- culling: nothing renders whole-city or through-occluders ---

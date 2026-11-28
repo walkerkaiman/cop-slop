@@ -28,7 +28,9 @@ func _ready() -> void:
 	_build_roads(roads)
 	_build_buildings(buildings)
 	_index_buildings(buildings)
-	_scatter_rooftops(buildings)
+	for bi2 in buildings.size():
+		(buildings[bi2] as Dictionary)["i"] = bi2
+	_scatter_rooftops(buildings, _model_rings)
 	_scatter_props(roads, buildings)
 	_scatter_palms(roads)
 
@@ -129,17 +131,22 @@ func _build_buildings(buildings: Array) -> void:
 	# box collision instead. Deterministic pick (seeded rng) so the city is
 	# reproducible run to run.
 	var bldr_entries: Dictionary = {}
-	if ModelLibScript.has("building_bungalow"):
-		for id in ModelLibScript.ids_by_prefix("building_"):
+	if ModelLibScript.has("ck_co_building_a"):
+		for id in ModelLibScript.ids_by_prefix("ck_"):
 			bldr_entries[id] = ModelLibScript.entry(id)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1337
-	var _fits: Array = []  # [ {id, fit_m, aabb_cache?} ]
+	var _fits: Array = []  # [ {id, fit_m, hm, hx, hz} ] from kit-style building ids
 	for id in bldr_entries:
 		var e: Dictionary = bldr_entries[id]
 		var f: Variant = e.get("fit")
 		if f is Dictionary and float((f as Dictionary).get("m", 0.0)) > 0.0:
-			_fits.append({"id": id, "fit_m": float((f as Dictionary)["m"])})
+			_fits.append({"id": id, "fit_m": float((f as Dictionary)["m"]),
+				"hm": float(e.get("height_m", 0.0)),
+				"hx": float((e.get("size", [1.0, 1.0, 1.0]) as Array)[0]),
+				"hz": float((e.get("size", [1.0, 1.0, 1.0]) as Array)[2])})
+	# ring w/l must be available for footprint-based fits
+	var ring_wl: Dictionary = {}  # classified idx -> [w, l]
 	var classed: Array = []
 	for bi in buildings.size():
 		var b: Dictionary = buildings[bi]
@@ -151,40 +158,69 @@ func _build_buildings(buildings: Array) -> void:
 		var area := (mx.x - mn.x) * (mx.y - mn.y)
 		var h: float = float(b["height"])
 		var score := area * maxf(h, 1.0)
-		classed.append({"i": bi, "area": area, "h": h, "mn": mn, "mx": mx, "cx": (mn.x + mx.x) * 0.5, "cz": (mn.y + mx.y) * 0.5, "score": score})
+		classed.append({"i": bi, "area": area, "h": h, "mn": mn, "mx": mx, "cx": (mn.x + mx.x) * 0.5, "cz": (mn.y + mx.y) * 0.5, "score": score,
+			"w": maxf(mx.x - mn.x, 0.5), "l": maxf(mx.y - mn.y, 0.5)})
 	classed.sort_custom(func(a, b): return a["score"] > b["score"])
-	const HERO_CAP := 380      # tier A: individual instances, shadows, box bodies
-	const TIER_B_CAP := 5000   # tier B: MultiMesh per (type, 120 m cell), no shadows
-	var model_rings: Dictionary = {}  # ring index -> {id, cx, cz, mn, mx, h, hero, score}
+	const HERO_CAP := 380      # tier A: individual instances near spawn, shadows
+	const TIER_B_CAP := 30400  # tier B: everything else -> MultiMesh per (type, 600 m cell)
+	var model_rings: Dictionary = {}  # ring index -> {id, cx, cz, mn, mx, h, hero, score, sxz, sy}
 	var used := 0
+	var STRETCH_CAP := 2.5  # kit tiles are cube-ish; never stretch a building >2.5x vertically
 	for c in classed:
 		if used >= HERO_CAP + TIER_B_CAP:
 			break
-		if c["score"] < 100.0 or c["area"] < 60.0:
-			break  # sorted desc: everything after is small
+		if c["area"] < 12.0:
+			break  # sorted desc: tiny sheds stay procedural
 		if _fits.is_empty():
 			break
-		# nearest-fit height, pick among the 4 closest for variety
+		# Kit tiles are authored at tile scale (1 u ≈ 1 story): uniform-scale by
+		# the ring FOOTPRINT and pick the type whose implied height lands nearest
+		# the ring (variety among the 3 closest picks).
+		var w: float = float(c["w"])
+		var l: float = float(c["l"])
+		var hgt: float = float(c["h"])
 		var ranked: Array = []
 		for f in _fits:
-			ranked.append({"id": f["id"], "d": absf(float(f["fit_m"]) - float(c["h"]))})
+			var s: float = minf(w / maxf(float(f["hx"]), 0.1), l / maxf(float(f["hz"]), 0.1))
+			var implied: float = minf(hgt, s * float(f["hm"]) * STRETCH_CAP)
+			ranked.append({"id": f["id"], "s": s, "implied": implied,
+				"d": absf(implied - hgt)})
 		ranked.sort_custom(func(a, b): return a["d"] < b["d"])
-		var pick: String = ranked[rng.randi_range(0, mini(3, ranked.size() - 1))]["id"]
-		model_rings[int(c["i"])] = {"id": pick, "cx": c["cx"], "cz": c["cz"],
+		# weighted sample over the 8 nearest fits: peaked on the best fit but
+		# keeps the whole catalog in rotation for city variety
+		var pool: Array = ranked.slice(0, mini(8, ranked.size()))
+		var weights: PackedFloat64Array = PackedFloat64Array()
+		var wsum := 0.0
+		for r in pool:
+			var wgt := 1.0 / pow(1.0 + float(r["d"]), 3.0)
+			weights.append(wgt)
+			wsum += wgt
+		var pick_r := rng.randf() * wsum
+		var idx := 0
+		for i2 in pool.size():
+			pick_r -= weights[i2]
+			if pick_r <= 0.0:
+				idx = i2
+				break
+		var p: Dictionary = pool[idx]
+		var sy_pack: float = minf(hgt / maxf(float(p["implied"]), 0.1), STRETCH_CAP)
+		model_rings[int(c["i"])] = {"id": p["id"], "cx": c["cx"], "cz": c["cz"],
 			"mn": c["mn"], "mx": c["mx"], "h": c["h"], "hero": used < HERO_CAP,
-			"score": c["score"]}
+			"score": c["score"], "sxz": float(p["s"]), "sy": float(p["s"]) * sy_pack}
+		_model_rings[int(c["i"])] = model_rings[int(c["i"])]
 		used += 1
 	var _mat_dbg_counts := [0, 0, 0]
 	# ---- 150 m chunks: frustum-cullable city geometry (meta city_chunk) ----
 	const CHUNK := 150.0
 	var wall_sts: Dictionary = {}    # "mx|mz|mat" -> SurfaceTool
 	var roof_sts: Dictionary = {}    # "mx|mz" -> SurfaceTool
+	var col_sts: Dictionary = {}     # hidden collision-only extrusions (model rings)
+	var colroof_sts: Dictionary = {}
 	var chunk_key := func(cx: float, cz: float) -> String:
 		return "%d|%d" % [int(floor(cx / CHUNK)), int(floor(cz / CHUNK))]
 	for bi in buildings.size():
 		var b: Dictionary = buildings[bi]
-		if model_rings.has(bi):
-			continue  # model ring: gets a GLB (tier A/B), not a wall quad
+		var is_model: bool = model_rings.has(bi)
 		var h: float = float(b["height"])
 		var ring: PackedVector3Array = []
 		var center := Vector3.ZERO
@@ -192,10 +228,43 @@ func _build_buildings(buildings: Array) -> void:
 			center += Vector3(v[0], 0, v[1])
 		center /= float(buildings[bi]["ring"].size())
 		var ckey: String = chunk_key.call(center.x, center.z)
+		var ccol: String = chunk_key.call(center.x / 2.5, center.z / 2.5) + "|col"
 		for p in b["ring"]:
 			ring.append(Vector3(p[0], float(b["base"]), p[1]))
 		var n := ring.size()
 		if n < 3:
+			continue
+		# collision pass: model rings get an HIDDEN collision-only extrusion
+		# (the GLB replaces their visible walls; the chase still needs solids);
+		# the few procedural-tail rings keep VISIBLE walls with collision below
+		if is_model:
+			if not col_sts.has(ckey + "|col"):
+				var cst := SurfaceTool.new()
+				cst.begin(Mesh.PRIMITIVE_TRIANGLES)
+				col_sts[ckey + "|col"] = cst
+			var col_st: SurfaceTool = col_sts[ckey + "|col"]
+			var dh := 0.0
+			for i in range(n):
+				var a: Vector3 = ring[i]
+				var c: Vector3 = ring[(i + 1) % n]
+				col_st.set_uv(Vector2(dh, 0.0)); col_st.add_vertex(a)
+				col_st.set_uv(Vector2(dh + 1.0, 0.0)); col_st.add_vertex(c)
+				col_st.set_uv(Vector2(dh, 1.0)); col_st.add_vertex(a + Vector3.UP * h)
+				col_st.set_uv(Vector2(dh, 1.0)); col_st.add_vertex(a + Vector3.UP * h)
+				col_st.set_uv(Vector2(dh + 1.0, 0.0)); col_st.add_vertex(c)
+				col_st.set_uv(Vector2(dh + 1.0, 1.0)); col_st.add_vertex(c + Vector3.UP * h)
+				dh += 1.0
+			var ccenter: Vector3 = center
+			ccenter.y = float(b["base"]) + h
+			if not colroof_sts.has(ckey + "|col"):
+				var crst := SurfaceTool.new()
+				crst.begin(Mesh.PRIMITIVE_TRIANGLES)
+				colroof_sts[ckey + "|col"] = crst
+			var col_roof: SurfaceTool = colroof_sts[ckey + "|col"]
+			for i in range(n):
+				col_roof.add_vertex(ccenter)
+				col_roof.add_vertex(ring[i] + Vector3.UP * h)
+				col_roof.add_vertex(ring[(i + 1) % n] + Vector3.UP * h)
 			continue
 		if OS.get_environment("COPSLOP_MAT_DBG") != "":
 			_mat_dbg_counts[0 if h < 4.5 else (1 if h < 25.0 else 2)] += 1
@@ -261,15 +330,38 @@ func _build_buildings(buildings: Array) -> void:
 		rmi.set_meta("city_chunk", ckey + "|roof")
 		add_child(rmi)
 		rmi.create_trimesh_collision()
+	# hidden collision-only meshes: every model building keeps a solid footprint
+	# (the GLB replaces the visible walls, not the chase's solid world)
+	for ckey_c in col_sts:
+		var cst: SurfaceTool = col_sts[ckey_c]
+		cst.generate_normals()
+		var carr: ArrayMesh = cst.commit()
+		if carr == null:
+			continue
+		var cmi := MeshInstance3D.new()
+		cmi.mesh = carr
+		cmi.visible = false  # collision only — the GLB is the visual
+		add_child(cmi)
+		cmi.create_trimesh_collision()
+	for ckey_c in colroof_sts:
+		var crst: SurfaceTool = colroof_sts[ckey_c]
+		var cfull: ArrayMesh = crst.commit()
+		if cfull == null:
+			continue
+		var crmi := MeshInstance3D.new()
+		crmi.mesh = cfull
+		crmi.visible = false
+		add_child(crmi)
+		crmi.create_trimesh_collision()
 	# ---- place building GLBs: tier A heroes (individual), tier B (MultiMesh
-	# per type x 120 m cell), + runtime occluders for the big ones ----
+	# per type x 600 m cell), + runtime occluders for the big ones ----
 	# Occluder strategy: ONE OccluderInstance3D with an ArrayOccluder3D whose
 	# triangles are the big buildings' footprint boxes (BoxOccluder3D is a
 	# Resource, not a Node, so boxes get packed into the triangle soup).
 	var occ := OccluderInstance3D.new()
 	occ.name = "CityOccluders"
 	var occ_tris := PackedVector3Array()
-	var occ_budget := 800
+	var occ_budget := 1500
 	var occ_sorted: Array = model_rings.values()
 	occ_sorted.sort_custom(func(a, b): return float(a["score"]) > float(b["score"]))
 	var occ_keys := {}
@@ -303,11 +395,9 @@ func _build_buildings(buildings: Array) -> void:
 			var inst: Node3D = ModelLibScript.attach(self, String(m["id"]))
 			if inst == null:
 				continue
-			var aabb: AABB = _combined_aabb(inst)
-			var sy := hgt / maxf(aabb.size.y, 0.01)
-			var sxz: float = minf(w / maxf(aabb.size.x, 0.01), l / maxf(aabb.size.z, 0.01))
-			sxz = minf(sxz, sy * 2.2)  # don't pancake/stretch absurdly
-			inst.scale = Vector3(sxz, sy, sxz)
+			# precomputed footprint-uniform fit (kit tiles) from the pick stage
+			# (stretch-capped); no per-instance AABB pass needed
+			inst.scale = Vector3(float(m["sxz"]), float(m["sy"]), float(m["sxz"]))
 			inst.position = Vector3(cx, base, cz)
 			# art paint pass bakes real materials into the glbs -- only use the
 			# category stand-in when a model ships unpainted
@@ -327,22 +417,17 @@ func _build_buildings(buildings: Array) -> void:
 			sb.position = Vector3(cx, hgt * 0.5 + base, cz)
 			heroes_placed += 1
 		else:
-			# tier B: batch into a MultiMesh keyed type + 120 m cell. One
+			# tier B: batch into a MultiMesh keyed type + 600 m cell. One
 			# MMI per key frustum-culls as a block; no shadows (cost).
-			var cell: int = int(floor(cx / 120.0)) * 4096 + int(floor(cz / 120.0))
+			var cell: int = int(floor(cx / 600.0)) * 4096 + int(floor(cz / 600.0))
 			var gkey := String(m["id"]) + "|" + str(cell)
 			if not mm_groups.has(gkey):
 				mm_groups[gkey] = {"id": String(m["id"]), "xf": [], "hsum": 0.0}
 			# orientation: 90-degree steps (seeded off the ring index), keep
 			# the footprint within the ring bbox by using min-side scale
 			var rot_y := float(90 * ((int(k) * 7) % 4))
-			# measure the type mesh once (cached); scale fitted per instance
-			var tmesh: Mesh = _type_mesh(String(m["id"]))
-			var taabb: AABB = tmesh.get_aabb()
-			var syb := hgt / maxf(taabb.size.y, 0.01)
-			var sxzb: float = minf(w / maxf(taabb.size.x, 0.01), l / maxf(taabb.size.z, 0.01))
-			sxzb = minf(sxzb, syb * 2.2)
-			var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(rot_y)).scaled(Vector3(sxzb, syb, sxzb)),
+			# scale fitted at pick time (footprint-uniform, stretch-capped)
+			var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(rot_y)).scaled(Vector3(float(m["sxz"]), float(m["sy"]), float(m["sxz"]))),
 				Vector3(cx, base, cz))
 			mm_groups[gkey]["xf"].append(xf)
 			mm_groups[gkey]["hsum"] += hgt
@@ -351,7 +436,8 @@ func _build_buildings(buildings: Array) -> void:
 		var n: int = (g["xf"] as Array).size()
 		if n <= 0:
 			continue
-		print("[bldg] tierB group %s n=%d" % [gkey, n])
+		if OS.has_environment("COPSLOP_DEBUG"):
+			print("[bldg] tierB group %s n=%d" % [gkey, n])
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = _type_mesh(String(g["id"]))
@@ -393,13 +479,29 @@ func _type_mesh(id: String) -> ArrayMesh:
 	if _type_mesh_cache.has(id):
 		return _type_mesh_cache[id]
 	var inst: Node3D = ModelLibScript.scene(id).instantiate()
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# merge per MATERIAL — kit buildings carry several (walls, roof, glass)
+	# and flattening them to one surface wouldlose the look
+	var by_mat: Dictionary = {}  # material -> SurfaceTool
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
-		# transform relative to the type root (works for nested nodes too)
-		st.append_from((mi as MeshInstance3D).mesh, 0, _relative_xform(inst, mi))
-	var arr: ArrayMesh = st.commit()
-	arr = arr if arr != null else ArrayMesh.new()
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		for s in mesh.get_surface_count():
+			var mat: Material = (mi as MeshInstance3D).get_active_material(s)
+			var key: Variant = mat if mat != null else "__none"
+			if not by_mat.has(key):
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				if mat != null:
+					st.set_material(mat)
+				by_mat[key] = st
+			(by_mat[key] as SurfaceTool).append_from(mesh, s, _relative_xform(inst, mi))
+	var arr := ArrayMesh.new()
+	for key in by_mat:
+		var sub: ArrayMesh = (by_mat[key] as SurfaceTool).commit()
+		if sub == null:
+			continue
+		arr.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sub.surface_get_arrays(0))
+		if key is Material:
+			arr.surface_set_material(arr.get_surface_count() - 1, key)
 	_type_mesh_cache[id] = arr
 	inst.free()
 	return arr
@@ -453,7 +555,11 @@ func _blocked(p: Vector3) -> bool:
 
 # ---------- rooftop scatter (decision 12: highest-yield trick for chase cam) ----------
 
-func _scatter_rooftops(buildings: Array) -> void:
+## kit-model rings (keyed by ring index) — their visual height comes from the
+## kit tile fit, so ring-data roof scatter must skip them
+var _model_rings: Dictionary = {}
+
+func _scatter_rooftops(buildings: Array, skip: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261127
 	var box_xform := Transform3D()
@@ -484,6 +590,8 @@ func _scatter_rooftops(buildings: Array) -> void:
 		else:
 			far_list.append(b)
 	for b in (near_list + far_list):
+		if skip.has(int(b["i"])):
+			continue  # kit-model ring: its roof height differs from the ring data
 		var h := float(b["height"])
 		if h < 6.0:
 			continue
