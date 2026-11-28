@@ -63,7 +63,25 @@ static func attach(parent: Node, id: String, hide_nodes: Array = []) -> Node3D:
 	inst.set_meta("model_id", id)
 	for name in hide_nodes:
 		_hide_mesh_under(inst, String(name))
+	_close_doors(inst, id)
 	return inst
+
+## The art team bakes vehicle doors PRE-OPENED (door.open_deg in the
+## manifest); game visuals want them shut. Zeroing the door node's rotation
+## returns the mesh to its closed pose around the hinge.
+static func _close_doors(inst: Node3D, id: String) -> void:
+	var entry: Variant = _manifest_dict().get(id)
+	if not (entry is Dictionary):
+		return
+	var door: Variant = (entry as Dictionary).get("door")
+	if not (door is Dictionary):
+		return
+	var node_name := String((door as Dictionary).get("node", ""))
+	if node_name.is_empty():
+		return
+	var n := _find(inst, node_name)
+	if n is Node3D:
+		(n as Node3D).rotation = Vector3.ZERO
 
 ## Hide a named child's meshes (and its mesh descendants) — used to suppress
 ## baked wheel meshes that a separate VehicleWheel3D visual replaces.

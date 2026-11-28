@@ -94,10 +94,9 @@ func _spawn_car() -> void:
 	var body := ModelLibScript.attach(car, "player_car",
 		["wheel_fl", "wheel_rl", "wheel_fr", "wheel_rr"])
 	if body != null:
-		# manifest: wheels sit 0.35 m above the model ground origin while the
-		# physics wheels hang at -0.35 with droop — a slight negative offset sits
-		# the chassis on the road without burying it.
-		body.position = Vector3(0.0, -0.15, 0.0)
+		# wells land on the resting wheel centers (attach -0.35 + ~0.075 droop
+		# with the short 0.16 rest length); -0.43 - 0.35 = -0.78 body offset.
+		body.position = Vector3(0.0, -0.775, 0.0)
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(2.0, 0.9, 4.4)
@@ -112,20 +111,22 @@ func _spawn_car() -> void:
 	car.add_child(_smoke)
 	_sparks = _make_sparks()
 	car.add_child(_sparks)
-	# wheels: front steer, rear drive — arcade suspension numbers
+	# wheels: front steer, rear drive — arcade suspension numbers. The X/Z
+	# attach positions come from the model manifest so the discs sit inside
+	# the player_car wheel wells exactly; only Y is physics-owned.
 	for cfg in [
-		{"pos": Vector3(-0.9, -0.35, -1.4), "steer": true,  "drive": false},
-		{"pos": Vector3( 0.9, -0.35, -1.4), "steer": true,  "drive": false},
-		{"pos": Vector3(-0.9, -0.35,  1.4), "steer": false, "drive": true},
-		{"pos": Vector3( 0.9, -0.35,  1.4), "steer": false, "drive": true},
+		{"pos": Vector3(-0.681, -0.35, -1.266), "steer": true,  "drive": false},
+		{"pos": Vector3( 0.681, -0.35, -1.267), "steer": true,  "drive": false},
+		{"pos": Vector3(-0.681, -0.35,  1.199), "steer": false, "drive": true},
+		{"pos": Vector3( 0.681, -0.35,  1.201), "steer": false, "drive": true},
 	]:
 		var w := VehicleWheel3D.new()
 		w.position = cfg["pos"]
-		w.wheel_radius = 0.42
-		w.wheel_rest_length = 0.28
+		w.wheel_radius = 0.35   # matches the art (model wheels: r=0.35)
+		w.wheel_rest_length = 0.16   # short throw: body wells track the discs
 		w.wheel_friction_slip = 3.5   # fat arcade grip
 		w.suspension_stiffness = 65.0
-		w.suspension_travel = 0.35
+		w.suspension_travel = 0.24
 		w.damping_compression = 12.0
 		w.damping_relaxation = 10.0
 		# Godot 4.7 (Jolt): POSITIVE engine_force drives the body toward
@@ -142,6 +143,9 @@ func _spawn_car() -> void:
 		var wvis := ModelLibScript.attach(w, "wheel")
 		if wvis != null:
 			wvis.scale = Vector3.ONE * (w.wheel_radius / 0.42)
+			# wheel.glb is authored origin-at-ground with the mesh node already
+			# offset +0.42, so the DISC CENTER is exactly at the root origin —
+			# attach at (0,0,0) or the wheels rotate off-axis.
 		car.add_child(w)
 	# spawn on the road-graph node nearest the bake origin, at street level
 	add_child(car)

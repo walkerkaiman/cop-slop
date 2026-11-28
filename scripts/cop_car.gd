@@ -57,6 +57,11 @@ func _ready() -> void:
 	else:
 		vis_id = "cop_suv" if randf() < 0.3 else "cop_interceptor"
 	var mi := ModelLibScript.attach(self, vis_id)
+	if mi != null:
+		# model ground origin must sit on the box's support plane (the
+		# collision box bottom is 0.45 under the body origin) so the wheels
+		# touch the road instead of floating 0.45 m up.
+		mi.position = Vector3(0.0, -0.45, 0.0)
 	if mi == null:
 		# fail soft to the greybox primitive
 		var fallback := BoxMesh.new()
