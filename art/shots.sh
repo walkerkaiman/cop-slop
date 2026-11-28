@@ -5,10 +5,10 @@
 set -u
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${1:?out dir}"
-GODOT="$(ls "$REPO"/tools/Godot* | head -1)"
+GODOT="${GODOT:-$(ls "$REPO"/tools/Godot* | head -1)}"   # set GODOT when shooting from a worktree (tools/ is untracked)
 mkdir -p "$OUT"
 # run <timeout_s> ENV=...: the shop and pause hooks save a frame but never quit, so they get a short leash
-run() { local t="$1"; shift; ( cd "$REPO" && env COPSLOP_QUIET=1 COPSLOP_NO_LLM=1 "$@" timeout "$t" xvfb-run -a -s "-screen 0 1600x900x24" "$GODOT" --path . -- --shot >"$OUT/last.log" 2>&1 ); }
+run() { local t="$1"; shift; ( cd "$REPO" && env COPSLOP_QUIET=1 COPSLOP_NO_LLM=1 "$@" timeout "$t" xvfb-run -a -s "-screen 0 1600x900x24" "$GODOT" --path . -- --shot >"$OUT/last.log" 2>&1 ); grep -m3 "SCRIPT ERROR" "$OUT/last.log"; }
 grab() { [ -f "$1" ] && mv "$1" "$OUT/$2" || echo "MISSING $2 (see $OUT/last.log)"; }
 rm -f /tmp/cop_slop_shot*.png /tmp/cop_slop_shop.png /tmp/cop_slop_pause.png
 run 120 COPSLOP_AUTO=1 COPSLOP_SHOT_FRAMES=400,1300
