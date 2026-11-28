@@ -5,6 +5,7 @@ extends Node3D
 const RoadGraphScript := preload("res://scripts/road_graph.gd")
 const CopScript := preload("res://scripts/cop_car.gd")
 const SpikeScript := preload("res://scripts/spike_strip.gd")
+const HeliScript := preload("res://scripts/police_heli.gd")
 # Slice 5: cop-escalation scalar. Locked contract (tests/rogue_escalation_test)
 # is ceil(base*(1+0.15*power_index)) clamped to [base, cap]; kept here as a
 # class constant so the STATIC scale_counts() stays self-contained.
@@ -21,6 +22,7 @@ static func scale_counts(base: int, power_index: float, cap: int) -> int:
 var sink: Node        # main: receives spike damage into the condition scalar
 var cops: Array = []
 var enabled := true
+var _heli: Node3D = null   # police helicopter (aviation escalation, stage-gated)
 var _target_tick := 0.0
 var _dbg_t := 0.0
 var _debug := false
@@ -58,6 +60,17 @@ func freeze_all() -> void:
 	for c in cops:
 		if is_instance_valid(c):
 			c.freeze = true
+	# bust/wreck ends the pursuit: tell the heli to stop chasing and climb off.
+	if is_instance_valid(_heli):
+		_heli.set_run_over(true)
+
+## Spawn the police helicopter controller (O(1): never respawned while alive).
+func _spawn_heli() -> void:
+	var h := HeliScript.new()
+	h.tuning = tuning
+	add_child(h)
+	h.prepare(player)   # meta tag + rotor lookup + initial hover above the car
+	_heli = h
 
 
 func _physics_process(dt: float) -> void:
@@ -84,6 +97,9 @@ func _physics_process(dt: float) -> void:
 		])
 		if _stage_idx > 0 and sink != null and sink.get("commentary") != null:
 			sink.commentary.post("stage_%d" % _stage_idx, {}, true)
+		# aviation escalation: spawn the heli ONCE on the transition into its stage
+		if int(stage["idx"]) >= int(tuning.heli_stage) and _heli == null:
+			_spawn_heli()
 	var tries := 0
 	while _alive("pursuer") < int(stage["pursuers"]) and tries < 4:
 		tries += 1
