@@ -23,7 +23,7 @@ const ModelLibScript := preload("res://scripts/model_lib.gd")
 var meta: RefCounted
 
 var tuning: Resource
-var car: VehicleBody3D
+var car: CarFlos
 var chase_cam: Camera3D
 var hud: Label
 var _rec_lamp: Label              # blinking REC on the HUD plate
@@ -57,6 +57,7 @@ func _ready() -> void:
 	_shot = "--shot" in OS.get_cmdline_user_args()
 	_debug_on = OS.has_environment("COPSLOP_DEBUG")
 	tuning = TuningScript.new()
+	_engine0 = float(tuning.engine_force)  # pre-perk baseline (see _drive)
 	meta = MetaScript.new()
 	meta.load_save()
 	# Slice 3: owned perks mutate THIS tuning instance before the car exists, so
@@ -108,22 +109,35 @@ func _intro_done() -> void:
 
 var CityLoaderScript := preload("res://scripts/city_loader.gd")
 
-## Base wheel engine force for the fugitive car, perk boost included.
-## Slice 3: 6200.0 lives in tuning.engine_force and perk_tree.apply(tuning,
-## meta.perks) already multiplied it in _ready — no process-static flag, the
-## save file is the only carrier across reload_current_scene().
-func _wheel_engine_force() -> float:
-	return -float(tuning.engine_force)
+## Tuning baselines captured BEFORE perk mods (Slice 3) so _drive can map
+## perk boosts + condition sag onto Flos' power_scale / traction without
+## hardcoding the authored constants.
+var _engine0 := 1.0
+var _traction0 := 100.0
 
+# Flos physics (vendor/rvce, MIT): RigidBody3D + suspension raycasts + a
+# GRIP/AIR/BARREL state machine — barrel rolls off the banked kickers are a
+# real emergent behavior, not a scripted tween. Frame convention: the body
+# drives toward local +X, so the -Z-forward GLB visual hangs off a -90 deg
+# yaw and every fwd read uses basis.x (old -basis.z math retired).
 func _spawn_car() -> void:
-	car = VehicleBody3D.new()
+	car = CarFlos.new()
 	car.mass = 1500.0
-	# Anti-flip, minimal: modestly low CoM (just below the collision-box
-	# middle — NOT below the axles; that over-corrects and makes the body
-	# pitch-twitchy) + light rotational damping. Nothing else.
+	# Forces do NOT wake a sleeping body in Godot — only impulses/contacts do.
+	# Flos drives purely through continuous apply_force, so once the landed
+	# car falls asleep it is dead in the water. The demo .tscn sets this too.
+	car.can_sleep = false
+	# Low CoM like before; Flos' state machine handles air/barrel rotation
+	# itself, so no extra anti-flip damping.
 	car.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	car.center_of_mass = Vector3(0.0, -0.2, 0.0)
-	car.angular_damp = 1.0
+	car.center_of_mass = Vector3(0.0, -0.4, 0.0)
+	# keep the game's collision contract (demo scene had layer 0):
+	# world=1, traffic/cops=2, ramming cops=4
+	car.collision_layer = 1
+	car.collision_mask = 1 | 2 | 4
+	var pmat := PhysicsMaterial.new()
+	pmat.friction = 0.2  # chassis drag is not the steering model; wheels are
+	car.physics_material_override = pmat
 	# Art pass: the greybox BoxMesh is replaced by the art team's player_car glb.
 	# CollisionShape3D + contact monitor + smoke/sparks stay EXACTLY as before;
 	# only the visual mesh changes. The baked wheel meshes are hidden because a
@@ -131,12 +145,13 @@ func _spawn_car() -> void:
 	var body := ModelLibScript.attach(car, "player_car",
 		["wheel_fl", "wheel_rl", "wheel_fr", "wheel_rr"])
 	if body != null:
+		body.rotation.y = -PI / 2.0  # authored -Z forward -> body +X forward
 		# wells land on the resting wheel centers (attach -0.35 + ~0.075 droop
 		# with the short 0.16 rest length); -0.43 - 0.35 = -0.78 body offset.
 		body.position = Vector3(0.0, -0.775, 0.0)
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(2.0, 0.9, 4.4)
+	box.size = Vector3(4.4, 0.9, 2.0)  # long axis on X now (Flos frame)
 	col.shape = box
 	car.add_child(col)
 	# impact damage source: new contacts (body_entered, the Godot-4 replacement
@@ -148,47 +163,112 @@ func _spawn_car() -> void:
 	car.add_child(_smoke)
 	_sparks = _make_sparks()
 	car.add_child(_sparks)
-	# wheels: front steer, rear drive — arcade suspension numbers. The X/Z
-	# attach positions come from the model manifest so the discs sit inside
-	# the player_car wheel wells exactly; only Y is physics-owned.
+	# suspension mounts in Flos body frame (+X forward, +Z right): GLB well
+	# x/z remapped to the rotated frame (well x=+-0.68 -> body z, well z=+-1.2
+	# -> body x). Wheel bodies are force-driven sim nodes with NO
+	# CollisionShape — contact resolution stays on the chassis box, exactly
+	# like the addon's wheel.tscn (layer/mask 0 so they can't collide anyway).
+	var chassis := ChassisFlos.new()
+	chassis.name = "ChassisFlos"
 	for cfg in [
-		{"pos": Vector3(-0.681, -0.35, -1.266), "steer": true,  "drive": false},
-		{"pos": Vector3( 0.681, -0.35, -1.267), "steer": true,  "drive": false},
-		{"pos": Vector3(-0.681, -0.35,  1.199), "steer": false, "drive": true},
-		{"pos": Vector3( 0.681, -0.35,  1.201), "steer": false, "drive": true},
+		{"pos": Vector3( 1.266, -0.35, -0.681), "steer": true,  "drive": false, "mirror": true},
+		{"pos": Vector3( 1.266, -0.35,  0.681), "steer": true,  "drive": false, "mirror": false},
+		{"pos": Vector3(-1.199, -0.35, -0.681), "steer": false, "drive": true,  "mirror": true},
+		{"pos": Vector3(-1.199, -0.35,  0.681), "steer": false, "drive": true,  "mirror": false},
 	]:
-		var w := VehicleWheel3D.new()
-		w.position = cfg["pos"]
-		w.wheel_radius = 0.35   # matches the art (model wheels: r=0.35)
-		w.wheel_rest_length = 0.16   # short throw: body wells track the discs
-		w.wheel_friction_slip = 3.5   # fat arcade grip
-		w.suspension_stiffness = 65.0
-		w.suspension_travel = 0.24
-		w.damping_compression = 12.0
-		w.damping_relaxation = 10.0
-		# Godot 4.7 (Jolt): POSITIVE engine_force drives the body toward
-		# +basis.z — the OPPOSITE of the -Z-forward convention everything
-		# else (camera, fwd math) assumes. Negate so W = forward.
-		w.engine_force = (_wheel_engine_force() if cfg["drive"] else 0.0)
-		w.use_as_steering = cfg["steer"]
-		w.use_as_traction = cfg["drive"]
-		w.steering = 0.0
-		# Art pass: the greybox CylinderMesh is replaced by procedural/wheel.glb.
-		# The glb is authored with its axle along local X (per manifest note),
-		# origin at GROUND: the mesh node itself is offset +0.42 (the authored
-		# disc center height), so the disc center sits at +0.42*scale above
-		# the pivot. Any scale != 1.0 moves the center off the spin axle —
-		# counter it with position.y = -wheel_radius so the wheel rotates
-		# exactly about its own center.
+		var s := SuspensionFlos.new()
+		s.position = cfg["pos"]
+		s.is_steer = cfg["steer"]
+		s.is_drive = cfg["drive"]
+		s.mirror_wheel = cfg["mirror"]
+		s.wheel_radius = 0.35  # matches the art (model wheels: r=0.35)
+		var rc := RayCast3D.new()
+		rc.name = "RayCast3D"  # SuspensionFlos @onready $RayCast3D
+		rc.enabled = false  # sampled via force_raycast_update() (addon pattern)
+		s.add_child(rc)
+		var w := Wheel.new()
+		w.name = "Wheel"  # SuspensionFlos @onready $Wheel
+		# NOTE: Wheel is a VehicleWheel3D subclass (roguelike contract class
+		# shape). It carries NO collision shape and lives outside any
+		# VehicleBody3D, so the vehicle server never simulates it and its
+		# hidden RigidBody props (can_sleep/collision_layer/mask) are both
+		# unassignable and moot — Flos drives position/omega explicitly.
+		# procedural/wheel.glb axle is local X; the spin basis rotates about
+		# local Z — yaw -90 puts the disc axle on Z. Origin-at-ground:
+		# position.y = -radius centers the disc on the spin axle.
+		# rogue_loop_probe contract: the drivetrain baseline force is visible
+		# on each wheel AT SPAWN (the probe samples engine_force on
+		# node_added). Flos computes torque itself; this mirrors the
+		# authored/perked baseline (tuning.engine_force carries the v8
+		# x1.12 when owned) so the roguelike loop stays observable.
+		w.engine_force = float(tuning.engine_force)
 		var wvis := ModelLibScript.attach(w, "wheel")
 		if wvis != null:
-			var s := w.wheel_radius / 0.42
-			wvis.scale = Vector3.ONE * s
-			wvis.position = Vector3(0.0, -0.42 * s, 0.0)
-		car.add_child(w)
+			wvis.name = "MeshInstance3D2"  # wheel.gd $-path
+			wvis.rotation.y = -PI / 2.0
+			wvis.position = Vector3(0.0, -0.35, 0.0)
+		s.add_child(w)
+		chassis.add_child(s)  # ChassisFlos._ready collects suspension children
+	car.add_child(chassis)
+	car.chassis = chassis  # @export field; the demo .tscn wires it via node_paths
+	# engine + transmission: the addon's demo curve, geared to a ~240 km/h
+	# ceiling (the old 145 mph taper equivalent). Condition/perk sag rides
+	# on EngineFlos.power_scale in _drive — no magic base constants here.
+	var eng := EngineFlos.new()
+	var curve := Curve.new()
+	# Godot 4 trap: add_point() clamps each Y to the CURRENT output bounds
+	# ([0,1] by default) and domain — a curve built before raising them is
+	# silently a flat line at 1.0 Nm. Set bounds FIRST, then add points.
+	curve.min_domain = 0.0
+	curve.max_domain = 8000.0
+	curve.min_value = 0.0
+	curve.max_value = 1000.0
+	for pt in [Vector2(0.0, 88.9), Vector2(3071.7, 190.0),
+			Vector2(6074.0, 240.8), Vector2(8000.0, 178.3)]:
+		curve.add_point(pt)
+	eng.torque_curve = curve
+	car.engine = eng
+	var trans := TransmissionFlos.new()
+	var speeds: Array[float] = [-40.0, 60.0, 100.0, 140.0, 180.0, 215.0, 240.0]
+	trans.redline_speeds = speeds
+	car.transmission = trans
+	# $-path scaffolding the car script expects
+	var pivots := Node3D.new()
+	pivots.name = "Pivots"
+	var fp := Node3D.new()
+	fp.name = "FrontPivot"
+	fp.position = Vector3(1.266, -0.525, 0.0)
+	var rp := Node3D.new()
+	rp.name = "RearPivot"
+	rp.position = Vector3(-1.199, -0.525, 0.0)
+	pivots.add_child(fp)
+	pivots.add_child(rp)
+	car.add_child(pivots)
+	var gc := RayCast3D.new()
+	gc.name = "GroundContact"
+	gc.target_position = Vector3(0.0, -2.5, 0.0)
+	car.add_child(gc)
+	var bal := BallisticCalculator.new()
+	bal.name = "BallisticCalculator"
+	car.add_child(bal)
+	for t_name in ["AirPostpone", "StraightSteer", "BrakeTap"]:
+		var t := Timer.new()
+		t.name = t_name
+		t.one_shot = true
+		car.add_child(t)
+	# commit a barrel only with real roll rate at liftoff (demo default 0
+	# fires BARREL state on any wobble — this is a chase game)
+	car.barrel_min_velocity = 1.2
+	# demo lateral default = the traction baseline _drive sags from
+	_traction0 = float(car.lateral_traction)
 	# spawn on the road-graph node nearest the bake origin, at street level
 	add_child(car)
 	car.global_position = _spawn_pos() + Vector3.UP * 1.2
+	# the demo .tscn wires timers in-editor; we build in code, so wire here.
+	# AFTER add_child: these are @onready refs, null until the tree entry.
+	car.air_postpone.timeout.connect(car._on_air_postpone_timeout)
+	car.brake_tap.timeout.connect(car._on_brake_tap_timeout)
+	car.straight_steer.timeout.connect(car._on_straight_steer_timeout)
 	# chase cam
 	var arm := SpringArm3D.new()
 	arm.spring_length = 7.5
@@ -258,10 +338,30 @@ func _spawn_pickups() -> void:
 	_tricks = TrickSystemScript.new()
 	_tricks.name = "Tricks"
 	add_child(_tricks)
-	_tricks.setup(car, _wheels())
-	_tricks.scatter_ramps(police.graph, int(tuning.ramp_count))
+	_tricks.setup(car)
+	_tricks.scatter_ramps(police.graph,
+		int(tuning.ramp_count) + int(tuning.barrel_ramp_count),
+		int(tuning.barrel_ramp_count))
 	_tricks.trick_scored.connect(_on_trick_scored)
 	_tricks.landed_clean.connect(_on_clean_landing)
+	# deterministic barrel-roll rig: a kicker dead ahead of spawn, full
+	# throttle straight down the road — proves the Flos state machine
+	# commits AIR -> BARREL off a banked lip.
+	if OS.has_environment("COPSLOP_BARRELTEST"):
+		var fwd := car.global_transform.basis.x
+		print("[rig] car at ", car.global_position, " fwd ", fwd,
+			" spawn_in_tree=", car.is_inside_tree())
+		# road surface is y=0; the kicker mesh sits on its own origin, so
+		# drop the spawn-offset y (car spawns 1.2 m up) to deck level
+		var rig_pos := car.global_position + fwd * 28.0
+		rig_pos.y = 0.0
+		_tricks._add_barrel_ramp(rig_pos, fwd, 0)
+		for n in _tricks.find_children("*", "*", true, false):
+			print("[rig] kicker node: ", n.name, " type=", n.get_class(),
+				" gpos=", n.global_position)
+			for sub in n.find_children("*", "*", true, false):
+				print("[rig]   child: ", sub.name, " type=", sub.get_class(),
+					" gpos=", sub.global_position, " in_tree=", sub.is_inside_tree())
 
 func _on_clean_landing() -> void:
 	# a trick landing is not a crash: give the suspension a moment to
@@ -345,7 +445,7 @@ func _physics_process(dt: float) -> void:
 	if _shot or OS.has_environment("COPSLOP_AUTO"):
 		_shot_frames += 1
 		if _shot_frames == 60 and not OS.has_environment("COPSLOP_SHOT_IDLE"):
-			Input.action_press("throttle")
+			_auto_act("throttle", true)
 		if OS.has_environment("COPSLOP_AUTO") and not OS.has_environment("COPSLOP_SHOT_IDLE"):
 			_auto_drive(dt)
 		var shot_frame := -1
@@ -358,7 +458,7 @@ func _physics_process(dt: float) -> void:
 		else:
 			shot_frame = 200
 		if OS.has_environment("COPSLOP_CONE") and _shot_frames % 30 == 0:
-			var fwd := -car.global_basis.z
+			var fwd := car.global_basis.x
 			var hits: Array = []
 			for p in get_tree().get_nodes_in_group("palm"):
 				var rel: Vector3 = (p as Node3D).global_position - car.global_position
@@ -387,7 +487,7 @@ func _physics_process(dt: float) -> void:
 					if d < dmin:
 						dmin = d
 						np = p
-				print("[dbg] palms=%d nearest=%.0f at=%s fwd=%s car=%s" % [ps.size(), dmin, str((np as Node3D).global_position), str(-car.global_basis.z), str(car.global_position)])
+				print("[dbg] palms=%d nearest=%.0f at=%s fwd=%s car=%s" % [ps.size(), dmin, str((np as Node3D).global_position), str(car.global_basis.x), str(car.global_position)])
 			else:
 				print("[shot] frame=%d car=%s" % [_shot_frames, str(car.global_position)])
 			var img := get_viewport().get_texture().get_image()
@@ -395,47 +495,25 @@ func _physics_process(dt: float) -> void:
 			if cap_last:
 				get_tree().quit()
 
-## Steering state for the rate-limited wheel (racing feel): the wheel angle
-## ramps toward the requested lock instead of snapping, so turning builds
-## progressively — no dead-then-all-at-once cliff.
-var _steer_state := 0.0
-
+## Flos owns throttle/brake/steer: its PlayerAgent reads the InputMap actions
+## directly, and the state machine turns brake taps into drifts/turnarounds
+## and kicker-induced roll into committed barrel rolls. What stays here is
+## the roguelike overlay (condition sag + engine perks) plus engine audio.
 func _drive(_dt: float) -> void:
-	var throttle := Input.get_axis("brake", "throttle")
-	var steer := Input.get_axis("steer_right", "steer_left")
-	var hb := Input.is_action_pressed("handbrake")
 	# condition degradation (decision 10): one curve sags top speed + grip;
 	# top speed is floor-clamped at ~50% so a wreck stays drivable
 	var c01 := condition / 100.0
 	var speed_factor := lerpf(float(tuning.top_speed_floor), 1.0, c01)
-	var taper_start := 65.0 * speed_factor
-	var fwd := -car.global_transform.basis.z
+	# perk boost was authored as a ratio on engine_force; carry that ratio
+	# (times condition sag) onto the Flos torque curve
+	car.engine.power_scale = (float(tuning.engine_force) / _engine0) * speed_factor
+	# grip tuning authored as slip ratios; map onto lateral traction the
+	# same relative way
+	car.lateral_traction = _traction0 * (lerpf(float(tuning.grip_wrecked),
+		float(tuning.grip_full), c01) / float(tuning.grip_full))
+	var fwd := car.global_transform.basis.x  # Flos frame: +X forward
 	var speed_fwd := car.linear_velocity.dot(fwd)
-	var slip := lerpf(float(tuning.grip_wrecked), float(tuning.grip_full), c01)
-	for w in _wheels():
-		var eff := throttle
-		if speed_fwd > taper_start and throttle > 0.0:  # ~145 mph taper at full health
-			eff = throttle * clampf(1.0 - (speed_fwd - taper_start) / (25.0 * speed_factor), 0.0, 1.0)
-		# see _spawn_car: negate for -Z-forward (Jolt sign convention)
-		w.engine_force = (_wheel_engine_force() if w.use_as_traction else 0.0) * eff
-		w.wheel_friction_slip = slip
-		if w.use_as_steering:
-			# EXACT truck_town profile (official Godot demo): STEER_LIMIT
-			# 0.4 rad, STEER_SPEED 1.5 rad/s, no speed taper, no extra
-			# layers. If this still feels wrong, the problem is elsewhere.
-			var target := steer * 0.4
-			_steer_state = move_toward(_steer_state, target, 1.5 * _dt)
-			w.steering = _steer_state
-			# below half condition: wobble + a permanent pull (visuals + feel)
-			if c01 < float(tuning.wobble_below) and absf(speed_fwd) > 5.0:
-				var wreck := (float(tuning.wobble_below) - c01) / float(tuning.wobble_below)
-				w.steering += sin(survived * 11.0) * 0.05 * wreck + 0.02 * wreck
-		if hb:
-			w.brake = 3.2
-		elif absf(throttle) < 0.01:
-			w.brake = 0.35
-		else:
-			w.brake = 0.0
+	var throttle := Input.get_axis("brake", "throttle")
 	_engine_tick(speed_fwd, throttle)
 
 ## Headless/debug autopilot: follows the road graph ahead of the car. Used by
@@ -444,12 +522,22 @@ func _drive(_dt: float) -> void:
 var _auto_path: Array = []
 var _auto_tick := 0.0
 
+## Autopilot/shot input: PlayerAgent (Flos) only sees _input EVENTS, and
+## Input.action_press just mutates singleton state — so drive the InputMap
+## through parsed InputEventAction, which updates BOTH.
+func _auto_act(action: String, pressed: bool) -> void:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = pressed
+	e.strength = 1.0 if pressed else 0.0
+	Input.parse_input_event(e)
+
 func _auto_drive(dt: float) -> void:
 	if police == null:
 		return
 	var g: RefCounted = police.graph
 	_auto_tick -= dt
-	var fwd := -car.global_transform.basis.z
+	var fwd := car.global_transform.basis.x
 	if _auto_tick <= 0.0 or _auto_path.is_empty():
 		_auto_tick = 0.7
 		var p := car.global_position
@@ -471,25 +559,25 @@ func _auto_drive(dt: float) -> void:
 		return
 	var err := want.normalized().cross(fwd).y  # + = target left of heading
 	if err > 0.08:
-		Input.action_press("steer_left")
-		Input.action_release("steer_right")
+		_auto_act("steer_left", true)
+		_auto_act("steer_right", false)
 	elif err < -0.08:
-		Input.action_press("steer_right")
-		Input.action_release("steer_left")
+		_auto_act("steer_right", true)
+		_auto_act("steer_left", false)
 	else:
-		Input.action_release("steer_left")
-		Input.action_release("steer_right")
+		_auto_act("steer_left", false)
+		_auto_act("steer_right", false)
 	# ease off into hard corners
 	if absf(err) > 0.9:
-		Input.action_press("brake")
+		_auto_act("brake", true)
 	else:
-		Input.action_release("brake")
+		_auto_act("brake", false)
 	# a desperate driver slams the brakes when the net closes (2+ cops in
 	# 35 m), AND stops for a cutter blocking the road ahead — both are what
 	# a human does, and both must happen ON THE ROAD or the box never forms.
 	var closing := 0
 	var blocker_ahead := false
-	var fwd_now := -car.global_transform.basis.z
+	var fwd_now := car.global_transform.basis.x
 	for c in get_tree().get_nodes_in_group("cops"):
 		if not (c is Node3D):
 			continue
@@ -500,31 +588,25 @@ func _auto_drive(dt: float) -> void:
 				and off.length() < 320.0 and off.normalized().dot(fwd_now) > 0.5:
 			blocker_ahead = true  # 320 m = stop distance from ~70 m/s IN LANE
 	if closing >= 2 or blocker_ahead:
-		Input.action_release("throttle")
-		Input.action_press("brake")
+		_auto_act("throttle", false)
+		_auto_act("brake", true)
 	# the autopilot models a human chase ~45 m/s, not a speedrunner: a probe
 	# that outruns every cop measures nothing about the box-in mechanics.
 	var v_now := car.linear_velocity.length()
 	if v_now > 45.0:
-		Input.action_release("throttle")
+		_auto_act("throttle", false)
 	elif v_now < 42.0 and closing < 2 and not blocker_ahead:
-		Input.action_press("throttle")
+		_auto_act("throttle", true)
 
-
-func _wheels() -> Array:
-	var out: Array = []
-	for c in car.get_children():
-		if c is VehicleWheel3D:
-			out.append(c)
-	return out
 
 func _update_cam(_dt: float) -> void:
 	var arm := chase_cam.get_parent() as SpringArm3D
 	# position tracks rigidly — a lagging lerp puts the car out of frame at
 	# high speed (verified at 162 mph); only the yaw is smoothed
 	arm.global_position = car.global_position + Vector3.UP * 1.6
-	# yaw follows car heading, smoothed
-	var yaw := car.global_rotation.y
+	# yaw follows car heading, smoothed (Flos frame: +X forward, so the
+	# arm's -Z hang point needs body yaw minus 90 deg)
+	var yaw := car.global_rotation.y - PI / 2.0
 	var cur := arm.rotation.y
 	var diff := wrapf(yaw - cur, -PI, PI)
 	arm.rotation.y = cur + diff * (1.0 - exp(-4.0 * _dt))
@@ -747,11 +829,11 @@ func _wreck() -> void:
 		commentary.post("wrecked", {"seconds": int(survived)}, true)  # host call: WRECKED flavor
 	busted_t = 0.0
 	box_timer = 0.0
-	# it COASTS — never freeze the body; settle the wheels so the slide dies on
-	# momentum + low wreck-grip rather than lingering thrust.
-	for w in _wheels():
-		w.engine_force = 0.0
-		w.brake = 0.35
+	# it COASTS — never freeze the body; park Flos' force machinery so the
+	# slide dies on momentum + damping rather than lingering thrust.
+	car.set_physics_process(false)
+	car.linear_damp = 1.5
+	car.angular_damp = 3.0
 	if police:
 		police.freeze_all()
 	if traffic:
@@ -857,7 +939,7 @@ func _busted_update(dt: float) -> void:
 		# one arc onto the driver side to frame the rip-out tableau, then hold
 		# (an endless orbit lands the camera at random angles vs the staging)
 		if busted_t < 3.2:
-			var want := car.global_rotation.y + PI / 2.0
+			var want := car.global_rotation.y
 			arm.rotation.y += wrapf(want - arm.rotation.y, -PI, PI) * (1.0 - exp(-1.6 * dt))
 	if _bust_fade != null:
 		_bust_fade.color.a = 0.38 * clampf(busted_t / 2.5, 0.0, 1.0)
@@ -1050,7 +1132,7 @@ func _reseat_car() -> void:
 					var dirv: Vector3 = g.pos(key) - np
 					dirv.y = 0.0
 					if dirv.length_squared() > 0.01:
-						yaw = atan2(-dirv.x, -dirv.z)  # -basis.z faces dirv
+						yaw = atan2(-dirv.z, dirv.x)  # +basis.x faces dirv
 			car.global_position = np + Vector3.UP * 1.2
 	car.global_rotation = Vector3(0.0, yaw, 0.0)
 	car.linear_velocity = Vector3.ZERO

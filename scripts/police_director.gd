@@ -13,7 +13,7 @@ const POWER_COP_SCALE := 0.15
 
 var tuning: Resource  # scripts/tuning.gd instance from main
 var graph: RefCounted
-var player: VehicleBody3D
+var player: RigidBody3D
 ## Slice 5: static cop-escalation count math (locked contract).
 ## ceil(base * (1 + POWER_COP_SCALE * power_index)), clamped to [base, cap].
 static func scale_counts(base: int, power_index: float, cap: int) -> int:
@@ -34,7 +34,7 @@ var _spikes: Node3D
 var _power_index := 0.0   # Slice 5: threaded in from main.gd (meta.power_index())
 
 
-func setup(player_car: VehicleBody3D, city_dir: String, damage_sink: Node = null, power_index: float = 0.0) -> bool:
+func setup(player_car: RigidBody3D, city_dir: String, damage_sink: Node = null, power_index: float = 0.0) -> bool:
 	player = player_car
 	sink = damage_sink
 	# Slice 5: the player's meta power scalar (sum of owned perk costs / 100).

@@ -33,6 +33,7 @@ extends Resource
 
 # ---- trick system (Tony-Hawk-style air + spin scoring) ----
 @export var ramp_count := 18          # launch ramps scattered on streets
+@export var barrel_ramp_count := 6    # banked kickers that induce barrel rolls
 @export var trick_air_min := 0.35      # s airborne before it counts as a trick
 
 # ---- damage: ONE scalar, floor-clamped, never repaired (decision 10) ----

@@ -19,21 +19,32 @@ const SPIN_NAMES := {
 	6: "NO-SEE-UM", 7: "PAPERWORK DELAY",
 }
 
-var car: VehicleBody3D = null
-var _wheels: Array = []
+# barrel rolls (roll about the travel axis — the banked kickers' whole point)
+const BARREL_NAMES := {
+	1: "SWAMP SCREW", 2: "BOIL BRAWLER", 3: "KEY WEST KEGGER",
+}
+
+var car: RigidBody3D = null
+var _probe: RayCast3D = null  # ground probe: Flos wheels are sim-only nodes
 var _airborne := false
 var _air_t := 0.0
 var _spin_deg := 0.0
+var _roll_deg := 0.0
 var _label: Label = null
 var _pop_t := 0.0
 var score := 0
 var rng := RandomNumberGenerator.new()
 
-func setup(p_car: VehicleBody3D, wheels: Array) -> void:
+func setup(p_car: RigidBody3D) -> void:
 	car = p_car
-	_wheels = wheels
+	if _probe == null:
+		_probe = RayCast3D.new()
+		_probe.target_position = Vector3.DOWN * 1.6  # wheel sag + suspension max
+		_probe.collision_mask = 1  # world layer only
+		_probe.enabled = false
+		car.add_child(_probe)
 
-func scatter_ramps(graph: RefCounted, count: int) -> void:
+func scatter_ramps(graph: RefCounted, count: int, barrel_count: int = 0) -> void:
 	var keys: Array = graph.nodes.keys()
 	if keys.is_empty():
 		return
@@ -58,9 +69,12 @@ func scatter_ramps(graph: RefCounted, count: int) -> void:
 		var t := rng.randf_range(0.3, 0.7)
 		var pos := a + dir * (len * t)
 		pos.y = maxf(a.y, b.y)
-		_add_ramp(pos, dir)
+		if placed >= count - barrel_count:
+			_add_barrel_ramp(pos, dir, placed % 2)
+		else:
+			_add_ramp(pos, dir)
 		placed += 1
-	print("[ramps] placed ", placed)
+	print("[ramps] placed ", placed, " (", barrel_count, " barrel kickers)")
 
 func _add_ramp(pos: Vector3, fwd: Vector3) -> void:
 	# skateboard kicker from the art pipeline (assets/models/procedural/ramp.glb,
@@ -77,27 +91,55 @@ func _add_ramp(pos: Vector3, fwd: Vector3) -> void:
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).create_trimesh_collision()
 
-func _process(dt: float) -> void:
-	if car == null or _wheels.is_empty():
+func _add_barrel_ramp(pos: Vector3, fwd: Vector3, variant: int) -> void:
+	# Banked barrel kicker (RVCE prop, MIT-vendored): a 3.3 m curved channel;
+	# the launch face runs along local +X (low end at x=0), so point +X along
+	# traffic direction — hit it at speed and Flos' state machine commits the
+	# barrel roll off the lip.
+	var inst := ModelLibScript.attach(self,
+		"barrel_ramp_b" if variant == 1 else "barrel_ramp_a")
+	if inst == null:
+		push_warning("barrel ramp model missing from manifest — not placed")
 		return
-	var grounded := false
-	for w in _wheels:
-		if (w as VehicleWheel3D).is_in_contact():
-			grounded = true
-			break
+	print("[rig] attached: ", inst.name, " parent=", inst.get_parent().name)
+	inst.global_position = pos
+	# GLB profile (measured): flat entry lip runs z=-3..0, banked bowl rises
+	# to 3.34 m toward z=+3 — the car must travel along local +Z. The RVCE
+	# demo props are the same transform (rotated so +Z faces traffic) times
+	# a 1.5 scale.
+	inst.rotation.y = atan2(fwd.x, fwd.z)  # local +Z faces fwd
+	inst.scale = Vector3(1.5, 1.5, 1.5)
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).create_trimesh_collision()
+
+func _process(dt: float) -> void:
+	if car == null or _probe == null:
+		return
+	_probe.force_raycast_update()
+	var grounded := _probe.is_colliding()
 	if grounded:
 		if _airborne:
 			_land()
 		_airborne = false
 		_air_t = 0.0
 		_spin_deg = 0.0
+		_roll_deg = 0.0
 	else:
+		var fwd := car.global_transform.basis.x  # Flos frame: +X forward
+		var axis := fwd
+		axis.y = 0.0
+		if axis.length_squared() < 0.01:
+			axis = Vector3.FORWARD
+		else:
+			axis = axis.normalized()
 		if not _airborne:
 			_airborne = true
 			_air_t = 0.0
 			_spin_deg = 0.0
+			_roll_deg = 0.0
 		_air_t += dt
-		_spin_deg += rad_to_deg(car.angular_velocity.length()) * dt
+		_spin_deg += rad_to_deg(absf(car.angular_velocity.y)) * dt
+		_roll_deg += rad_to_deg(car.angular_velocity.dot(axis)) * dt
 	# trick callout fade
 	if _pop_t > 0.0 and _label != null:
 		_pop_t -= dt
@@ -113,18 +155,30 @@ func _land() -> void:
 	# UPRIGHT wheels-first landing: tell the game this is not a crash
 	# (ramp landings shouldn't cost condition the way wall hits do)
 	emit_signal("landed_clean")
+	# barrel rolls count about the travel axis; spins about the world Y.
+	# 300+ degrees of roll = one committed rotation (Flos barrels finish
+	# clean 360s, so the 60-degree slack only catches aborted half-kicks).
+	var rolls := int(absf(_roll_deg) / 300.0)
 	var flips := int(_spin_deg / 360.0)
-	var base := int(_spin_deg * 2.0) + int(_air_t * 60.0)
-	var pts := base * (1 + flips)  # full rotations multiply
-	var flavor: String = SPIN_NAMES[rng.randi_range(0, SPIN_NAMES.size() - 1)]
-	var name_txt := flavor
-	if flips >= 1:
-		name_txt = "%d%s %s" % [flips * 360, "°" if flips == 1 else "°s", flavor]
-	elif int(_spin_deg) > 90:
-		name_txt = "%d° %s" % [int(_spin_deg), flavor]
+	var deg_max := maxf(absf(_roll_deg), _spin_deg)
+	var base := int(deg_max * 2.0) + int(_air_t * 60.0)
+	var pts := base * (1 + maxi(rolls, flips))  # full rotations multiply
+	var name_txt := ""
+	if rolls >= 1:
+		var lvl := clampi(rolls, 1, BARREL_NAMES.size())
+		name_txt = BARREL_NAMES[lvl]
+		if rolls >= 2:
+			name_txt += " x%d" % rolls
+	else:
+		var flavor: String = SPIN_NAMES[rng.randi_range(0, SPIN_NAMES.size() - 1)]
+		name_txt = flavor
+		if flips >= 1:
+			name_txt = "%d%s %s" % [flips * 360, "°" if flips == 1 else "°s", flavor]
+		elif int(_spin_deg) > 90:
+			name_txt = "%d° %s" % [int(_spin_deg), flavor]
 	score += pts
 	emit_signal("trick_scored", pts)
-	print("[trick] %s +%d (air %.1fs spin %.0fdeg)" % [name_txt, pts, _air_t, _spin_deg])
+	print("[trick] %s +%d (air %.1fs spin %.0f roll %.0f)" % [name_txt, pts, _air_t, _spin_deg, _roll_deg])
 	_pop(name_txt, pts)
 
 func _pop(name_txt: String, pts: int) -> void:

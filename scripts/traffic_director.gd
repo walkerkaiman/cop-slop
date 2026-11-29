@@ -6,13 +6,13 @@ extends Node3D
 const CopScript := preload("res://scripts/cop_car.gd")
 
 var graph: RefCounted
-var player: VehicleBody3D
+var player: RigidBody3D
 var tuning: Resource
 var cars: Array = []
 var enabled := true
 
 
-func setup(player_car: VehicleBody3D, g: RefCounted) -> void:
+func setup(player_car: RigidBody3D, g: RefCounted) -> void:
 	player = player_car
 	graph = g
 
