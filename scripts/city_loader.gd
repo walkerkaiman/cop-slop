@@ -742,9 +742,10 @@ func _scatter_props(roads: Array, buildings: Array) -> void:
 		"jersey_barrier", "stop_sign"]
 	total += _scatter_along(roads, rng, _sidewalk, 130.0, 55.0, 2.0)
 
-	# rooftop plant: hvac_unit / water_tank / roof_vent on some tall buildings,
-	# biased to the near grid (chase mostly stays within 900 m of spawn).
-	var _roof: Array = ["hvac_unit", "water_tank", "roof_vent"]
+	# rooftop plant: roof_vent turbines only — hvac_unit and water_tank were
+	# placed from ring heights that don't match the kit GLB rooflines, so
+	# they floated/clipped; owner call: remove them
+	var _roof: Array = ["roof_vent"]
 	var near_list: Array = []
 	for b in buildings:
 		var r0: Array = b["ring"]
@@ -757,6 +758,10 @@ func _scatter_props(roads: Array, buildings: Array) -> void:
 		if total >= 250:
 			return
 		var h: float = float(b["height"])
+		# kit-model buildings: use the MEASURED mesh top, not the ring height
+		# (the visible GLB roof is where the prop has to sit)
+		if _model_rings.has(int(b["i"])):
+			h = _model_world_box(_model_rings[int(b["i"])], int(b["i"]), float(b["base"])).end.y
 		if h < 8.0:
 			continue
 		var ring: PackedVector3Array = []
