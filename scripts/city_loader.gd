@@ -62,48 +62,46 @@ func _build_ground(meta: Dictionary, roads: Array) -> void:
 			mn = mn.min(Vector2(p[0], p[2]))
 			mx = mx.max(Vector2(p[0], p[2]))
 	island_center = (mn + mx) * 0.5
-	var half := (mx - mn) * 0.5
-	island_r = half.length() + 170.0  # farthest road corner + beach + margin
+	var pad := 70.0  # shore distance past the outermost road (owner: keep it tight)
+	island_r = ((mx - mn) * 0.5).length() + pad  # compat: farthest corner
 	var c3 := Vector3(island_center.x, 0.0, island_center.y)
+	var ext := (mx - mn) + Vector2(pad, pad) * 2.0
 
-	# land disc, top face exactly y=0 (baked roads sit on it at +0.06).
-	# ground_material is world-triplanar so CylinderMesh UVs don't matter.
-	var land := CylinderMesh.new()
-	land.top_radius = island_r
-	land.bottom_radius = island_r
-	land.height = 1.2
+	# land slab, top face exactly y=0 (baked roads sit on it at +0.06),
+	# a rectangle hugging the road bbox so the shore is CLOSE to the
+	# outer blocks (a disc around a rectangular city leaves ~500 m of
+	# dead ocean at each cardinal edge). ground_material is world-
+	# triplanar so BoxMesh UVs don't matter.
 	var li := MeshInstance3D.new()
+	var land := BoxMesh.new()
+	land.size = Vector3(ext.x, 1.2, ext.y)
 	li.mesh = land
 	li.material_override = ArtScript.ground_material()
 	add_child(li)
 	li.global_position = c3 + Vector3.UP * -0.6
 
-	# land collision: solid cylinder, top flush y=0
+	# land collision: solid box, top flush with y=0
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
-	var cyl := CylinderShape3D.new()
-	cyl.radius = island_r
-	cyl.height = 3.0
-	cs.shape = cyl
+	var box := BoxShape3D.new()
+	box.size = Vector3(ext.x, 3.0, ext.y)
+	cs.shape = box
 	body.add_child(cs)
 	add_child(body)
 	body.global_position = c3 + Vector3.UP * -1.5
 
-	# sand skirt: sloped beach cone from the land lip down past the waterline
-	# (opaque water hides everything below it, so the visible band is the
-	# grass->sand->sea transition)
-	var berm := CylinderMesh.new()
-	berm.top_radius = island_r + 0.6
-	berm.bottom_radius = island_r + 26.0
-	berm.height = 1.6
+	# sand band: wider slab under the land lip, top flush-ish, so the
+	# visible strip is grass -> sand -> turquoise sea.
+	var bi := MeshInstance3D.new()
+	var skirt := BoxMesh.new()
+	skirt.size = Vector3(ext.x + 44.0, 1.6, ext.y + 44.0)
+	bi.mesh = skirt
 	var bm := StandardMaterial3D.new()
 	bm.albedo_color = Color(0.74, 0.66, 0.47)
 	bm.roughness = 0.95
-	var bi := MeshInstance3D.new()
-	bi.mesh = berm
 	bi.material_override = bm
 	add_child(bi)
-	bi.global_position = c3 + Vector3.UP * -0.81  # skirt top flush with land top
+	bi.global_position = c3 + Vector3.UP * -0.81  # skirt top ~ -0.01
 
 	# ocean: huge opaque plane + infinite collision floor at sea level.
 	# Florida-turquoise so it survives the humid-horizon fog wash — a navy

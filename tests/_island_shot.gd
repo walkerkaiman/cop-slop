@@ -32,19 +32,22 @@ func _process(_d: float) -> bool:
 				c = c.min(Vector2(p[0], p[2]))
 				d = d.max(Vector2(p[0], p[2]))
 		var ctr := (c + d) * 0.5
-		var R := ((d - c) * 0.5).length() + 170.0
 		var car := _find_car(_scene)
 		if car == null:
 			print("ISLAND_SHOT FAIL no car")
 			quit(1)
 			return true
-		# park 140 m short of the shore, facing due east (out to sea): -basis.z = +X
-		car.global_position = Vector3(ctr.x + R - 140.0, car.global_position.y, ctr.y)
+		# park 140 m short of the east shore (land pad is 70 past the roads),
+		# facing due east (out to sea): -basis.z = +X
+		car.global_position = Vector3(d.x - 70.0, car.global_position.y, ctr.y)
 		car.global_basis = Basis(Vector3.UP, atan2(-1.0, 0.0))
 	if _frames == 240:
 		var img := get_root().get_texture().get_image()
-		img.save_png("/tmp/island_shot.png")
-		print("ISLAND_SHOT saved /tmp/island_shot.png")
+		var out_path := OS.get_environment("ISLAND_SHOT_PATH")
+		if out_path == "":
+			out_path = "/tmp/island_shot.png"
+		img.save_png(out_path)
+		print("ISLAND_SHOT saved ", out_path)
 		quit(0)
 		return true
 	return false
