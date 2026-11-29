@@ -238,33 +238,45 @@ func _build_buildings(buildings: Array) -> void:
 		# (the GLB replaces their visible walls; the chase still needs solids);
 		# the few procedural-tail rings keep VISIBLE walls with collision below
 		if is_model:
+			# COLLIDER = the VISIBLE GLB's actual mesh bounds, not the ring:
+			# kit tiles sit inset inside their footprint, so ring extrusions
+			# left invisible aprons past the model. Measure each tile's mesh
+			# AABB once, scale/rotate per placement, extrude that box.
+			var m: Dictionary = model_rings[bi]
+			var box := _model_world_box(m, bi, float(b["base"]))
 			if not col_sts.has(ckey + "|col"):
 				var cst := SurfaceTool.new()
 				cst.begin(Mesh.PRIMITIVE_TRIANGLES)
 				col_sts[ckey + "|col"] = cst
 			var col_st: SurfaceTool = col_sts[ckey + "|col"]
-			var dh := 0.0
-			for i in range(n):
-				var a: Vector3 = ring[i]
-				var c: Vector3 = ring[(i + 1) % n]
-				col_st.set_uv(Vector2(dh, 0.0)); col_st.add_vertex(a)
-				col_st.set_uv(Vector2(dh + 1.0, 0.0)); col_st.add_vertex(c)
-				col_st.set_uv(Vector2(dh, 1.0)); col_st.add_vertex(a + Vector3.UP * h)
-				col_st.set_uv(Vector2(dh, 1.0)); col_st.add_vertex(a + Vector3.UP * h)
-				col_st.set_uv(Vector2(dh + 1.0, 0.0)); col_st.add_vertex(c)
-				col_st.set_uv(Vector2(dh + 1.0, 1.0)); col_st.add_vertex(c + Vector3.UP * h)
-				dh += 1.0
-			var ccenter: Vector3 = center
-			ccenter.y = float(b["base"]) + h
+			var lo := box.position
+			var hi := box.end
+			for side in [
+				[Vector3(lo.x, lo.y, lo.z), Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(lo.x, hi.y, lo.z)],
+				[Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, lo.y, hi.z), Vector3(hi.x, hi.y, hi.z), Vector3(hi.x, hi.y, lo.z)],
+				[Vector3(hi.x, lo.y, hi.z), Vector3(lo.x, lo.y, hi.z), Vector3(lo.x, hi.y, hi.z), Vector3(hi.x, hi.y, hi.z)],
+				[Vector3(lo.x, lo.y, hi.z), Vector3(lo.x, lo.y, lo.z), Vector3(lo.x, hi.y, lo.z), Vector3(lo.x, hi.y, hi.z)],
+			]:
+				var q: Array = side
+				for tri in [[q[0], q[2], q[1]], [q[0], q[3], q[2]]]:
+					col_st.add_vertex((tri[0] as Vector3))
+					col_st.add_vertex((tri[1] as Vector3))
+					col_st.add_vertex((tri[2] as Vector3))
 			if not colroof_sts.has(ckey + "|col"):
 				var crst := SurfaceTool.new()
 				crst.begin(Mesh.PRIMITIVE_TRIANGLES)
 				colroof_sts[ckey + "|col"] = crst
 			var col_roof: SurfaceTool = colroof_sts[ckey + "|col"]
-			for i in range(n):
-				col_roof.add_vertex(ccenter)
-				col_roof.add_vertex(ring[i] + Vector3.UP * h)
-				col_roof.add_vertex(ring[(i + 1) % n] + Vector3.UP * h)
+			var top_c := Vector3((lo.x + hi.x) * 0.5, hi.y, (lo.z + hi.z) * 0.5)
+			for tri in [
+				[top_c, Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, lo.z)],
+				[top_c, Vector3(hi.x, hi.y, lo.z), Vector3(hi.x, hi.y, hi.z)],
+				[top_c, Vector3(hi.x, hi.y, hi.z), Vector3(lo.x, hi.y, hi.z)],
+				[top_c, Vector3(lo.x, hi.y, hi.z), Vector3(lo.x, hi.y, lo.z)],
+			]:
+				col_roof.add_vertex((tri[0] as Vector3))
+				col_roof.add_vertex((tri[1] as Vector3))
+				col_roof.add_vertex((tri[2] as Vector3))
 			continue
 		if OS.get_environment("COPSLOP_MAT_DBG") != "":
 			_mat_dbg_counts[0 if h < 4.5 else (1 if h < 25.0 else 2)] += 1
@@ -405,16 +417,18 @@ func _build_buildings(buildings: Array) -> void:
 				var mat: Material = mats[0] if hgt < 4.5 else (mats[1] if hgt < 25.0 else mats[2])
 				for mi in inst.find_children("*", "MeshInstance3D", true, false):
 					(mi as MeshInstance3D).material_override = mat
-			# box collision sized to the ring footprint x model height
+			# box collision = the VISIBLE model's measured bounds (matches
+			# geometry; the old ring box left invisible aprons on inset tiles)
+			var mbox := _model_world_box(m, k, base)
 			var sb := StaticBody3D.new()
 			sb.collision_layer = 1
 			var cs := CollisionShape3D.new()
 			var shape := BoxShape3D.new()
-			shape.size = Vector3(w, hgt + 0.5, l)
+			shape.size = mbox.size
 			cs.shape = shape
 			sb.add_child(cs)
 			add_child(sb)
-			sb.position = Vector3(cx, hgt * 0.5 + base, cz)
+			sb.position = mbox.get_center()
 			heroes_placed += 1
 		else:
 			# tier B: batch into a MultiMesh keyed type + 600 m cell. One
@@ -558,6 +572,72 @@ func _blocked(p: Vector3) -> bool:
 ## kit-model rings (keyed by ring index) — their visual height comes from the
 ## kit tile fit, so ring-data roof scatter must skip them
 var _model_rings: Dictionary = {}
+
+## Measured local mesh AABB per tile id (collision matches visible geometry).
+var _tile_aabb: Dictionary = {}
+
+func _measure_tile(id: String) -> AABB:
+	if _tile_aabb.has(id):
+		return _tile_aabb[id]
+	var probe := Node3D.new()
+	add_child(probe)
+	var inst := ModelLibScript.attach(probe, id)
+	var aabb := AABB()
+	var first := true
+	if inst != null:
+		for mi in inst.find_children("*", "MeshInstance3D", true, false):
+			var mm := mi as MeshInstance3D
+			if mm.mesh == null:
+				continue
+			# accumulated local transform from the mesh up to (excluding) probe
+			var xf := mm.transform
+			var p: Node = mm.get_parent()
+			while p != null and p != probe:
+				xf = (p as Node3D).transform * xf
+				p = p.get_parent()
+			var a := xf * mm.mesh.get_aabb()
+			if first:
+				aabb = a
+				first = false
+			else:
+				aabb = aabb.merge(a)
+	inst.queue_free()
+	probe.queue_free()
+	_tile_aabb[id] = aabb
+	if aabb.has_volume():
+		print("[collider] tile %s mesh %s" % [id, aabb])
+	return aabb
+
+## World-space AABB of the visible model for ring entry m: tile mesh bounds
+## scaled (sxz, sy, sxz), rotated by the tierB 90-degree step, at the ring.
+func _model_world_box(m: Dictionary, k: int, base: float) -> AABB:
+	var local: AABB = _measure_tile(String(m["id"]))
+	var sxz := float(m["sxz"])
+	var sy := float(m["sy"])
+	var lo := Vector3(local.position.x * sxz, local.position.y * sy, local.position.z * sxz)
+	var hi := Vector3(local.end.x * sxz, local.end.y * sy, local.end.z * sxz)
+	if not bool(m["hero"]):
+		# tierB rotates in 90-degree steps about Y: the box stays
+		# axis-aligned, but which XZ corner is which changes — min/max the
+		# four rotated corners instead of hand-mapping signs
+		var rot := float(90 * ((k * 7) % 4))
+		if rot > 0.0:
+			var r := Basis(Vector3.UP, deg_to_rad(rot))
+			var pts := [
+				r * Vector3(lo.x, 0.0, lo.z),
+				r * Vector3(hi.x, 0.0, lo.z),
+				r * Vector3(hi.x, 0.0, hi.z),
+				r * Vector3(lo.x, 0.0, hi.z),
+			]
+			lo = Vector3(pts[0].x, lo.y, pts[0].z)
+			hi = Vector3(pts[0].x, hi.y, pts[0].z)
+			for p in pts:
+				lo = Vector3(minf(lo.x, p.x), lo.y, minf(lo.z, p.z))
+				hi = Vector3(maxf(hi.x, p.x), hi.y, maxf(hi.z, p.z))
+	var cx := float(m["cx"])
+	var cz := float(m["cz"])
+	var origin := Vector3(cx + lo.x, base + lo.y, cz + lo.z)
+	return AABB(origin, hi - lo)
 
 func _scatter_rooftops(buildings: Array, skip: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
