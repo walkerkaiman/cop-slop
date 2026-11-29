@@ -28,7 +28,12 @@ func _init() -> void:
 	_chk(root.find_child("Attract", true, false) == null,
 		"attract never hijacks a live run")
 
-	# B: game over + idle -> attract engages
+	# B: game over + idle -> attract engages. Plant fake progression first:
+	# attract must reset the game state, and the demo car must be a fresh
+	# STOCK respawn (no capstone stance from the run that just died).
+	var meta = _main.get("meta")
+	meta.perks["monster_truck"] = true
+	meta.wallet = 500
 	_main.call("_bust")
 	await _frames(10)
 	await _idle(2.0)
@@ -37,6 +42,14 @@ func _init() -> void:
 	if attract == null:
 		_finish()
 		return
+
+	# B2: state reset + stock demo respawn
+	_chk(int(meta.wallet) == 0, "attract resets the wallet")
+	_chk((meta.perks as Dictionary).is_empty(), "attract clears power-ups")
+	_chk(float(_main.get("_ride")) < 1.0,
+		"attract demo car is stock stance (ride height < 1 m)")
+	_chk(float(_main.get("_attract_s")) < 5.0,
+		"COPSLOP_ATTRACT_S env override honored (default is 60 s)")
 
 	# C: the attract demo drives the car (autopilot)
 	await _idle(1.5)

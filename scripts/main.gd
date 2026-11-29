@@ -176,8 +176,12 @@ func _spawn_car() -> void:
 	# over the road, a lifted shell, and a matching spawn drop. Everything here
 	# collapses to the stock numbers when the perk is not owned.
 	var monster := _owns_capstone("monster_truck")
-	var wr := 0.9 if monster else 0.35    # physics + visual wheel radius
-	var rest := 0.55 if monster else 0.2  # SuspensionFlos rest length
+	var wr := 1.15 if monster else 0.35   # physics + visual wheel radius
+	# rest stays SHORT-ish on purpose: ride height = wheel_c + wr must stay
+	# under 1.85 m so the frozen wrecking-ball test's +1.5 m re-place never
+	# spawns the chassis box buried in the asphalt (the solver launches the car)
+	var rest := 0.4 if monster else 0.2   # SuspensionFlos rest length
+	var tz := 1.05 if monster else 0.681  # half track: monster stands wide
 	# 0.35 mount drop + the spring sagging ~0.09 under 1500 kg + the radius
 	var wheel_c := 0.35 + rest - 0.09
 	_ride = wheel_c + wr
@@ -210,7 +214,8 @@ func _spawn_car() -> void:
 		# with the short 0.16 rest length); -0.43 - 0.35 = -0.78 body offset.
 		# monster truck: the shell climbs with the wheel centers (same well fit),
 		# which is what lifts the body off the road.
-		body.position = Vector3(0.0, -0.775 - (wheel_c - 0.46), 0.0)
+		body.position = Vector3(
+			0.0, -0.775 - (wheel_c - 0.46) + (0.5 if monster else 0.0), 0.0)
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(4.4, 0.9, 2.0)  # long axis on X now (Flos frame)
@@ -239,10 +244,10 @@ func _spawn_car() -> void:
 	var chassis := ChassisFlos.new()
 	chassis.name = "ChassisFlos"
 	for cfg in [
-		{"pos": Vector3( 1.266, -0.35, -0.681), "steer": true,  "drive": false, "mirror": true},
-		{"pos": Vector3( 1.266, -0.35,  0.681), "steer": true,  "drive": false, "mirror": false},
-		{"pos": Vector3(-1.199, -0.35, -0.681), "steer": false, "drive": true,  "mirror": true},
-		{"pos": Vector3(-1.199, -0.35,  0.681), "steer": false, "drive": true,  "mirror": false},
+		{"pos": Vector3( 1.266, -0.35, -tz), "steer": true,  "drive": false, "mirror": true},
+		{"pos": Vector3( 1.266, -0.35,  tz), "steer": true,  "drive": false, "mirror": false},
+		{"pos": Vector3(-1.199, -0.35, -tz), "steer": false, "drive": true,  "mirror": true},
+		{"pos": Vector3(-1.199, -0.35,  tz), "steer": false, "drive": true,  "mirror": false},
 	]:
 		var s := SuspensionFlos.new()
 		s.position = cfg["pos"]
@@ -820,7 +825,7 @@ var _auto_tick := 0.0
 # idle/attract demo (game-over card left untouched -> streets drive themselves)
 var _attract = null        # Attract CanvasLayer while the demo runs
 var _attract_on := false
-var _attract_s := 20.0     # wall-clock s of zero input on the card, then demo
+var _attract_s := 60.0     # wall-clock s of zero input on the card, then demo
 var _last_input_msec := 0  # Time.get_ticks_msec() of the newest input event
 
 ## Autopilot/shot input: PlayerAgent (Flos) only sees _input EVENTS, and
@@ -2068,12 +2073,24 @@ func _begin_attract() -> void:
 	if traffic != null:
 		traffic.set_process(false)
 		traffic.set_physics_process(false)
+	# full game-state reset: the demo is a fresh session, not the run that
+	# just died — wallet, power-ups and the run's trick score are gone
+	# (caps_seen + best_survival are records and stay)
+	meta.wallet = 0
+	meta.perks.clear()
+	trick_score = 0
+	meta.save_now()
+	# respawn a STOCK demo car: the bust car carries the player's capstone
+	# stance (giant monster wheels etc), which a fresh run would never show
+	if car != null and is_instance_valid(car):
+		car.queue_free()
+	_spawn_car()
+	_tricks.setup(car, _ride + 0.8)  # takeoff probe lives on the body: rebind
 	# car back pristine: reseat on a road node (zeroes motion), full condition
 	_reseat_car()
 	condition = 100.0
-	# the bust/wreck parked Flos' force machinery and added death-slide
-	# damping — wake the controller back up and restore stock drag so the
-	# demo actually drives instead of coasting dead weight
+	# the bust/wreck parked Flos' force machinery, froze the body and added
+	# death-slide damping — undo all of it so the demo actually drives
 	car.set_physics_process(true)
 	car.freeze = false  # the bust freezes the world; the demo unfreezes it
 	car.linear_damp = 0.01
