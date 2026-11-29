@@ -31,6 +31,10 @@ extends Resource
 @export var can_trigger := 6.0         # pickup box half-extents (m)
 @export var brew_drunk_at := 30        # brews collected = fully-drunk screen
 
+# ---- trick system (Tony-Hawk-style air + spin scoring) ----
+@export var ramp_count := 18          # launch ramps scattered on streets
+@export var trick_air_min := 0.35      # s airborne before it counts as a trick
+
 # ---- damage: ONE scalar, floor-clamped, never repaired (decision 10) ----
 @export var impact_threshold := 5.0    # m/s delta-v before an impact counts
 @export var impact_per_ms := 2.2       # condition lost per m/s of impact

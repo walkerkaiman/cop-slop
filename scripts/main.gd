@@ -7,6 +7,7 @@ const PoliceDirectorScript := preload("res://scripts/police_director.gd")
 const TrafficDirectorScript := preload("res://scripts/traffic_director.gd")
 const BeerPickupsScript := preload("res://scripts/beer_pickups.gd")
 const DrunkVisionScript := preload("res://scripts/drunk_vision.gd")
+const TrickSystemScript := preload("res://scripts/trick_system.gd")
 const TuningScript := preload("res://scripts/tuning.gd")
 const ArtScript := preload("res://scripts/art.gd")
 const UiSkin := preload("res://scripts/ui_skin.gd")
@@ -209,6 +210,8 @@ var _pickups: Node3D = null
 var cans := 0
 var _dbg_print := OS.has_environment("COPSLOP_DEBUG")
 var _drunk: CanvasLayer = null
+var _tricks: Node3D = null
+var trick_score := 0
 
 func _spawn_pickups() -> void:
 	# needs the road graph, which lives on the police director
@@ -225,6 +228,16 @@ func _spawn_pickups() -> void:
 	add_child(_drunk)
 	if OS.has_environment("COPSLOP_DRUNK_LEVEL"):
 		_drunk.set_level(clampf(float(OS.get_environment("COPSLOP_DRUNK_LEVEL")), 0.0, 1.0))
+	# trick system: ramps + air/spin scoring (takeoff watch needs the wheels)
+	_tricks = TrickSystemScript.new()
+	_tricks.name = "Tricks"
+	add_child(_tricks)
+	_tricks.setup(car, _wheels())
+	_tricks.scatter_ramps(police.graph, int(tuning.ramp_count))
+	_tricks.trick_scored.connect(_on_trick_scored)
+
+func _on_trick_scored(pts: int) -> void:
+	trick_score += pts
 
 func _on_can_collected(n: int) -> void:
 	cans = n
@@ -495,6 +508,8 @@ func _update_hud() -> void:
 	txt = txt + "    wallet $%d" % int(meta.wallet) if meta != null else txt
 	if cans > 0:
 		txt += "    brews: %d" % cans
+	if trick_score > 0:
+		txt += "    tricks: %d" % trick_score
 	if box_timer > 0.0:
 		txt += "    BOXED %d%%" % int(box_timer / BOX_IN_SECONDS * 100.0)
 	hud.text = txt
@@ -842,6 +857,8 @@ func _end_run(verdict: String) -> void:
 	# beer can bonus: greed pays — brews collected are worth can_payout each
 	var can_bonus := cans * int(tuning.can_payout)
 	payout += can_bonus
+	# trick points: air + spins score like Tony Hawk, banked at run end
+	payout += trick_score
 	_last_payout = payout
 	meta.add_money(payout)
 	meta.runs += 1
@@ -850,7 +867,7 @@ func _end_run(verdict: String) -> void:
 	# top_mph is the perk diagnostic readout: the same AUTO drive line with a
 	# different save should measure a different car. Slice 4 prints for WRECKED
 	# too (the wreck probe runs without COPSLOP_DEBUG), so this is unconditional.
-	print("[run] verdict=%s payout=%d (+%d brews) wallet=%d runs=%d best_survival=%.1f top_mph=%.1f" % [verdict, payout, can_bonus, meta.wallet, meta.runs, meta.best_survival, float(stats["top_mph"])])
+	print("[run] verdict=%s payout=%d (+%d brews +%d tricks) wallet=%d runs=%d best_survival=%.1f top_mph=%.1f" % [verdict, payout, can_bonus, trick_score, meta.wallet, meta.runs, meta.best_survival, float(stats["top_mph"])])
 	_show_busted_card(verdict)
 	run_over_card = true  # slice 6: R is dead until the card is up
 
