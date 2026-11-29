@@ -13,6 +13,7 @@ var _player: AudioStreamPlayer
 var _stream_idx := 0
 var _streams: Array[AudioStream] = []
 var _ducked := false
+var _scene_id := 0  # last seen current_scene instance id -> detect new levels
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # keep playing under any pause
@@ -40,6 +41,16 @@ func _load_playlist() -> void:
 			_streams.append(s)
 	print("[music] playlist loaded: ", _streams.size(), " tracks")
 
+func _pick_random() -> void:
+	# random song for the new level, never the one that just played
+	if _streams.size() < 2:
+		return
+	var next := _stream_idx
+	while next == _stream_idx:
+		next = randi_range(0, _streams.size() - 1)
+	_stream_idx = next
+	_play_current()
+
 func _play_current() -> void:
 	if _streams.is_empty():
 		return
@@ -50,6 +61,13 @@ func _play_current() -> void:
 func _process(_dt: float) -> void:
 	if _streams.is_empty():
 		return
+	# NEW LEVEL = new current_scene instance: start a random song
+	var scene := get_tree().current_scene
+	if scene != null and scene.get_instance_id() != _scene_id:
+		var first := _scene_id == 0
+		_scene_id = scene.get_instance_id()
+		if not first:  # boot keeps the startup track; every run shuffles
+			_pick_random()
 	# track finished -> next (wrap = playlist loop)
 	if not _player.playing:
 		_stream_idx = (_stream_idx + 1) % _streams.size()
