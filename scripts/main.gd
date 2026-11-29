@@ -215,7 +215,8 @@ func _spawn_pickups() -> void:
 	_pickups = BeerPickupsScript.new()
 	_pickups.name = "BeerPickups"
 	add_child(_pickups)
-	_pickups.setup(police.graph, car, int(tuning.can_count))
+	_pickups.setup(police.graph, car, int(tuning.can_count),
+		float(tuning.can_scale), float(tuning.can_trigger))
 	_pickups.collected.connect(_on_can_collected)
 
 func _on_can_collected(n: int) -> void:

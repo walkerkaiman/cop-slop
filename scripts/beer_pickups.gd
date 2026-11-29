@@ -13,9 +13,13 @@ var _n := 0
 var _cans: Array[Node3D] = []
 var _player: Node3D = null
 var _t := 0.0
+var _vis_scale := 4.5
+var _trigger := 6.0
 
-func setup(graph: RefCounted, player: Node3D, count: int) -> void:
+func setup(graph: RefCounted, player: Node3D, count: int, vis_scale: float = 4.5, trigger_m: float = 6.0) -> void:
 	_player = player
+	_vis_scale = vis_scale
+	_trigger = trigger_m
 	var keys: Array = graph.nodes.keys()
 	if keys.is_empty():
 		return
@@ -40,14 +44,14 @@ func _make_can(rng: RandomNumberGenerator) -> Node3D:
 	var holder := Node3D.new()
 	var vis := ModelLibScript.attach(holder, "beer_can")
 	if vis != null:
-		vis.scale = Vector3.ONE * 2.0  # 24 cm — visible from a chase cam
+		vis.scale = Vector3.ONE * _vis_scale
 		vis.rotation.y = rng.randf_range(0.0, TAU)
 	var area := Area3D.new()
-	# 3 m TALL box (suspension puts the chassis ~0.3 m up; a flat trigger
-	# misses the body — same pitfall as the spike strips)
+	# TALL box (suspension puts the chassis ~0.3 m up; a flat trigger misses
+	# the body — same pitfall as the spike strips)
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(4.0, 3.0, 4.0)
+	shape.size = Vector3(_trigger, 3.0, _trigger)
 	cs.shape = shape
 	area.position.y = 1.0
 	area.add_child(cs)

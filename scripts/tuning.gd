@@ -24,9 +24,11 @@ extends Resource
 @export var payout_per_sec := 2.0    # $ per second survived, floored to int
 
 # ---- beer can pickups (risk/reward: greed pays, cops escalate sooner) ----
-@export var can_count := 24            # cans scattered per run
+@export var can_count := 150           # cans scattered per run
 @export var can_payout := 15           # $ per can banked at run end
 @export var can_stage_boost := 0.12    # director stage-clock multiplier added per can
+@export var can_scale := 4.5           # visual scale (4.5x = 55 cm can, readable at speed)
+@export var can_trigger := 6.0         # pickup box half-extents (m)
 
 # ---- damage: ONE scalar, floor-clamped, never repaired (decision 10) ----
 @export var impact_threshold := 5.0    # m/s delta-v before an impact counts
