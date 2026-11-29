@@ -339,14 +339,13 @@ func _drive(_dt: float) -> void:
 		w.engine_force = (_wheel_engine_force() if w.use_as_traction else 0.0) * eff
 		w.wheel_friction_slip = slip
 		if w.use_as_steering:
-			# rate-limited progressive steering: ramp the wheel toward the
-			# requested lock. Ramp rate ~ (6 - speed/28) rad/s: ~6 rad/s
-			# parking, ~2 rad/s at highway speed. Softer floor than the old
-			# hard 0.22 speed-taper — the ramp IS the high-speed limiter.
-			var grip := clampf(1.0 - absf(speed_fwd) / 200.0, 0.5, 1.0)
-			var target := steer * 0.62 * grip
-			var rate := 6.0 - absf(speed_fwd) / 28.0
-			_steer_state = move_toward(_steer_state, target, maxf(rate, 1.2) * _dt)
+			# Official truck_town profile (Godot demo): STEER_LIMIT 0.4 rad,
+			# STEER_SPEED 1.5 rad/s. Ours slightly quicker for arcade chase:
+			# max lock 0.42 rad, ~2.4 rad/s ramp, lock tapers to 75% at
+			# 140 m/s (lateral-load cap) instead of a hard speed cliff.
+			var lock := 0.42 * clampf(1.0 - absf(speed_fwd) / 560.0, 0.75, 1.0)
+			var target := steer * lock
+			_steer_state = move_toward(_steer_state, target, 2.4 * _dt)
 			w.steering = _steer_state
 			# below half condition: wobble + a permanent pull (visuals + feel)
 			if c01 < float(tuning.wobble_below) and absf(speed_fwd) > 5.0:
