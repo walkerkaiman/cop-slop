@@ -742,11 +742,13 @@ func _scatter_props(roads: Array, buildings: Array) -> void:
 		"jersey_barrier", "stop_sign"]
 	total += _scatter_along(roads, rng, _sidewalk, 130.0, 55.0, 2.0)
 
-	# rooftop plant: roof_vent turbines only — hvac_unit and water_tank were
-	# placed from ring heights that don't match the kit GLB rooflines, so
-	# they floated/clipped; owner call: remove them
-	var _roof: Array = ["roof_vent"]
+	# rooftop plant: NONE — owner call. The kit GLB rooflines don't match the
+	# ring data cleanly (hvac/water tanks floated, then the vents did too),
+	# and the buildings' own rooftop detail reads fine on its own.
+	var _roof: Array = []
 	var near_list: Array = []
+	if _roof.is_empty():
+		return  # nothing left to place on roofs
 	for b in buildings:
 		var r0: Array = b["ring"]
 		if r0.is_empty():
