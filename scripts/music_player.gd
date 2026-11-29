@@ -6,7 +6,7 @@ extends Node
 
 const PLAYLIST_DIR := "res://assets/audio/playlist"
 const FULL_DB := 0.0          # driving volume
-const DUCK_DB := -12.0        # not-driving volume
+const DUCK_DB := -4.5         # not-driving volume (still clearly present)
 const DUCK_S := 0.6           # fade seconds
 
 var _player: AudioStreamPlayer
