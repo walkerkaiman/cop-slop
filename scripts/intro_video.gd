@@ -42,19 +42,29 @@ static func sync_convert() -> void:
 			else:
 				DirAccess.remove_absolute(ProjectSettings.globalize_path(VIDEO_DIR + "/" + stem + ".ogv"))
 				push_warning("[intro] bad source " + f + " (no theora stream after convert) — skipped")
-	if converted.is_empty():
-		return
-	# refresh the manifest so the new .ogv clips are playable immediately
+	# ALWAYS reconcile the manifest (prune entries whose files are gone,
+	# add .ogv files that exist): a stale manifest silently skips the intro
 	var ogvs: Array = []
 	for f in dir.get_files():
 		if f.get_extension().to_lower() == "ogv":
 			ogvs.append(f)
 	ogvs.sort()
-	var mf := FileAccess.open(VIDEO_DIR + "/intros.json", FileAccess.WRITE)
-	if mf != null:
-		mf.store_string(JSON.stringify(ogvs))
-		mf = null
-	print("[intro] manifest refreshed: ", ogvs.size(), " clips")
+	var mf_path := VIDEO_DIR + "/intros.json"
+	var current: Array = []
+	var mfile := FileAccess.open(mf_path, FileAccess.READ)
+	if mfile != null:
+		var parsed: Variant = JSON.parse_string(mfile.get_as_text())
+		mfile = null
+		if parsed is Array:
+			current = parsed
+	if current.size() != ogvs.size() or String(JSON.stringify(current)) != String(JSON.stringify(ogvs)):
+		var w := FileAccess.open(mf_path, FileAccess.WRITE)
+		if w != null:
+			w.store_string(JSON.stringify(ogvs))
+			w = null
+		print("[intro] manifest reconciled: ", ogvs.size(), " clips")
+	# invalidate the resource cache for the manifest so clip_list re-reads it
+	ResourceLoader.load(mf_path, "", ResourceLoader.CACHE_MODE_IGNORE)
 
 static func clip_list() -> Array:
 	# manifest is the source of truth (works in editor AND exported PCKs)
