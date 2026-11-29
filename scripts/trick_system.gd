@@ -9,6 +9,7 @@ extends Node3D
 ##   award points, pop a big center-screen callout that fades.
 
 signal trick_scored(points: int)
+signal landed_clean  # wheels-first upright landing — not a crash
 
 const ModelLibScript := preload("res://scripts/model_lib.gd")
 
@@ -109,6 +110,9 @@ func _land() -> void:
 		return  # curb hops aren't tricks
 	if car.global_transform.basis.y.y < 0.2:
 		return  # landed on roof/side: no style points for crashing
+	# UPRIGHT wheels-first landing: tell the game this is not a crash
+	# (ramp landings shouldn't cost condition the way wall hits do)
+	emit_signal("landed_clean")
 	var flips := int(_spin_deg / 360.0)
 	var base := int(_spin_deg * 2.0) + int(_air_t * 60.0)
 	var pts := base * (1 + flips)  # full rotations multiply

@@ -212,6 +212,7 @@ var _dbg_print := OS.has_environment("COPSLOP_DEBUG")
 var _drunk: CanvasLayer = null
 var _tricks: Node3D = null
 var trick_score := 0
+var _landing_grace := 0.0
 
 func _spawn_pickups() -> void:
 	# needs the road graph, which lives on the police director
@@ -235,6 +236,12 @@ func _spawn_pickups() -> void:
 	_tricks.setup(car, _wheels())
 	_tricks.scatter_ramps(police.graph, int(tuning.ramp_count))
 	_tricks.trick_scored.connect(_on_trick_scored)
+	_tricks.landed_clean.connect(_on_clean_landing)
+
+func _on_clean_landing() -> void:
+	# a trick landing is not a crash: give the suspension a moment to
+	# settle before impact damage starts counting again
+	_landing_grace = 0.6
 
 func _on_trick_scored(pts: int) -> void:
 	trick_score += pts
@@ -290,6 +297,8 @@ func _physics_process(dt: float) -> void:
 		_busted_update(dt)
 		return
 	_prev_v = car.linear_velocity  # contact_report fires after the step
+	if _landing_grace > 0.0:
+		_landing_grace -= get_physics_process_delta_time()
 	survived += dt
 	if OS.has_environment("COPSLOP_DEBUG") and fmod(survived, 5.0) < dt:
 		print("t=%.1f phys_frames=%d group_cops=%d traffic=%d cond=%.0f car_y=%.1f" % [survived, Engine.get_physics_frames(), get_tree().get_nodes_in_group("cops").size(), get_tree().get_nodes_in_group("carpool").size() - get_tree().get_nodes_in_group("cops").size(), condition, car.global_position.y])
@@ -555,6 +564,8 @@ var _debug_on := false
 func _on_impact_body(body: Node) -> void:
 	if caught:
 		return
+	if _landing_grace > 0.0:
+		return  # trick landing settle: ramps reward you, they don't wreck you
 	var v := car.linear_velocity
 	var dv := Vector2(_prev_v.x - v.x, _prev_v.z - v.z).length()
 	var over := dv - float(tuning.impact_threshold)

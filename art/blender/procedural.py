@@ -225,13 +225,16 @@ def ramp():
     (quarter-pipe-lite), wood tones. Blender Z-up conventions: width X,
     deck extends toward +Y (exports to Godot -Z, the car's forward), height Z.
     In-game the trick system attaches this GLB and bakes a trimesh collider."""
-    seg = 10
-    w, length, h = 3.5, 7.0, 1.8
+    seg = 16
+    # exit slope is 1.2*h/length rad = 6.4 deg: at 150 mph the launch is
+    # ~9 m/s vertical (about 1 s of air) instead of the old 22-deg lip,
+    # which the chassis couldn't track at speed and slammed into
+    w, length, h = 3.5, 14.0, 1.3
     bm = bmesh.new()
     left, right = [], []
     for i in range(seg + 1):
         t = i / seg
-        zz = h * pow(t, 1.6)      # concave: shallow entry, steep exit
+        zz = h * pow(t, 1.2)      # gentle: high-speed cars can TRACK the deck
         yy = length * t
         left.append(bm.verts.new((-w / 2.0, yy, zz)))
         right.append(bm.verts.new((w / 2.0, yy, zz)))
