@@ -30,11 +30,18 @@ static func sync_convert() -> void:
 			var out: Array = []
 			var rc := OS.execute("ffmpeg", ["-y", "-loglevel", "error", "-i", src,
 				"-q:v", "7", "-q:a", "4", "-vf", "scale=1280:-2", dst], out)
-			if rc == 0 and FileAccess.file_exists(VIDEO_DIR + "/" + stem + ".ogv"):
+			# validate the conversion (a truncated source converts to junk):
+			# ffprobe must see a theora video stream, else delete and skip
+			var probe: Array = []
+			var prc := OS.execute("ffprobe", ["-v", "error", "-select_streams", "v",
+				"-show_entries", "stream=codec_name", "-of", "csv=p=0", dst], probe)
+			var codec := "" if probe.is_empty() else String(probe[0]).strip_edges()
+			if rc == 0 and prc == 0 and codec.contains("theora"):
 				converted.append(f)
 				print("[intro] converted ", f, " -> ", stem + ".ogv")
 			else:
-				push_warning("[intro] ffmpeg failed on " + f + " rc=" + str(rc))
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(VIDEO_DIR + "/" + stem + ".ogv"))
+				push_warning("[intro] bad source " + f + " (no theora stream after convert) — skipped")
 	if converted.is_empty():
 		return
 	# refresh the manifest so the new .ogv clips are playable immediately
@@ -98,6 +105,20 @@ func _ready() -> void:
 	hint.add_theme_font_size_override("font_size", 16)
 	add_child(hint)
 	_player.finished.connect(_emit_done)
+	# fail-safe: a corrupt/unplayable stream never fires `finished` — the
+	# world would stay paused forever. Watchdog clears the intro instead.
+	_deadline = Time.get_ticks_msec() + 2000
+	set_process(true)
+
+var _deadline := 0
+
+func _process(_dt: float) -> void:
+	if _done:
+		return
+	if _player != null and not _player.is_playing() \
+			and Time.get_ticks_msec() > _deadline:
+		push_warning("[intro] clip never started — skipping")
+		_emit_done()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _done:

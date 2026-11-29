@@ -14,6 +14,7 @@ var _stream_idx := 0
 var _streams: Array[AudioStream] = []
 var _ducked := false
 var _scene_id := 0  # last seen current_scene instance id -> detect new levels
+var _started := false  # music starts when the DRIVING starts, not at launch
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # keep playing under any pause
@@ -21,8 +22,8 @@ func _ready() -> void:
 	_player.bus = "Master"
 	add_child(_player)
 	_load_playlist()
-	if not _streams.is_empty():
-		_play_current()
+	# NO autoplay here: _process starts the first track once the intro
+	# video finishes (or right away when no intro plays).
 
 func _load_playlist() -> void:
 	var files := PackedStringArray()
@@ -81,9 +82,16 @@ func _process(_dt: float) -> void:
 		_scene_id = scene.get_instance_id()
 		if not first:  # boot keeps the startup track; every run shuffles
 			_pick_random()
-	# intro video owns the pre-roll: hold the music until the clip ends
+	# intro video owns the pre-roll: hold the music until the clip ends —
+	# the first track starts when the driving starts, not at launch
 	var intro_live := not get_tree().get_nodes_in_group("intro_video").is_empty()
-	_player.stream_paused = intro_live
+	if intro_live:
+		_player.stream_paused = true
+		return
+	if not _started:
+		_started = true
+		_play_current()
+	_player.stream_paused = false
 	# track finished -> next (wrap = playlist loop)
 	if not _player.playing:
 		_stream_idx = (_stream_idx + 1) % _streams.size()
