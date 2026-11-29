@@ -8,6 +8,7 @@ const TrafficDirectorScript := preload("res://scripts/traffic_director.gd")
 const BeerPickupsScript := preload("res://scripts/beer_pickups.gd")
 const DrunkVisionScript := preload("res://scripts/drunk_vision.gd")
 const TrickSystemScript := preload("res://scripts/trick_system.gd")
+const IntroVideoScript := preload("res://scripts/intro_video.gd")
 const TuningScript := preload("res://scripts/tuning.gd")
 const ArtScript := preload("res://scripts/art.gd")
 const UiSkin := preload("res://scripts/ui_skin.gd")
@@ -73,6 +74,11 @@ func _ready() -> void:
 	_build_hud()
 	# ESC/P pause menu: boots with persisted settings applied (master volume).
 	GameSettingsScript.apply_master(float(GameSettingsScript.load_all().get("master", 1.0)))
+	# intro video (owner-curated clips): plays BEFORE gameplay and music —
+	# random clip, any key skips. Boot and every post-shop reload land here.
+	if not _shot and not OS.has_environment("COPSLOP_AUTO") \
+			and not OS.has_environment("COPSLOP_QUIET"):
+		_play_intro_video()
 	var pause_menu: CanvasLayer = PauseMenuScript.new()
 	pause_menu.name = "PauseLayer"
 	add_child(pause_menu)
@@ -80,6 +86,24 @@ func _ready() -> void:
 	if not OS.has_environment("COPSLOP_QUIET"):
 		_setup_engine_audio()
 		_setup_chase_siren()
+
+## Intro video: freeze the world (cops, timers, everything) while the clip
+## plays on top; resume gameplay and start the music when it ends/skips.
+func _play_intro_video() -> void:
+	if IntroVideoScript.clip_list().is_empty():
+		return
+	get_tree().paused = true
+	var intro := IntroVideoScript.new()
+	intro.name = "IntroVideo"
+	intro.finished.connect(_intro_done)
+	add_child(intro)
+	if _debug_on:
+		print("[intro] playing, world paused")
+
+func _intro_done() -> void:
+	get_tree().paused = false
+	if _debug_on:
+		print("[intro] done, gameplay starts")
 
 var CityLoaderScript := preload("res://scripts/city_loader.gd")
 

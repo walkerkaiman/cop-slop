@@ -81,6 +81,9 @@ func _process(_dt: float) -> void:
 		_scene_id = scene.get_instance_id()
 		if not first:  # boot keeps the startup track; every run shuffles
 			_pick_random()
+	# intro video owns the pre-roll: hold the music until the clip ends
+	var intro_live := not get_tree().get_nodes_in_group("intro_video").is_empty()
+	_player.stream_paused = intro_live
 	# track finished -> next (wrap = playlist loop)
 	if not _player.playing:
 		_stream_idx = (_stream_idx + 1) % _streams.size()
