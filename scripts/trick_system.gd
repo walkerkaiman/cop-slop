@@ -35,11 +35,14 @@ var _pop_t := 0.0
 var score := 0
 var rng := RandomNumberGenerator.new()
 
-func setup(p_car: RigidBody3D) -> void:
+## ground_len: how far below the body origin the road sits when the car is
+## settled (stock stance = 1.6; taller stances must lengthen the probe or the
+## trick system reads every frame as airborne).
+func setup(p_car: RigidBody3D, ground_len: float = 1.6) -> void:
 	car = p_car
 	if _probe == null:
 		_probe = RayCast3D.new()
-		_probe.target_position = Vector3.DOWN * 1.6  # wheel sag + suspension max
+		_probe.target_position = Vector3.DOWN * ground_len  # wheel sag + suspension max
 		_probe.collision_mask = 1  # world layer only
 		_probe.enabled = false
 		car.add_child(_probe)

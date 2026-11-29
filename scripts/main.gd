@@ -62,6 +62,9 @@ func _ready() -> void:
 	_engine0 = float(tuning.engine_force)  # pre-perk baseline (see _drive)
 	meta = MetaScript.new()
 	meta.load_save()
+	# Probe/test seam: COPSLOP_CAPSTONE force-owns capstone perks at boot so a
+	# probe can watch a capstone behavior without touching user://save.
+	_force_capstones()
 	# Slice 3: owned perks mutate THIS tuning instance before the car exists, so
 	# every downstream consumer (wheels, damage, spikes) sees the bought car.
 	PerkTreeScript.apply(tuning, meta.perks)
@@ -90,6 +93,37 @@ func _ready() -> void:
 	if not OS.has_environment("COPSLOP_QUIET"):
 		_setup_engine_audio()
 		_setup_chase_siren()
+
+## COPSLOP_CAPSTONE="flight88,tornado" (or "all") -> own those capstones' perks
+## for this process only (nothing is written to the save). Flag names are the
+## `capstone` field on the tier-3 entries of perk_tree.CATEGORIES.
+func _force_capstones() -> void:
+	if not OS.has_environment("COPSLOP_CAPSTONE"):
+		return
+	var raw := String(OS.get_environment("COPSLOP_CAPSTONE")).to_lower()
+	var want := {}
+	for f in raw.split(","):
+		var flag := String(f).strip_edges()
+		if flag != "":
+			want[flag] = true
+	for pid in PerkTreeScript.BY_ID:
+		var perk: Dictionary = PerkTreeScript.BY_ID[pid]
+		var capstone := String(perk.get("capstone", ""))
+		if capstone != "" and (want.get("all", false) or want.has(capstone)):
+			meta.perks[String(pid)] = true
+			if _dbg_print:
+				print("[capstone] forced ", pid)
+
+## True when an owned perk carries this capstone behavior flag — the tier-3
+## specials are behavior switches, not tuning mods (see perk_tree.gd).
+func _owns_capstone(flag: String) -> bool:
+	for pid in meta.perks:
+		if not bool(meta.perks[pid]):
+			continue
+		var perk: Dictionary = PerkTreeScript.BY_ID.get(String(pid), {})
+		if String(perk.get("capstone", "")) == flag:
+			return true
+	return false
 
 ## Intro video: freeze the world (cops, timers, everything) while the clip
 ## plays on top; resume gameplay and start the music when it ends/skips.
@@ -122,7 +156,22 @@ var _traction0 := 100.0
 # real emergent behavior, not a scripted tween. Frame convention: the body
 # drives toward local +X, so the -Z-forward GLB visual hangs off a -90 deg
 # yaw and every fwd read uses basis.x (old -basis.z math retired).
+# body origin -> wheel contact patch at rest; 0.81 with the stock 0.35 wheels,
+# taller on the MONSTER TRUCK stance (see _spawn_car). Consumers that raycast
+# for the road under the car (trick system) read this.
+var _ride := 0.81
+
 func _spawn_car() -> void:
+	# MONSTER TRUCK capstone: ONE stance switch drives the whole build — giant
+	# wheels, longer spring travel, a taller chassis box hung at the SAME height
+	# over the road, a lifted shell, and a matching spawn drop. Everything here
+	# collapses to the stock numbers when the perk is not owned.
+	var monster := _owns_capstone("monster_truck")
+	var wr := 0.9 if monster else 0.35    # physics + visual wheel radius
+	var rest := 0.55 if monster else 0.2  # SuspensionFlos rest length
+	# 0.35 mount drop + the spring sagging ~0.09 under 1500 kg + the radius
+	var wheel_c := 0.35 + rest - 0.09
+	_ride = wheel_c + wr
 	car = CarFlos.new()
 	car.mass = 1500.0
 	# Forces do NOT wake a sleeping body in Godot — only impulses/contacts do.
@@ -150,10 +199,18 @@ func _spawn_car() -> void:
 		body.rotation.y = -PI / 2.0  # authored -Z forward -> body +X forward
 		# wells land on the resting wheel centers (attach -0.35 + ~0.075 droop
 		# with the short 0.16 rest length); -0.43 - 0.35 = -0.78 body offset.
-		body.position = Vector3(0.0, -0.775, 0.0)
+		# monster truck: the shell climbs with the wheel centers (same well fit),
+		# which is what lifts the body off the road.
+		body.position = Vector3(0.0, -0.775 - (wheel_c - 0.46), 0.0)
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(4.4, 0.9, 2.0)  # long axis on X now (Flos frame)
+	if monster:
+		# Tall box, hung so its underside still rides ~0.35 m over the road: the
+		# chassis keeps contact with a cop car (no contact = no crush) but the
+		# shove lands below the CoM, so traffic gets thrown instead of the car.
+		box.size = Vector3(4.4, 1.7, 2.0)
+		col.position = Vector3(0.0, 0.85 - (_ride - 0.35), 0.0)
 	col.shape = box
 	car.add_child(col)
 	# impact damage source: new contacts (body_entered, the Godot-4 replacement
@@ -183,7 +240,7 @@ func _spawn_car() -> void:
 		s.is_steer = cfg["steer"]
 		s.is_drive = cfg["drive"]
 		s.mirror_wheel = cfg["mirror"]
-		s.wheel_radius = 0.35  # matches the art (model wheels: r=0.35)
+		s.wheel_radius = wr  # stock art is r=0.35; monster truck rolls on r=0.9
 		var rc := RayCast3D.new()
 		rc.name = "RayCast3D"  # SuspensionFlos @onready $RayCast3D
 		rc.enabled = false  # sampled via force_raycast_update() (addon pattern)
@@ -204,11 +261,14 @@ func _spawn_car() -> void:
 		# authored/perked baseline (tuning.engine_force carries the v8
 		# x1.12 when owned) so the roguelike loop stays observable.
 		w.engine_force = float(tuning.engine_force)
+		# Native VehicleWheel3D.radius is read-only in 4.7 (wheel.gd rename note
+		# says why); publish the effective radius as meta for probes/tests.
+		w.set_meta("phys_radius", wr)
 		var wvis := ModelLibScript.attach(w, "wheel")
 		if wvis != null:
 			wvis.name = "MeshInstance3D2"  # wheel.gd $-path
 			wvis.rotation.y = -PI / 2.0
-			wvis.position = Vector3(0.0, -0.35, 0.0)
+			wvis.position = Vector3(0.0, -wr, 0.0)  # glb origin is at the ground
 		s.add_child(w)
 		chassis.add_child(s)  # ChassisFlos._ready collects suspension children
 	car.add_child(chassis)
@@ -265,7 +325,9 @@ func _spawn_car() -> void:
 	_traction0 = float(car.lateral_traction)
 	# spawn on the road-graph node nearest the bake origin, at street level
 	add_child(car)
-	car.global_position = _spawn_pos() + Vector3.UP * 1.2
+	# stock stance: 1.2 - 0.81 = a 0.3 m drop onto the road; the monster stance
+	# starts at the same height above the tarmac, so it does not sink in
+	car.global_position = _spawn_pos() + Vector3.UP * (1.2 + (_ride - 0.81))
 	# the demo .tscn wires timers in-editor; we build in code, so wire here.
 	# AFTER add_child: these are @onready refs, null until the tree entry.
 	car.air_postpone.timeout.connect(car._on_air_postpone_timeout)
@@ -340,7 +402,7 @@ func _spawn_pickups() -> void:
 	_tricks = TrickSystemScript.new()
 	_tricks.name = "Tricks"
 	add_child(_tricks)
-	_tricks.setup(car)
+	_tricks.setup(car, _ride + 0.8)  # stock: the original 1.6 m probe
 	_tricks.scatter_ramps(police.graph,
 		int(tuning.ramp_count) + int(tuning.barrel_ramp_count),
 		int(tuning.barrel_ramp_count))

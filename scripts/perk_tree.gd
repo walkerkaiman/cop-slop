@@ -1,9 +1,11 @@
 extends RefCounted
 ## perk_tree: the ONE table of perk effects (Slice 3 — the real tree).
 ##
-## 4 categories x 3 tiers. A perk is pure data: its `mods` are tuning
-## mutations and apply() is the only place those mutations touch the car, so
-## balance lives in one file and main.gd stays effect-free.
+## 4 categories x 3 tiers (tier 3 = that branch's capstone). A perk is pure
+## data: its `mods` are tuning mutations and apply() is the only place those
+## mutations touch the car, so balance lives in one file and main.gd stays
+## effect-free. A capstone carries NO mods: `capstone` is a behavior flag that
+## main.gd reads for the physics spectacle, never a stat multiplier.
 ##
 ## mods shape (see .hermes/plans/roguelike/03-program-design.md):
 ##   {"param": value}      -> multiplicative  tuning.param *= value
@@ -20,6 +22,8 @@ const CATEGORIES := {
 			"cost": 180, "tier": 1, "prev": "v8_swap", "mods": {"engine_force": 1.12}},
 		{"id": "forged_internals", "name": "FORGED INTERNALS", "desc": "+25% engine pull",
 			"cost": 600, "tier": 2, "prev": "nitro_injection", "mods": {"engine_force": 1.25}},
+		{"id": "flight_88", "name": "FLIGHT @ 88 MPH", "desc": "hold 88 and the car forgets it is a car",
+			"cost": 1400, "tier": 3, "prev": "forged_internals", "capstone": "flight88", "mods": {}},
 	],
 	"handling": [
 		{"id": "sport_tires", "name": "SPORT TIRES", "desc": "+15% grip, healthy or wrecked",
@@ -28,6 +32,8 @@ const CATEGORIES := {
 			"cost": 320, "tier": 1, "prev": "sport_tires", "mods": {"grip_full": 1.1, "grip_wrecked": 1.1, "wobble_below": 0.7}},
 		{"id": "all_wheel_drive", "name": "ALL-WHEEL DRIVE", "desc": "grip barely dies when the car does",
 			"cost": 520, "tier": 2, "prev": "race_suspension", "mods": {"grip_full": 1.1, "grip_wrecked": 1.4}},
+		{"id": "monster_truck", "name": "MONSTER TRUCK", "desc": "tractor tyres: the cop net is a speed bump",
+			"cost": 1200, "tier": 3, "prev": "all_wheel_drive", "capstone": "monster_truck", "mods": {}},
 	],
 	"armor": [
 		{"id": "reinforced_bumper", "name": "REINFORCED BUMPER", "desc": "crash condition -25%",
@@ -36,6 +42,8 @@ const CATEGORIES := {
 			"cost": 300, "tier": 1, "prev": "reinforced_bumper", "mods": {"impact_per_ms": 0.8, "impact_hit_cap": 0.7}},
 		{"id": "run_flats", "name": "RUN-FLATS", "desc": "spike strips cost a third of the condition",
 			"cost": 640, "tier": 2, "prev": "roll_cage", "mods": {"spike_damage": 0.35}},
+		{"id": "wrecking_ball", "name": "WRECKING BALL", "desc": "hit a wall at 30 and the wall takes the damage",
+			"cost": 1600, "tier": 3, "prev": "run_flats", "capstone": "wrecking_ball", "mods": {}},
 	],
 	"getaway": [
 		{"id": "loud_pipes", "name": "LOUD PIPES", "desc": "spike strips deploy 40% less often",
@@ -44,6 +52,8 @@ const CATEGORIES := {
 			"cost": 340, "tier": 1, "prev": "loud_pipes", "mods": {"spike_max_active": 0.5, "spike_lead": 0.75}},
 		{"id": "ghost_run", "name": "GHOST RUN", "desc": "one free escape: the first box-in of each run folds open instead of cuffing you",
 			"cost": 800, "tier": 2, "prev": "grease", "mods": {"top_speed_floor": 1.2, "grip_wrecked": 1.15}},
+		{"id": "tornado", "name": "TORNADO", "desc": "the car is the weather now: anything close gets yeeted",
+			"cost": 1000, "tier": 3, "prev": "ghost_run", "capstone": "tornado", "mods": {}},
 	],
 }
 

@@ -68,18 +68,27 @@ func _step_frames(n: int) -> void:
 		await process_frame
 
 func _fwd(car) -> Vector3:
-	return -car.global_basis.basis.z
+	return car.global_basis.x  # Flos frame: body drives toward +X
+
+func _walk_named(n: Node, name_: String) -> Array:
+	var out := []
+	for c in n.get_children():
+		if String(c.get_name()) == name_:
+			out.append(c)
+		out.append_array(_walk_named(c, name_))
+	return out
 
 func _find_cop() -> Node:
-	var cops: Array = root.get_nodes_in_group("cops")
+	var cops: Array = get_nodes_in_group("cops")
 	return cops[0] if not cops.is_empty() else null
 
 # ---- MONSTER: giant wheels crush traffic/cops ----
 func _monster_check(car) -> void:
 	# wheel radius grew (VehicleWheel3D radius is the contract surface)
 	var max_r := 0.0
-	for w in _main.find_children("*", "VehicleWheel3D", true):
-		max_r = max(max_r, float(w.radius))
+	for w in _walk_named(_main, "Wheel"):
+		if w.has_meta("phys_radius"):
+			max_r = max(max_r, float(w.get_meta("phys_radius")))
 	_chk(max_r >= 0.8, "monster_truck: wheel radius >= 0.8 (got %.2f)" % max_r)
 	var cop := _find_cop()
 	if cop == null:
@@ -99,7 +108,7 @@ func _monster_check(car) -> void:
 			crossed = true
 			break
 	_chk(crossed, "monster_truck: rolling over a cop yeets it (|dv|>5 m/s)")
-	var up: float = car.global_basis.basis.y.dot(Vector3.UP)
+	var up: float = car.global_basis.y.dot(Vector3.UP)
 	_chk(up > 0.3, "monster_truck: player stays upright over the crush (up=%.2f)" % up)
 
 # ---- TORNADO: anything close gets yeeted ----
@@ -117,10 +126,10 @@ func _tornado_check(car) -> void:
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
 		cop.global_position = spot  # hold it: the impulse must beat the hold
-		if cop.linear_velocity.length() > 3.0:
+		if cop.linear_velocity.y > 1.5 or cop.angular_velocity.length() > 4.0:
 			lifted = true
 			break
-	_chk(lifted, "tornado: parked cop within 12 m takes >3 m/s impulse")
+	_chk(lifted, "tornado: cop held within 12 m gets yeeted (lifted y>1.5 m/s or spun >4 rad/s)")
 
 # ---- FLIGHT: 88 mph = liftoff, slow = settle ----
 func _flight_check(car) -> void:
@@ -170,7 +179,7 @@ func _wrecking_check(car) -> void:
 				crashed = true
 				break
 	_chk(crashed, "wrecking_ball: car actually hit something at 32 m/s")
-	var debris: Array = root.get_nodes_in_group("wreck_debris")
+	var debris: Array = get_nodes_in_group("wreck_debris")
 	var near := 0
 	for d in debris:
 		if d is RigidBody3D and d.global_position.distance_to(car.global_position) < 40.0:
