@@ -138,16 +138,23 @@ def gen(args):
                 # SQUARE footprints: kit GLBs scale uniformly (sxz fits the
                 # narrow axis), so any rectangular ring leaves an invisible
                 # collision apron past the visible model. Square rings =>
-                # collision == visible model exactly.
-                side = rng.uniform(14.0, min(x1 - x0, z1 - z0))
+                # collision == visible model exactly. Cap side at 45 m so
+                # blocks keep drivable gaps between buildings.
+                side = rng.uniform(14.0, min(45.0, x1 - x0, z1 - z0))
                 lx0 = x0 + rng.uniform(1.0, max(1.0, x1 - x0 - side - 1.0))
                 lz0 = z0 + rng.uniform(1.0, max(1.0, z1 - z0 - side - 1.0))
                 lx1 = lx0 + side
                 lz1 = lz0 + side
                 if lx1 - lx0 < 6 or lz1 - lz0 < 6:
                     continue
-                base_h = 10.0 + (1.0 - dc) * rng.uniform(15.0, 90.0)
-                h = round(min(base_h, 100.0), 1)
+                # kit tiles are cube-ish (footprint 2x2u, height 1.0-1.7u) and
+                # the loader scales them UNIFORMLY to the footprint: the
+                # visible model height is side * (hm/2) ~ 0.5-0.85 x side, and
+                # the collision extrusion uses the ring height verbatim. Emit
+                # heights in that same ratio band so model == collider (no
+                # invisible collar above the roofline).
+                ratio = rng.uniform(0.5, 0.85)
+                h = round(side * ratio, 1)
                 ring = [[round(lx0, 1), round(lz0, 1)], [round(lx1, 1), round(lz0, 1)],
                         [round(lx1, 1), round(lz1, 1)], [round(lx0, 1), round(lz1, 1)]]
                 buildings.append({"ring": ring, "base": 0.0, "height": h})
