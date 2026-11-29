@@ -93,7 +93,7 @@ under the player instead of staying up there.
 @export var tornado_spin_rads := 8.0     # target tumble rate (rad/s)
 @export var tornado_cooldown := 3.0      # s before the same body gets hit again
 
-# ---- capstone: WRECKING BALL (tier-3: hard hits knock buildings loose) ----
+# ---- capstone: WRECKING BALL (tier-3: the WHOLE building comes down) ----
 # Additive knobs only: with the perk unowned none of these are read.
 @export var wreck_hit_dv := 8.0      # m/s of car delta-v before a building hit counts
 """
@@ -103,16 +103,59 @@ second late, which is exactly when the car is still inside the wall.
 @example wreck_step_dv = 2.0
 """
 @export var wreck_step_dv := 2.0     # m/s lost in one physics step = an impact
-@export var wreck_pool := 6          # debris bodies, reused map-wide (never per building)
+@export var wreck_pool := 4          # building proxies, reused map-wide (never per building)
 """
-@param wreck_chunks how many pool bodies get stood up at one collapsing building:
-2-4 stacked slabs approximating the footprint, shoved the way the car was going.
-@param wreck_dv_mps shove speed given to those slabs (m/s, impact direction).
-@example wreck_chunks = 3
-@example wreck_dv_mps = 6.0
+@param wreck_proxy_density effective kg per cubic metre of a struck building. A
+concrete shell around empty floors is far lighter than solid rock, so this sits
+well under concrete (2400): a 24 x 11 x 11 m mid-rise lands in the tens of
+tonnes, which is what lets a 1.5 t car plow PAST it instead of bouncing.
+@param wreck_proxy_min_kg / wreck_proxy_max_kg clamps so a shed does not weigh
+nothing and a superblock does not weigh a mountain.
+@example wreck_proxy_density = 12.0
+@example wreck_proxy_min_kg = 6000.0
+@example wreck_proxy_max_kg = 90000.0
 """
-@export var wreck_chunks := 3
-@export var wreck_dv_mps := 6.0
+@export var wreck_proxy_density := 12.0
+@export var wreck_proxy_min_kg := 6000.0
+@export var wreck_proxy_max_kg := 90000.0
+"""
+@param wreck_launch_x how much of the car's speed gets handed to the whole
+building along the impact heading, wreck_launch_min_mps / _max_mps clamping it
+and wreck_launch_up_mps the lift that makes it FLY rather than scrape.
+@example wreck_launch_x = 1.35
+@example wreck_launch_min_mps = 15.0
+@example wreck_launch_max_mps = 34.0
+@example wreck_launch_up_mps = 5.5
+"""
+@export var wreck_launch_x := 1.35
+@export var wreck_launch_min_mps := 15.0
+@export var wreck_launch_max_mps := 34.0
+@export var wreck_launch_up_mps := 5.5
+"""
+@param wreck_open_s how long a struck building stops colliding with the PLAYER
+(it is flying away; the car is inside it). The chase keeps eating it. Long
+enough that the car comes out the far side of the footprint, short enough that
+downtown is solid again before the next pass.
+@param wreck_open_reach_m how close the car has to be to a face for the swap to
+open it — the "bearing down on it" trigger knocks a building loose at distance
+but must not pre-open the wall the crash is about to happen against.
+@example wreck_open_s = 4.5
+@example wreck_open_reach_m = 7.0
+"""
+@export var wreck_open_s := 4.5
+@export var wreck_open_reach_m := 7.0
+"""
+@param wreck_prop_min_mps car speed for a hit on a palm/prop to count as hard
+enough to put it on the ground, wreck_yeet_mps the dv the collision hands over.
+@param wreck_prop_max_m biggest static prop the ball converts into a proxy
+(bigger than that it is city infrastructure, not street furniture).
+@example wreck_prop_min_mps = 8.0
+@example wreck_yeet_mps = 9.0
+@example wreck_prop_max_m = 8.0
+"""
+@export var wreck_prop_min_mps := 8.0
+@export var wreck_yeet_mps := 9.0
+@export var wreck_prop_max_m := 8.0
 """
 @param wreck_reach_m how far from the car a wall can still be billed to it. The
 Tampa grid puts facades 12-20 m off the centreline and whole stretches of the
@@ -145,14 +188,8 @@ second pass down the same street finds every building it already hit immune.
 """
 @export var wreck_repeat_s := 6.0
 """
-@param wreck_chunk_kg mass of a base-sized chunk. Light rubble gets swept aside
-by a car at 30 m/s; the pile has to answer the car, which is the swap's point.
-@example wreck_chunk_kg = 2400.0
-"""
-@export var wreck_chunk_kg := 2400.0
-"""
 @param wreck_range_m debris further than this from the car goes back to the pool
-(so the proxy never sits across the map) and the static chunk stands again.
+(so the proxy never sits across the map) and the building stands again.
 @example wreck_range_m = 150.0
 """
 @export var wreck_range_m := 150.0
@@ -177,9 +214,9 @@ that building to be the one it hit.
 """
 @export var wreck_yeet_reach_m := 5.0
 """
-@param wreck_hold_s how long a knocked building stays dynamic. The slabs are
-reclaimed when they have all come to rest (or after this timeout), whichever
-comes first, and the static building goes back up.
+@param wreck_hold_s how long a knocked building stays dynamic. The proxy is
+reclaimed when it has all come to rest (or after this timeout), whichever
+comes first, and the building goes back up.
 @example wreck_hold_s = 20.0
 """
 @export var wreck_hold_s := 20.0

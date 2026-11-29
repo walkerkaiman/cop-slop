@@ -82,6 +82,7 @@ func _build_ground(meta: Dictionary, roads: Array) -> void:
 
 	# land collision: solid box, top flush with y=0
 	var body := StaticBody3D.new()
+	body.set_meta("road", true)  # land slab: never a wrecking-ball candidate
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(ext.x, 3.0, ext.y)
@@ -119,6 +120,7 @@ func _build_ground(meta: Dictionary, roads: Array) -> void:
 	add_child(si)
 	si.global_position = c3 + Vector3.UP * -0.30
 	var wb := StaticBody3D.new()
+	wb.set_meta("road", true)  # sea floor: never a wrecking-ball candidate
 	var wcs := CollisionShape3D.new()
 	wcs.shape = WorldBoundaryShape3D.new()
 	wb.add_child(wcs)
@@ -167,6 +169,7 @@ func _build_roads(roads: Array) -> void:
 	# creates a StaticBody3D sibling automatically — trimesh collision so
 	# elevated roads are drivable
 	mi.create_trimesh_collision()
+	_tag_road_colliders(mi)
 	# lane paint: the same mesh again, 2 cm up, drawing only the lines
 	var paint := MeshInstance3D.new()
 	paint.mesh = arr
@@ -176,6 +179,22 @@ func _build_roads(roads: Array) -> void:
 	add_child(paint)
 
 # ---------- buildings (height-classified scan materials) ----------
+
+## ---------- WRECKING BALL capstone support (main.gd drives this) ----------
+## One entry per building RING (index into buildings.json), filled while the
+## city is built: the box the strike has to stand in for, and the visual the
+## proxy takes over. City collision is merged per block, so a struck collider
+## cannot say which building it was - the ring index (hero bodies carry it as
+## meta) or the impact point against these boxes does.
+var _wreck_box: Array[AABB] = []
+var _wreck_mid: Array[Vector3] = []
+var _wreck_hero: Array[bool] = []
+var _wreck_node: Array = []       # tier-A: the one GLB node that IS the building
+var _wreck_mmi: Array = []        # tier-B: the MultiMeshInstance3D batch it lives in
+var _wreck_idx: Array[int] = []   # tier-B: its instance index in that batch
+var _wreck_xf: Array[Transform3D] = []  # tier-B: its transform in that batch
+var _wreck_out := {}              # ring -> transform it was drawn at, while flying
+
 
 func _build_buildings(buildings: Array) -> void:
 	# stucco single-story (< 4.5 m), windowed scan (4.5..25 m — includes
@@ -452,6 +471,14 @@ func _build_buildings(buildings: Array) -> void:
 		occ_keys[model_rings.find_key(m)] = true
 	var mm_groups: Dictionary = {}  # "type|cellx|cellz" -> {type, transforms}
 	var heroes_placed := 0
+	_wreck_box.resize(buildings.size())
+	_wreck_mid.resize(buildings.size())
+	_wreck_hero.resize(buildings.size())
+	_wreck_node.resize(buildings.size())
+	_wreck_mmi.resize(buildings.size())
+	_wreck_idx.resize(buildings.size())
+	_wreck_idx.fill(-1)
+	_wreck_xf.resize(buildings.size())
 	for k in model_rings:
 		var m: Dictionary = model_rings[k]
 		var w: float = float(m["mx"].x) - float(m["mn"].x)
@@ -501,6 +528,9 @@ func _build_buildings(buildings: Array) -> void:
 			# tagged so the wrecking-ball capstone can tell a building hit from a
 			# palm/prop/road hit without walking the tree (main.gd _wreck_*)
 			sb.set_meta("building", true)
+			sb.set_meta("ring", k)  # this collider is ONE building: which one
+			_wreck_hero[k] = true
+			_wreck_node[k] = inst
 			heroes_placed += 1
 		else:
 			# tier B: batch into a MultiMesh keyed type + 600 m cell. One
@@ -508,7 +538,7 @@ func _build_buildings(buildings: Array) -> void:
 			var cell: int = int(floor(cx / 600.0)) * 4096 + int(floor(cz / 600.0))
 			var gkey := String(m["id"]) + "|" + str(cell)
 			if not mm_groups.has(gkey):
-				mm_groups[gkey] = {"id": String(m["id"]), "xf": [], "hsum": 0.0}
+				mm_groups[gkey] = {"id": String(m["id"]), "xf": [], "keys": [], "hsum": 0.0}
 			# orientation: 90-degree steps (seeded off the ring index), keep
 			# the footprint within the ring bbox by using min-side scale
 			var rot_y := float(90 * ((int(k) * 7) % 4))
@@ -516,6 +546,7 @@ func _build_buildings(buildings: Array) -> void:
 			var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(rot_y)).scaled(Vector3(float(m["sxz"]), float(m["sy"]), float(m["sxz"]))),
 				Vector3(cx, base, cz))
 			mm_groups[gkey]["xf"].append(xf)
+			mm_groups[gkey]["keys"].append(int(k))
 			mm_groups[gkey]["hsum"] += hgt
 	for gkey in mm_groups:
 		var g: Dictionary = mm_groups[gkey]
@@ -537,6 +568,16 @@ func _build_buildings(buildings: Array) -> void:
 		var avg_h: float = float(g["hsum"]) / float(n)
 		mmi.material_override = mats[0] if avg_h < 4.5 else (mats[1] if avg_h < 25.0 else mats[2])
 		add_child(mmi)
+		# remember WHERE each of these buildings lives in the batch, so a strike
+		# can blank its instance and carry the mesh away (wreck_claim_visual)
+		var keys: Array = g["keys"]
+		for i in n:
+			var kk: int = int(keys[i])
+			if kk < 0 or kk >= _wreck_mmi.size():
+				continue
+			_wreck_mmi[kk] = mmi
+			_wreck_idx[kk] = i
+			_wreck_xf[kk] = g["xf"][i]
 	var mm_sum := 0
 	for gkey in mm_groups:
 		mm_sum += (mm_groups[gkey]["xf"] as Array).size()
@@ -616,12 +657,27 @@ func _combined_aabb(root: Node3D) -> AABB:
 
 func _index_buildings(buildings: Array) -> void:
 	var cell := 48.0
-	for b in buildings:
+	for bi in buildings.size():
+		var b: Dictionary = buildings[bi]
 		var mn := Vector3(INF, INF, INF)
 		var mx := Vector3(-INF, -INF, -INF)
 		for p in b["ring"]:
 			mn = mn.min(Vector3(p[0], 0.0, p[1]))
 			mx = mx.max(Vector3(p[0], 0.0, p[1]))
+		# what a wrecking-ball proxy has to stand in for: the VISIBLE model's box
+		# where there is one (that is the box the chase drives into), otherwise
+		# the ring footprint. Horizontal floor of 6 m is applied by the caller:
+		# anything that thin is a face chip, not a building.
+		var base := float(b["base"])
+		var box: AABB
+		if _model_rings.has(bi):
+			box = _model_world_box(_model_rings[bi], bi, base)
+		else:
+			box = AABB(Vector3(mn.x, base, mn.z),
+				Vector3(mx.x - mn.x, float(b["height"]), mx.z - mn.z))
+		if box.has_volume():
+			_wreck_box[bi] = box
+			_wreck_mid[bi] = box.get_center()
 		mn -= Vector3(1.6, 0, 1.6)  # setback so palms clear facades
 		mx += Vector3(1.6, 0, 1.6)
 		for cx in range(int(mn.x / cell), int(mx.x / cell) + 1):
@@ -629,7 +685,87 @@ func _index_buildings(buildings: Array) -> void:
 				var k := cx * 100003 + cz
 				if not _bgrid.has(k):
 					_bgrid[k] = []
-				_bgrid[k].append([mn, mx])
+				_bgrid[k].append([mn, mx, bi])
+
+## Ring index of the building nearest a world point (-1 if none within max_d).
+## A struck collider is usually a per-block MERGED trimesh shared by dozens of
+## buildings, so the collider cannot name the building; the impact point can.
+func wreck_ring_at(at: Vector3, max_d: float = 45.0) -> int:
+	var cx := int(floor(at.x / 48.0))
+	var cz := int(floor(at.z / 48.0))
+	var best := -1
+	var best_d := max_d
+	for ix in range(cx - 1, cx + 2):
+		for iz in range(cz - 1, cz + 2):
+			for bb in (_bgrid.get(ix * 100003 + iz, []) as Array):
+				var i := int(bb[2])
+				if i < 0 or i >= _wreck_box.size() or not _wreck_box[i].has_volume():
+					continue
+				var d := _wreck_box[i].get_center().distance_to(at)
+				if _wreck_box[i].has_point(at):
+					d *= 0.25  # the car is IN this footprint: it is the one
+				if d < best_d:
+					best_d = d
+					best = i
+	return best
+
+## World AABB a ring's collision covers (empty AABB when unknown).
+func wreck_box(i: int) -> AABB:
+	if i < 0 or i >= _wreck_box.size():
+		return AABB()
+	return _wreck_box[i]
+
+## Hand the struck building's VISUAL to the wreck proxy, so what flies is the
+## building and not a box shaped like it. Tier-A heroes are one GLB node: it is
+## reparented. Tier-B live in a per-cell MultiMesh: their instance is blanked
+## (zero basis) and a MeshInstance3D of the same mesh is handed over. Baked
+## merged buildings have nothing to detach: the proxy flies as plain concrete.
+func wreck_claim_visual(i: int) -> Node3D:
+	if i < 0 or i >= _wreck_node.size():
+		return null
+	if bool(_wreck_hero[i]):
+		var n: Node3D = _wreck_node[i] as Node3D
+		if n == null or not is_instance_valid(n) or n.get_parent() == null:
+			return null
+		_wreck_out[i] = n.global_transform
+		_wreck_node[i] = null
+		n.get_parent().remove_child(n)
+		return n
+	var mmi: MultiMeshInstance3D = _wreck_mmi[i] as MultiMeshInstance3D
+	if mmi == null or not is_instance_valid(mmi) or mmi.multimesh == null:
+		return null
+	var idx := int(_wreck_idx[i])
+	if idx < 0 or idx >= mmi.multimesh.instance_count:
+		return null
+	var mi := MeshInstance3D.new()
+	mi.name = "WreckVisual"
+	mi.mesh = mmi.multimesh.mesh
+	mi.material_override = mmi.material_override
+	mi.transform = _wreck_xf[i]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.multimesh.set_instance_transform(idx, Transform3D())  # zero basis: gone
+	return mi
+
+## Put the visual back when the proxy goes to the pool (the building stands).
+func wreck_restore_visual(i: int, vis: Node3D) -> void:
+	if i < 0 or i >= _wreck_node.size() or vis == null or not is_instance_valid(vis):
+		return
+	if bool(_wreck_hero[i]):
+		if is_instance_valid(_wreck_node[i]):
+			return  # something else already stands there
+		add_child(vis)
+		if _wreck_out.has(i):
+			(vis as Node3D).global_transform = _wreck_out[i]
+		_wreck_node[i] = vis
+		_wreck_out.erase(i)
+		return
+	var mmi: MultiMeshInstance3D = _wreck_mmi[i] as MultiMeshInstance3D
+	if mmi != null and is_instance_valid(mmi) and mmi.multimesh != null \
+		and int(_wreck_idx[i]) >= 0 and int(_wreck_idx[i]) < mmi.multimesh.instance_count:
+		mmi.multimesh.set_instance_transform(int(_wreck_idx[i]), _wreck_xf[i])
+	if vis.get_parent() != null:
+		vis.get_parent().remove_child(vis)
+	vis.queue_free()
 
 func _blocked(p: Vector3) -> bool:
 	var k := int(p.x / 48.0) * 100003 + int(p.z / 48.0)
@@ -690,6 +826,14 @@ static func _tag_building_colliders(host: Node) -> void:
 	for c in host.get_children():
 		if c is StaticBody3D and not c.has_meta("building"):
 			c.set_meta("building", true)
+
+
+## Same for the road trimesh: the WRECKING BALL yeets anything it hits hard, and
+## the ground, the sea and the road network must never be candidates.
+static func _tag_road_colliders(host: Node) -> void:
+	for c in host.get_children():
+		if c is StaticBody3D and not c.has_meta("road"):
+			c.set_meta("road", true)
 
 
 func _model_world_box(m: Dictionary, k: int, base: float) -> AABB:
@@ -1055,7 +1199,10 @@ func _scatter_palms(roads: Array) -> void:
 		cs.position = Vector3(0, 2.3, 0)
 		rb.add_child(cs)
 		rb.body_entered.connect(func(b: Node3D) -> void:
-			var v: Vector3 = (b as RigidBody3D).velocity if b is RigidBody3D else Vector3.ZERO
+			# linear_velocity, not "velocity": RigidBody3D has no velocity property,
+			# and an invalid index here threw on EVERY palm hit - which is why none
+			# of them came off their roots. Now a hard hit plants it on the ground.
+			var v: Vector3 = (b as RigidBody3D).linear_velocity if b is RigidBody3D else Vector3.ZERO
 			if v.length() > 7.0 and rb.freeze:
 				rb.freeze = false  # climp: the palm goes down mid-chase
 		)

@@ -1,5 +1,6 @@
 extends RigidBody3D
 const ModelLibScript := preload("res://scripts/model_lib.gd")
+const Layers := preload("res://scripts/collision_layers.gd")
 ## Road-locked pawn: drives A* waypoints with impulse steering (road-locked
 ## per design; comedic crashes are fine, falling off the world gets recycled).
 ## role "pursuer"/"cutter" = police (chase the player); role "traffic" =
@@ -30,16 +31,18 @@ var _lamp_b: MeshInstance3D
 
 
 func _ready() -> void:
-	# Collision layers: 1 = world+player, 2 = cops, 4 = traffic.
+	# Collision layers: 1 = world+player, 2 = cops, 4 = traffic. 64 = a building
+	# the WRECKING BALL has just taken: the chase still eats it, the player does
+	# not (scripts/collision_layers.gd).
 	# Pursuers drive THROUGH civilian traffic (chase comedy + it kills the
 	# wedge-death respawn loop that kept the box-in net from ever closing);
 	# traffic cars never get shoved around by cops.
 	if role == "traffic":
-		collision_layer = 4
-		collision_mask = 1 | 4
+		collision_layer = Layers.TRAFFIC
+		collision_mask = Layers.WORLD | Layers.TRAFFIC | Layers.OPEN_WALL
 	else:
-		collision_layer = 2
-		collision_mask = 1 | 2
+		collision_layer = Layers.COPS
+		collision_mask = Layers.WORLD | Layers.COPS | Layers.OPEN_WALL
 	add_to_group("carpool")  # cops + traffic share separation forces
 	if role != "traffic":
 		add_to_group("cops")  # box-in / HUD counts only this group

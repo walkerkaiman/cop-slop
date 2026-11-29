@@ -18,6 +18,7 @@ const PauseMenuScript := preload("res://scripts/pause_menu.gd")
 const GameSettingsScript := preload("res://scripts/game_settings.gd")
 const PerkTreeScript := preload("res://scripts/perk_tree.gd")
 const ModelLibScript := preload("res://scripts/model_lib.gd")
+const Layers := preload("res://scripts/collision_layers.gd")
 
 # roguelike meta: wallet / owned perks / run stats, saved to user:// (Slice 2)
 var meta: RefCounted
@@ -41,6 +42,9 @@ var _offroad_armed := true
 var _boxin_armed := true
 var police: Node3D
 var traffic: Node3D
+var city_world = null   # the loaded city (Node3D, city_loader.gd): untyped on
+# purpose - the WRECKING BALL asks it which building a strike hit, and that is a
+# dynamic call, not something main.gd should hard-depend on
 var survived := 0.0
 var caught := false
 var _wrecked := false   # Slice 4: true once condition 0 triggers the death-slide
@@ -73,6 +77,7 @@ func _ready() -> void:
 	loader.city_dir = city_dir
 	loader.tuning = tuning
 	add_child(loader)
+	city_world = loader
 	_spawn_car()
 	ArtScript.attach_post(chase_cam, tuning)
 	_spawn_police()
@@ -534,16 +539,6 @@ func _physics_process(dt: float) -> void:
 			shot_frame = int(OS.get_environment("COPSLOP_SHOT_FRAME"))
 		else:
 			shot_frame = 200
-		if OS.has_environment("COPSLOP_CONE") and _shot_frames % 30 == 0:
-			var fwd := car.global_basis.x
-			var hits: Array = []
-			for p in get_tree().get_nodes_in_group("palm"):
-				var rel: Vector3 = (p as Node3D).global_position - car.global_position
-				var along := rel.dot(fwd)
-				if along > 15.0 and along < 80.0 and rel.cross(fwd).length() < 12.0:
-					hits.append([int(along), int(rel.cross(fwd).length())])
-			if not hits.is_empty():
-				print("[cone] frame=%d palms=%s" % [_shot_frames, str(hits)])
 		var capture := false
 		var cap_path := "/tmp/cop_slop_shot.png"
 		var cap_last := false
@@ -555,18 +550,7 @@ func _physics_process(dt: float) -> void:
 			cap_path = "/tmp/cop_slop_shot_%d.png" % _shot_frames
 			cap_last = _shot_frames == shot_frames.max()
 		if capture:
-			if _debug_on:
-				var ps := get_tree().get_nodes_in_group("palm")
-				var dmin := 1e9
-				var np: Node = null
-				for p in ps:
-					var d := (p as Node3D).global_position.distance_to(car.global_position)
-					if d < dmin:
-						dmin = d
-						np = p
-				print("[dbg] palms=%d nearest=%.0f at=%s fwd=%s car=%s" % [ps.size(), dmin, str((np as Node3D).global_position), str(car.global_basis.x), str(car.global_position)])
-			else:
-				print("[shot] frame=%d car=%s" % [_shot_frames, str(car.global_position)])
+			print("[shot] frame=%d car=%s" % [_shot_frames, str(car.global_position)])
 			var img := get_viewport().get_texture().get_image()
 			img.save_png(cap_path)
 			if cap_last:
@@ -993,42 +977,111 @@ func _on_impact_body(body: Node) -> void:
 	apply_damage(minf(over * float(tuning.impact_per_ms), float(tuning.impact_hit_cap)), "impact")
 
 
-## ---------- capstone: WRECKING BALL (tier-3: hard hits knock buildings loose) ----------
-## Budget approach (06-capstones.md): the city stays static/merged and only a
-## handful of bodies ever go dynamic — a POOL of RigidBody3D wall chunks, reused
-## map-wide, dropped at the face the crash happened against. Untouched buildings
-## cost nothing, and no building carries a sensor: a StaticBody3D cannot report
-## contacts, so a building-side hook would mean an Area3D per block, which is the
-## broadphase cost the tornado notes already measured. Instead the capstone asks
-## the two things it is allowed to know — the car's velocity history (impact
-## damage already reads it) and what the tornado is carrying — and looks the
-## building up with one small shape query per answer.
+## ---------- capstone: WRECKING BALL (tier-3: the WHOLE building comes down) ----------
+## Budget approach (06-capstones.md) kept, effect doubled: the city stays static
+## + merged and only a handful of bodies ever go dynamic — a POOL of RigidBody3D
+## proxies, reused map-wide. What changed is WHAT a proxy stands for. The owner
+## call: a hard hit does not chip a face off a wall, the ENTIRE building flies,
+## and anything rammed hard enough comes off its roots.
 ##
-## What is NOT done, deliberately: the plan's "disable the building's static
-## collider while the chunks replace it". Every model building is solid behind a
-## SECOND collider the city builder merges per block (city_loader col chunks ->
-## create_trimesh_collision), shared by several buildings; removing one building's
-## collision means rebuilding a block of trimesh mid-run, which is the opposite
-## of the budget. So the swap is scoped to what is safe: the wall the car hit
-## breaks into dynamic chunks that knock the chase around, and the block stays
-## solid so nobody drives through a hole in the middle of downtown.
-var _wreck_pool: Array = []   # RigidBody3D chunks; built on first use, never at boot
-var _wreck_active := {}       # chunk -> {"t": s left before it goes back to the pool}
-var _wreck_hold := {}         # building collider -> s left before it may fall again
+## So a proxy is stood up INSIDE the struck building's own collision box (never
+## under 6 m across: a footprint, not a face chip), given that building's mass
+## and its VISUAL — a tier-A hero is one GLB node and gets reparented under the
+## proxy; a tier-B MultiMesh instance is blanked in its per-cell batch and handed
+## over as a mesh — and thrown along the car's heading. One body the size of the
+## lot, airborne, is what makes it dangerous: it wrecks whatever the chase is
+## doing in that street, not just the facade the car touched.
+##
+## The static half of the swap, which the old notes refused as too expensive, is
+## cheap after all: the struck collider's collision LAYER moves to bit 64 for the
+## window (scripts/collision_layers.gd) instead of its merged per-block trimesh
+## being torn up. Godot only pairs two bodies when each side's mask names the
+## other's layer, so a wall on bit 64 — which the player car's mask (1|2|4) does
+## not name, while the chase's now does — simply does not exist for the DRIVER:
+## the car plows through the building it just knocked over rather than being
+## pushed back out of it, which is the point of the perk. When the window closes
+## the layer goes back and the building stands again.
+##
+## Small end of the same rule: every collider in the city can be yeeted. Palms
+## are already RigidBody3D, planted with freeze=true — and a frozen body reports
+## NO contacts of its own (Godot runs no contact monitoring for
+## FREEZE_MODE_STATIC), so the car's body_entered is the only place that
+## collision exists: release the freeze and hand over the momentum the contact
+## would have transferred. Plain StaticBody3D props get the building treatment at
+## their own size. Ground, ocean and roads are tagged and never move.
+var _wreck_pool: Array = []   # RigidBody3D proxies; built on first use, never at boot
+var _wreck_active := {}       # proxy -> {"t","ring","wall","vis","still"}
+var _wreck_hold := {}         # struck collider -> s left before it may move again
+var _wreck_open := {}         # collider opened for the driver -> {"layer","mask","t"}
 var _wreck_watch_t := 0.0     # s left in the current deceleration window
 var _wreck_watch_v := 0.0     # horizontal speed at the start of the window
 var _wreck_prev_sp := 0.0     # horizontal speed last physics step
 var _wreck_rearm_t := 0.0     # s until the next building may be knocked loose
 var _wreck_yeet := {}         # body the tornado threw -> {"t": s left, "v": peak speed}
-const WRECK_AWAY := Vector3(0.0, -200.0, 0.0)  # parked chunks: nothing drives here
+const WRECK_AWAY := Vector3(0.0, -200.0, 0.0)  # parked proxies: nothing drives here
+const WRECK_OPEN_LAYER := Layers.OPEN_WALL  # a struck building, for the window
 
 ## Trigger 1 (the literal one): body_entered hands us the body and the step delta-v.
 func _wrecking_tick(body: Node, dv: float) -> void:
 	if not _owns_capstone("wrecking_ball"):
 		return
-	if dv >= float(tuning.wreck_hit_dv) and bool(body.get_meta("building", false)):
-		# clean case: a NEW contact with a building, hard enough to count
-		_wreck_beside(body as CollisionObject3D)
+	if _wreck_yeet_prop(body):
+		return
+	if body is StaticBody3D and not bool((body as Node).get_meta("building", false)) \
+			and not bool((body as Node).get_meta("road", false)):
+		# a prop with a collider of its own: same trick, its own size
+		_wreck_prop_swap(body as CollisionObject3D)
+		return
+	if dv < float(tuning.wreck_hit_dv) or not bool((body as Node).get_meta("building", false)):
+		return  # clean case: a NEW contact with a building, hard enough to count
+	var wall := body as CollisionObject3D
+	# the car has committed to this wall: it stops being a wall for the driver
+	_wreck_open_wall(wall)
+	_wreck_beside(wall)
+
+
+## A palm (planted RigidBody3D, freeze=true) or any other frozen prop reports
+## NOTHING when it is rammed, because a frozen body has no contacts of its own:
+## the car's body_entered is the collision. The contact resolved over one physics
+## step is an impulse, so hand the momentum over as one — the tree comes out of
+## the ground instead of wobbling against it.
+func _wreck_yeet_prop(body: Node) -> bool:
+	if car == null or not (body is RigidBody3D):
+		return false
+	var rb := body as RigidBody3D
+	if rb.is_queued_for_deletion() or bool(rb.get_meta("road", false)):
+		return false
+	if not (rb.is_in_group("palm") or bool(rb.get_meta("prop", false))):
+		return false
+	if float(_wreck_hold.get(rb, 0.0)) > 0.0:
+		return false  # this one is already on the ground, thanks
+	if car.linear_velocity.length() < float(tuning.wreck_prop_min_mps):
+		return false
+	var dir := _wreck_dir()
+	if rb.freeze:
+		rb.freeze = false  # planted -> loose: Jolt re-adds it as a dynamic body
+	# dv * mass, applied above its base so it topples rather than slides
+	rb.apply_impulse(dir * float(tuning.wreck_yeet_mps) * maxf(rb.mass, 1.0),
+			Vector3(0.0, 1.5, 0.0))
+	rb.angular_velocity += Vector3(dir.z, 0.4, -dir.x) * 2.5
+	_wreck_hold[rb] = float(tuning.wreck_repeat_s)
+	if _dbg_print:
+		print("[wreck] yeeted %s at %s" % [str(body.name), str(rb.global_position)])
+	return true
+
+
+## A prop that is a plain StaticBody3D (a bin, a sign, a shelter): measure its own
+## box, hand its collision to a proxy the same size and throw it. Anything bigger
+## than wreck_prop_max_m is city infrastructure and stays put.
+func _wreck_prop_swap(wall: CollisionObject3D) -> bool:
+	if wall == null or float(_wreck_hold.get(wall, 0.0)) > 0.0:
+		return false
+	var box := _collider_box(wall)
+	if not box.has_volume() or box.get_longest_axis_size() > float(tuning.wreck_prop_max_m):
+		return false
+	_wreck_open_wall(wall)
+	var kg := clampf(box.get_volume() * 250.0, 25.0, 4000.0)
+	return _wreck_launch(box, _wreck_dir(), wall, -1, kg, wall)
 
 
 ## Triggers 2 and 3, off the runs clock.
@@ -1042,6 +1095,9 @@ func _wrecking_tick(body: Node, dv: float) -> void:
 ## 3. whatever the tornado funnel is carrying (see _wreck_yeets) — the capstones
 ## combo the plan spells out, funnel throws a cop, wrecking ball bills the wall.
 func _wreck_watch(dt: float) -> void:
+	# first, and whether or not the perk is still owned: a wall opened for the
+	# driver must never be left open by a run ending mid-collapse
+	_wreck_close_walls(dt)
 	if not _owns_capstone("wrecking_ball"):
 		if _wreck_active.is_empty():
 			return  # stock run: no allocation, no query, no clock
@@ -1050,8 +1106,8 @@ func _wreck_watch(dt: float) -> void:
 	_wreck_watch_t -= dt
 	_wreck_rearm_t -= dt
 	if not _wreck_hold.is_empty():
-		# the facade is standing there with its face knocked off: it can be taken
-		# again once this pile has been driven past, so the hold ages out
+		# the building is standing there with its face knocked off: it can be
+		# taken again once this pile has been driven past, so the hold ages out
 		for k in _wreck_hold.keys():
 			var left := float(_wreck_hold[k]) - dt
 			if left <= 0.0:
@@ -1068,7 +1124,8 @@ func _wreck_watch(dt: float) -> void:
 		if _wreck_watch_v - sp >= float(tuning.wreck_hit_dv):
 			_wreck_beside(null)
 		elif sp >= float(tuning.wreck_roll_mps) and _wreck_rearm_t <= 0.0:
-			# bearing down on a block at speed: the face coming at you comes down
+			# bearing down on a block at speed: the whole face coming at you comes
+			# down, before the nose gets there
 			var ahead := _wreck_wall_ahead(maxf(sp * 0.9, 8.0))
 			if ahead != null and _wreck_knock_loose(_wreck_dir(), ahead, car.global_position):
 				_wreck_hold[ahead] = float(tuning.wreck_repeat_s)
@@ -1078,6 +1135,25 @@ func _wreck_watch(dt: float) -> void:
 	_wreck_yeets(dt)
 	if not _wreck_active.is_empty():
 		_reclaim_wreckage(dt)
+
+
+## The driver's window on a struck building is up: the layer goes back and the
+## wall is a wall for the player again.
+func _wreck_close_walls(dt: float) -> void:
+	if _wreck_open.is_empty():
+		return
+	for w in _wreck_open.keys():
+		var st: Dictionary = _wreck_open[w]
+		st["t"] = float(st["t"]) - dt
+		var wall := w as CollisionObject3D
+		var live := wall != null and is_instance_valid(wall)
+		if float(st["t"]) > 0.0 and live:
+			continue
+		_wreck_open.erase(w)
+		if not live:
+			continue
+		wall.collision_layer = int(st["layer"])
+		wall.collision_mask = int(st["mask"])
 
 
 ## The GETAWAY combo, billed: a body the funnel threw is watched for the length of
@@ -1133,7 +1209,10 @@ func _wreck_wall_near(at: Vector3, r: float) -> CollisionObject3D:
 		if col == null or not (col is CollisionObject3D) \
 				or not bool((col as Node).get_meta("building", false)):
 			continue
-		var d: float = (h.get("position") as Vector3).distance_to(at)
+		var hp: Variant = h.get("position", Vector3.ZERO)
+		if not (hp is Vector3):
+			continue
+		var d: float = (hp as Vector3).distance_to(at)
 		if d < best_d:
 			best_d = d
 			best = col as CollisionObject3D
@@ -1147,6 +1226,8 @@ func _wreck_wall_ahead(lead: float) -> CollisionObject3D:
 		return null
 	var reach := maxf(float(tuning.wreck_reach_m), 4.0)
 	lead = minf(lead, reach * 0.75)
+	var best_d := 1e9
+	var best: CollisionObject3D = null
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = SphereShape3D.new()
 	q.shape.radius = reach * 0.8
@@ -1158,11 +1239,25 @@ func _wreck_wall_ahead(lead: float) -> CollisionObject3D:
 	q.collide_with_areas = false
 	for h in space.intersect_shape(q, 8):
 		var col: Object = h.get("collider")
-		if col != null and (col is CollisionObject3D) \
-				and bool((col as Node).get_meta("building", false)) \
-				and float(_wreck_hold.get(col, 0.0)) <= 0.0:
-			return col as CollisionObject3D
-	return null
+		if col == null or not (col is CollisionObject3D) \
+				or not bool((col as Node).get_meta("building", false)):
+			continue
+		var wall := col as CollisionObject3D
+		# already airborne, or taken so recently it has not been driven past yet
+		var ring := _wreck_ring_for(wall, car.global_position)
+		if _wreck_proxy_for(ring, wall) != null \
+				or float(_wreck_hold.get(ring if ring >= 0 else wall, 0.0)) > 0.0:
+			continue
+		# nearest to the spot the car is bearing at, not merely the first hit
+		var hp: Variant = h.get("position", Vector3.ZERO)
+		if not (hp is Vector3):
+			continue
+		var d: float = (hp as Vector3).distance_to(
+				car.global_position + _wreck_dir() * lead)
+		if d < best_d:
+			best_d = d
+			best = wall
+	return best
 
 
 ## The way the car is driving into its own crash (ground plane only).
@@ -1182,10 +1277,18 @@ func _wreck_beside(hit: CollisionObject3D) -> void:
 	var wall: CollisionObject3D = hit if hit != null else _wreck_wall_beside()
 	if wall == null:
 		wall = _wreck_wall_ahead(10.0)
-	if wall == null or float(_wreck_hold.get(wall, 0.0)) > 0.0:
+	if wall == null:
 		return
-	if _wreck_knock_loose(_wreck_dir(), wall, car.global_position):
-		_wreck_hold[wall] = float(tuning.wreck_repeat_s)
+	# the car is against this wall: it opens for the driver for the window
+	_wreck_open_wall(wall)
+	var ring := _wreck_ring_for(wall, car.global_position)
+	var flying := _wreck_proxy_for(ring, wall)
+	if flying != null:
+		# that building is already airborne; the car catching up with it shoves
+		# it further rather than standing up a second copy of the same lot
+		_wreck_rekick(flying, _wreck_dir())
+		return
+	_wreck_knock_loose(_wreck_dir(), wall, car.global_position)
 
 
 ## Nearest building collider touching the car (a few metres of slack: a cop
@@ -1219,147 +1322,356 @@ func _wreck_wall_beside() -> CollisionObject3D:
 	return best
 
 
-## Break the hit face into chunks and stand them up in front of the car: the
-## building's own footprint when the collider is a per-building box, a facade
-##-sized chunk when it is one of the merged block trimeshes.
+## Take the WHOLE building down: look the struck collider up (a per-building hero
+## collider carries its ring index; the merged per-block trimeshes cannot, so the
+## impact point does), stand a proxy up as that building and throw it.
 func _wreck_knock_loose(dir: Vector3, hit: CollisionObject3D, at: Vector3 = Vector3.INF) -> bool:
-	if _wreck_pool.is_empty():
-		_build_wreck_pool()
-	var n := int(clampf(float(tuning.wreck_chunks), 2.0, 4.0))
-	var slab := Vector3(2.2, 1.6, 2.2)
-	var box: BoxShape3D = null
-	if hit != null:
-		for c in hit.get_children():
-			if c is CollisionShape3D and (c as CollisionShape3D).shape is BoxShape3D:
-				box = (c as CollisionShape3D).shape
-				break
-	if box != null:
-		# same footprint as the building, sliced horizontally: the pieces read as
-		# the building that just came apart
-		slab = Vector3(maxf(box.size.x * 0.45, 1.2), maxf(box.size.y / float(n), 0.8),
-				maxf(box.size.z * 0.45, 1.2))
-	# the wall is at the car's nose; a chunk spawned in front of it starts inside
-	# static geometry and gets squeezed out sideways, so stack them just short of
-	# the face and throw them ALONG it
-	var side := dir.cross(Vector3.UP)
-	var base := (car.global_position if at == Vector3.INF else at) + dir * 3.0
-	var built := 0
-	for i in n:
-		var rb := _take_wreck_chunk()
-		if rb == null:
-			break
-		var scs := rb.get_node("CollisionShape3D") as CollisionShape3D
-		var sh := BoxShape3D.new()
-		sh.size = slab
-		scs.shape = sh
-		(rb.get_node("SlabMesh") as MeshInstance3D).scale = slab
-		# scaled rubble, not pebbles: the pile has to answer the car
-		var vol := sh.size.x * sh.size.y * sh.size.z
-		rb.mass = float(tuning.wreck_chunk_kg) * clampf(vol / 7.744, 0.4, 2.6)
-		rb.reset_physics_interpolation()
-		rb.global_position = base + Vector3.UP * (1.1 + float(i) * slab.y) \
-				+ side * (float(i) - float(n) * 0.5) * slab.x * 0.9
-		rb.global_rotation = Vector3.ZERO
-		# sprayed along the facade and up: the wall answers with its own push and
-		# the chunk ends up tumbling through the street, which is the point
-		var spray: Vector3 = (side * (1.0 if i % 2 == 0 else -1.0) * 0.8
-				+ Vector3.UP * 0.35 + dir * 0.1).normalized()
-		rb.linear_velocity = spray * float(tuning.wreck_dv_mps)
-		rb.angular_velocity = side * 2.5
-		rb.freeze = false
-		rb.visible = true
-		_wreck_active[rb] = {"t": float(tuning.wreck_hold_s)}
-		built += 1
-	if built > 0:
+	if hit == null:
+		return false
+	var spot := at if at != Vector3.INF else car.global_position
+	var ring := _wreck_ring_for(hit, spot)
+	# one building, one hold: the merged per-block chunks cover dozens of lots, so
+	# keying the cooldown off the COLLIDER would make a whole cell of downtown
+	# breakable once per repeat window, and the lot the car actually hit is
+	# usually not the one that got taken first
+	var key: Variant = ring if ring >= 0 else hit
+	if float(_wreck_hold.get(key, 0.0)) > 0.0 or _wreck_proxy_for(ring, hit) != null:
+		return false
+	var box: AABB = city_world.wreck_box(ring) if (ring >= 0 and city_world != null) else AABB()
+	if not box.has_volume():
+		box = _collider_box(hit)
+	if not box.has_volume():
+		return false
+	# the footprint goes as ONE body. 6 m across is the floor: a strip narrower
+	# than that is a face chip off a wall, which is the effect this replaced.
+	var size := Vector3(maxf(box.size.x, 6.0), maxf(box.size.y, 2.0), maxf(box.size.z, 6.0))
+	var proxy := AABB(box.get_center() - size * 0.5, size)
+	# mass off the volume, not off concrete: a shell around empty floors is what
+	# a building actually is, and "tens of tonnes" is what lets a 1.5 t car plow
+	# PAST it instead of bouncing off it
+	var kg := clampf(size.x * size.y * size.z * float(tuning.wreck_proxy_density),
+			float(tuning.wreck_proxy_min_kg), float(tuning.wreck_proxy_max_kg))
+	_wreck_open_wall(hit)
+	var ok := _wreck_launch(proxy, dir, hit, ring, kg, key)
+	if ok:
 		if commentary != null:
 			commentary.post("big_crash", {}, true)
 		if _dbg_print:
-			print("[wreck] t=%.1f %d chunks loose at %s active=%d" % [survived, built, str(car.global_position), _wreck_active.size()])
-	return built > 0
+			print("[wreck] t=%.1f building ring=%d %s m loose at %s v=%.1f active=%d" % [
+				survived, ring, str(proxy.size), str(box.get_center()),
+				car.linear_velocity.length(), _wreck_active.size()])
+	return ok
 
 
-## Pool built lazily: a stock run (perk unowned) never allocates a body.
+## Stand the proxy up AS the building: its box, its mass, its art, thrown the way
+## the car was going. One body the size of the lot, airborne, and everything the
+## chase is doing in that street now has to answer to it.
+func _wreck_launch(box: AABB, dir: Vector3, wall: CollisionObject3D, ring: int,
+		kg: float, key: Variant) -> bool:
+	if car == null:
+		return false
+	_build_wreck_pool()
+	var rb: RigidBody3D = _take_wreck_chunk(key)
+	if rb == null:
+		return false
+	var cs := rb.get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if cs == null:
+		return false
+	# a fresh shape per launch: the same BoxShape3D shared across bodies is illegal
+	var sh := BoxShape3D.new()
+	sh.size = box.size
+	cs.shape = sh
+	var mesh := rb.get_node_or_null("BoxMesh") as MeshInstance3D
+	if mesh != null:
+		var bm := BoxMesh.new()
+		bm.size = box.size
+		mesh.mesh = bm
+		# with the building's own art claimed, the box is underneath it
+		mesh.visible = ring < 0
+	rb.mass = kg
+	rb.set_global_transform(Transform3D(Basis.IDENTITY, box.get_center()))
+	var kick := clampf(car.linear_velocity.length() * float(tuning.wreck_launch_x),
+			float(tuning.wreck_launch_min_mps), float(tuning.wreck_launch_max_mps))
+	rb.linear_velocity = dir * kick + Vector3.UP * float(tuning.wreck_launch_up_mps)
+	# torque too: it has to tumble end over end, not slide like a dropped drawer
+	var span := maxf(box.get_longest_axis_size() * 0.15, 1.0)
+	rb.angular_velocity = Vector3(dir.z, 0.6, -dir.x) * (2.4 / span)
+	rb.freeze = false
+	rb.reset_physics_interpolation()
+	if ring >= 0:
+		# the driver is INSIDE the collapse: the wall was opened for them, and the
+		# building that used to be that wall must not shove them back out of it.
+		# Everyone else eats a 30 t box. (Props keep real contact.)
+		rb.add_collision_exception_with(car)
+		var vis: Node3D = null
+		if city_world != null:
+			vis = city_world.wreck_claim_visual(ring)
+		if vis != null:
+			var slot := rb.get_node_or_null("VisualSlot") as Node3D
+			if slot == null:
+				vis = null
+			else:
+				var gt: Transform3D = vis.global_transform if vis.is_inside_tree() else vis.transform
+				slot.add_child(vis)
+				vis.global_transform = gt
+				if vis is GeometryInstance3D:
+					(vis as GeometryInstance3D).cast_shadow = \
+						GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_wreck_active[rb] = {"t": float(tuning.wreck_hold_s), "ring": ring,
+			"wall": wall, "vis": vis, "still": 0.0, "key": key}
+	else:
+		_wreck_active[rb] = {"t": float(tuning.wreck_hold_s), "ring": -1,
+			"wall": wall, "vis": null, "still": 0.0, "key": key}
+	# this one has been taken; it can be taken again when the pile has been
+	# driven past (i.e. when the proxy is reclaimed, which clears this)
+	_wreck_hold[key] = float(tuning.wreck_repeat_s)
+	return true
+
+
+## The building is already flying and the car has caught up with it: hand over the
+## momentum rather than spawning a second copy of the same building.
+func _wreck_rekick(rb: RigidBody3D, dir: Vector3) -> void:
+	if rb == null or not is_instance_valid(rb) or car == null:
+		return
+	var kick := clampf(car.linear_velocity.length() * float(tuning.wreck_launch_x),
+			float(tuning.wreck_launch_min_mps), float(tuning.wreck_launch_max_mps))
+	var v := rb.linear_velocity * 0.4 + dir * kick * 0.8
+	rb.linear_velocity = Vector3(v.x, maxf(v.y, float(tuning.wreck_launch_up_mps)), v.z)
+	rb.angular_velocity += Vector3(dir.z, 0.5, -dir.x) * 1.5
+	var st: Dictionary = _wreck_active.get(rb, {})
+	if not st.is_empty():
+		st["t"] = float(tuning.wreck_hold_s)
+		st["still"] = 0.0
+
+
+## The proxy currently standing in for this building (null: it is still standing).
+## Matched on the RING where one is known: a merged block collider is not a
+## building, and dozens of them share it.
+func _wreck_proxy_for(ring: int, wall: CollisionObject3D) -> RigidBody3D:
+	if _wreck_active.is_empty():
+		return null
+	for rb in _wreck_active.keys():
+		var st: Dictionary = _wreck_active[rb]
+		if ring >= 0:
+			if int(st.get("ring", -1)) == ring:
+				return rb as RigidBody3D
+		elif st.get("wall") == wall:
+			return rb as RigidBody3D
+	return null
+
+
+## Which building RING a struck collider belongs to. A per-building hero collider
+## carries its own index; a merged block trimesh cannot, so the impact point has
+## to name the lot (-1 when nothing is close enough to be it).
+func _wreck_ring_for(wall: CollisionObject3D, at: Vector3) -> int:
+	if wall == null or not is_instance_valid(wall):
+		return -1
+	if wall.has_meta("ring"):
+		return int(wall.get_meta("ring"))
+	return int(city_world.wreck_ring_at(at)) if city_world != null else -1
+
+
+## Hand the wall to bit 64 for the window: solid for the chase, gone for the
+## driver (the header up there, and scripts/collision_layers.gd). Gated on the
+## car being AT the face, because the "bearing down on it" trigger knocks a
+## building loose at distance and must not pre-open the very wall the crash that
+## is about to happen is going to happen against.
+func _wreck_open_wall(wall: CollisionObject3D) -> void:
+	if wall == null or not is_instance_valid(wall) or _wreck_open.has(wall):
+		return
+	if car == null or not _wreck_touching(wall):
+		return
+	_wreck_open[wall] = {"layer": wall.collision_layer, "mask": wall.collision_mask,
+		"t": float(tuning.wreck_open_s)}
+	wall.collision_layer = WRECK_OPEN_LAYER
+	wall.collision_mask = Layers.VEHICLES  # the chase still eats it
+
+
+## Is the car within wreck_open_reach_m of THIS collider's actual geometry? A
+## merged per-block trimesh covers a whole cell, so its bounding box cannot
+## answer that question; one small sphere query can.
+func _wreck_touching(wall: CollisionObject3D) -> bool:
+	var space := get_world_3d().direct_space_state
+	if space == null or car == null or wall == null:
+		return false
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = SphereShape3D.new()
+	q.shape.radius = maxf(float(tuning.wreck_open_reach_m), 1.0)
+	q.transform = Transform3D(Basis.IDENTITY, car.global_position + Vector3.UP * 0.8)
+	q.collision_mask = Layers.WORLD
+	q.collide_with_bodies = true
+	q.collide_with_areas = false
+	q.exclude = [car.get_rid()]
+	for h in space.intersect_shape(q, 16):
+		if h.get("collider") == wall:
+			return true
+	return false
+
+
+## Union of a collider's PRIMITIVE shapes in world space. Deliberately narrow:
+## a merged block trimesh reports a cell-sized box that would make every strike
+## look like it happened against the whole block, so those get an empty AABB and
+## the caller falls back to the building's own recorded box.
+func _collider_box(obj: CollisionObject3D) -> AABB:
+	if obj == null or not is_instance_valid(obj):
+		return AABB()
+	var out := AABB()
+	var first := true
+	for n in (obj as Node).find_children("*", "CollisionShape3D", true, false):
+		var s: CollisionShape3D = n as CollisionShape3D
+		if s == null or s.shape == null:
+			continue
+		var local := AABB()
+		if s.shape is BoxShape3D:
+			var b := s.shape as BoxShape3D
+			local = AABB(-b.size * 0.5, b.size)
+		elif s.shape is SphereShape3D:
+			var r: float = (s.shape as SphereShape3D).radius
+			local = AABB(Vector3(-r, -r, -r), Vector3(r * 2.0, r * 2.0, r * 2.0))
+		elif s.shape is CylinderShape3D:
+			var c := s.shape as CylinderShape3D
+			local = AABB(Vector3(-c.radius, -c.height * 0.5, -c.radius),
+				Vector3(c.radius * 2.0, c.height, c.radius * 2.0))
+		elif s.shape is CapsuleShape3D:
+			var cap := s.shape as CapsuleShape3D
+			local = AABB(Vector3(-cap.radius, -cap.height * 0.5, -cap.radius),
+				Vector3(cap.radius * 2.0, cap.height, cap.radius * 2.0))
+		else:
+			continue  # trimesh/convex: not a footprint, not usable here
+		if not local.has_volume():
+			continue
+		var a: AABB = s.global_transform * local
+		out = a if first else out.merge(a)
+		first = false
+	return AABB() if first else out
+
+
+## Pool built lazily on the first hard hit: a stock run (perk unowned) never
+## allocates a body, and a 30k-building city still only ever has wreck_pool of
+## them dynamic — one per building that is actually collapsing.
 func _build_wreck_pool() -> void:
-	var cap := int(clampf(float(tuning.wreck_pool), 3.0, 6.0))
+	if not _wreck_pool.is_empty():
+		return
+	var cap := int(clampf(float(tuning.wreck_pool), 2.0, 6.0))
 	for i in cap:
 		var rb := RigidBody3D.new()
-		rb.name = "WreckChunk%d" % i
-		# layer 1 = world: chunks must shove the car and the chase (mask 2/4) but
-		# never each other — stacked chunks that collide with their neighbours
-		# jitter for the whole swap instead of toppling.
-		rb.collision_layer = 1
-		rb.collision_mask = 1 | 2 | 4
+		rb.name = "WreckBuilding%d" % i
+		# world layer: a flying building has to shove the car and the chase
+		# (mask 2/4), and deliberately NOT bit 64, so it never fights the
+		# collider it was just handed
+		rb.collision_layer = Layers.WORLD
+		rb.collision_mask = Layers.WORLD | Layers.VEHICLES
 		rb.max_contacts_reported = 4
 		rb.contact_monitor = true
-		rb.mass = 120.0
+		rb.mass = 30000.0  # a building; every launch re-derives this from volume
 		var cs := CollisionShape3D.new()
 		cs.name = "CollisionShape3D"
-		cs.shape = BoxShape3D.new()
 		rb.add_child(cs)
 		var mi := MeshInstance3D.new()
-		mi.name = "SlabMesh"
+		mi.name = "BoxMesh"
 		var bm := BoxMesh.new()
 		bm.size = Vector3.ONE
 		mi.mesh = bm
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.52, 0.49, 0.45)
+		mat.albedo_color = Color(0.52, 0.49, 0.45)  # rubble concrete
 		mat.roughness = 0.92
 		mi.material_override = mat
 		rb.add_child(mi)
+		# the struck building's own art gets reparented in here
+		var slot := Node3D.new()
+		slot.name = "VisualSlot"
+		rb.add_child(slot)
 		add_child(rb)
 		rb.add_to_group("wreck_debris")
 		_park_wreck_chunk(rb)
 		_wreck_pool.append(rb)
 
 
-## Parked = frozen, invisible, tiny and deep under the island: a live shape
-## 200 m down still costs broadphase time, a frozen 10 cm one does not, and the
-## pool has to be reusable without free/queue_new churn in the middle of a crash.
-func _park_wreck_chunk(rb: RigidBody3D) -> void:
-	rb.visible = false
-	(rb.get_node("SlabMesh") as MeshInstance3D).hide()
-	(rb.get_node("CollisionShape3D") as CollisionShape3D).shape = BoxShape3D.new()
-	rb.linear_velocity = Vector3.ZERO
-	rb.angular_velocity = Vector3.ZERO
-	rb.freeze = true
-	rb.global_position = WRECK_AWAY
-	rb.reset_physics_interpolation()
-
-
-## Free chunk first; if every one is busy, steal the chunk closest to being
-## reclaimed instead of growing the pool mid-crash.
-func _take_wreck_chunk() -> RigidBody3D:
+## An idle proxy if one is free; otherwise the oldest gets reused — but never the
+## one already standing in for THIS building (that one gets _wreck_rekick).
+func _take_wreck_chunk(keep: Variant) -> RigidBody3D:
+	var oldest: RigidBody3D = null
+	var oldest_t := INF
 	for rb in _wreck_pool:
 		if not _wreck_active.has(rb):
-			return rb
-	var oldest: RigidBody3D = null
-	var oldest_t := 1e9
-	for rb in _wreck_active:
-		if float(_wreck_active[rb]["t"]) < oldest_t:
-			oldest_t = float(_wreck_active[rb]["t"])
-			oldest = rb
+			return rb as RigidBody3D
+		if _wreck_active[rb].get("key") == keep:
+			continue
+		var t: float = float(_wreck_active[rb]["t"])
+		if t < oldest_t:
+			oldest_t = t
+			oldest = rb as RigidBody3D
+	if oldest == null:
+		return null
+	var st: Dictionary = _wreck_active[oldest]
+	if st.get("key") == keep:
+		return null
+	_wreck_active.erase(oldest)
+	_park_wreck_chunk(oldest)
 	return oldest
 
 
-## Rest first, timeout second: chunks that have sat still for a beat go back to
-## the pool, invisible and frozen, ready for the next building.
+## Rest first, timeout second: a proxy that has come to rest for a beat, run out
+## of its window, or been left behind goes back to the pool — and the building it
+## was carrying stands up again.
 func _reclaim_wreckage(dt: float) -> void:
 	if _wreck_active.is_empty():
 		return
 	var done: Array = []
+	var range2 := float(tuning.wreck_range_m) * float(tuning.wreck_range_m)
 	for rb in _wreck_active.keys():
 		var st: Dictionary = _wreck_active[rb]
 		st["t"] = float(st["t"]) - dt
 		var away: float = rb.global_position.distance_squared_to(car.global_position)
-		# out of range, or out of time: that is the whole reclaim rule. A settled
-		# pile is the perk's payoff, so it stays in the street - until the car has
-		# left it behind, which is when the static chunk stands again.
-		var range2 := float(tuning.wreck_range_m) * float(tuning.wreck_range_m)
-		if float(st["t"]) <= 0.0 or away > range2:
+		if rb.linear_velocity.length() < 0.8 and rb.angular_velocity.length() < 0.8:
+			st["still"] = float(st["still"]) + dt
+		else:
+			st["still"] = 0.0
+		# out of range, out of time, or properly at rest in the street: that is
+		# the whole reclaim rule. A pile that has stopped moving is the payoff, so
+		# it stays put until the car has left it behind.
+		if float(st["t"]) <= 0.0 or away > range2 or float(st["still"]) > 1.5:
 			done.append(rb)
 	for rb in done:
 		_wreck_active.erase(rb)
 		_park_wreck_chunk(rb)
+
+
+## Give the building back, drop the visual it was carrying, park the proxy frozen
+## and harmless with no footprint at all.
+func _park_wreck_chunk(rb: RigidBody3D) -> void:
+	if rb == null or not is_instance_valid(rb):
+		return
+	var st: Dictionary = _wreck_active.get(rb, {})
+	var ring := int(st.get("ring", -1))
+	# the building is standing again: its cooldown goes with it, or the lot the
+	# car is about to actually hit is immune because some other building in the
+	# same merged block used up the permission
+	if st.has("key"):
+		_wreck_hold.erase(st["key"])
+	if city_world != null and ring >= 0:
+		city_world.wreck_restore_visual(ring, st.get("vis") as Node3D)
+	var slot := rb.get_node_or_null("VisualSlot") as Node3D
+	if slot != null:
+		for c in slot.get_children():
+			if c.get_parent() != null:
+				c.get_parent().remove_child(c)
+			c.queue_free()
+	if car != null:
+		rb.remove_collision_exception_with(car)
+	rb.linear_velocity = Vector3.ZERO
+	rb.angular_velocity = Vector3.ZERO
+	var cs := rb.get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if cs != null:
+		var sh := BoxShape3D.new()
+		sh.size = Vector3.ONE * 1e-3  # parked: no footprint at all
+		cs.shape = sh
+	var mesh := rb.get_node_or_null("BoxMesh") as MeshInstance3D
+	if mesh != null:
+		mesh.visible = false
+	rb.freeze = true
+	rb.set_global_transform(Transform3D(Basis.IDENTITY, WRECK_AWAY))
+	rb.reset_physics_interpolation()
 
 
 ## Visual gauge instead of a HUD bar: light smoke -> heavy smoke -> sparks.

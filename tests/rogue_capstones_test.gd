@@ -238,14 +238,19 @@ func _wrecking_check(car) -> void:
 			closest = pl
 	if closest != null and cd < 250.0:
 		var pp: Vector3 = closest.global_position
-		var from: Vector3 = pp + Vector3(25.0, 0.0, 0.0)
+		# approach from whichever side the car already is: a fixed east offset
+		# can drop the car inside a building on the Tampa grid
+		var app: Vector3 = (pp - car.global_position)
+		app.y = 0.0
+		app = app.normalized()
+		var from: Vector3 = pp - app * 25.0
 		_place(car, from + Vector3.UP * 1.5, 0.0)
 		var end := Time.get_ticks_msec() + 4000
 		var yeeted := false
 		while Time.get_ticks_msec() < end:
 			await process_frame
 			var v2: Vector3 = car.linear_velocity
-			car.linear_velocity = Vector3(-25.0, v2.y, 0.0)  # drive -X into the palm
+			car.linear_velocity = Vector3(app.x * 25.0, v2.y, app.z * 25.0)
 			if closest.linear_velocity.length() > 5.0:
 				yeeted = true
 				break
