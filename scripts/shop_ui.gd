@@ -1,5 +1,5 @@
 extends CanvasLayer
-## shop_ui: "THE TREE" perk shop, a paused-style overlay on the frozen run
+## shop_ui: the POWER-UPS perk shop, a paused-style overlay on the frozen run
 ## (Slice 3: the real table — 4 category columns x 3 tier rows, read straight
 ## off perk_tree.CATEGORIES).
 ##
@@ -54,7 +54,7 @@ func _build() -> void:
 	head.add_theme_constant_override("separation", 40)
 	col.add_child(head)
 	var title := Label.new()
-	title.text = "THE TREE — WHAT YOU BUY IS FOREVER"
+	title.text = "POWER-UPS — WHAT YOU BUY IS FOREVER"
 	UiSkin.heading(title, 50)          # red is kept for what can be bought
 	title.size_flags_vertical = Control.SIZE_SHRINK_END
 	head.add_child(title)

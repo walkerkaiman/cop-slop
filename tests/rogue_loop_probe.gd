@@ -4,7 +4,7 @@ extends SceneTree
 ##     --script res://tests/rogue_loop_probe.gd
 ## Expect: "ROGUE_LOOP_PROBE PASS" + exit 0.
 ## Proves the whole loop end to end:
-##   bust -> BUSTED card gains a payout line + [OPEN THE TREE] [RUN AGAIN]
+##   bust -> BUSTED card gains a payout line + [OPEN POWER-UPS] [RUN AGAIN]
 ##   -> TREE opens the shop overlay (wallet $999, one owned row, one buy row)
 ##   -> buying the perk -> GO RACING reloads with engine_force +12%.
 ## Slice 2 note: the wallet is REAL now, so the probe seeds user://meta_save.json
@@ -36,18 +36,18 @@ func _initialize() -> void:
 	var texts := _texts(layer)
 	_chk(_has(texts, RegEx.create_from_string("\\$\\s*\\d+")),
 		"card shows a payout line ($NNN)")
-	var tree_btn := _find_button(layer, "OPEN THE TREE")
+	var tree_btn := _find_button(layer, "OPEN POWER-UPS")
 	var again_btn := _find_button(layer, "RUN AGAIN")
-	_chk(tree_btn != null, "card has [OPEN THE TREE] button")
+	_chk(tree_btn != null, "card has [OPEN POWER-UPS] button")
 	_chk(again_btn != null, "card has [RUN AGAIN] button")
 
 	# no shop overlay before it is asked for
-	_chk(main.get_node_or_null("ShopLayer") == null, "shop not open before [OPEN THE TREE]")
+	_chk(main.get_node_or_null("ShopLayer") == null, "shop not open before [OPEN POWER-UPS]")
 	if tree_btn != null:
 		tree_btn.emit_signal("pressed")
 		await _frames(10)
 	var shop: Node = main.get_node_or_null("ShopLayer")
-	_chk(shop != null, "[OPEN THE TREE] opens ShopLayer overlay")
+	_chk(shop != null, "[OPEN POWER-UPS] opens ShopLayer overlay")
 	var shop_texts := _texts(shop) if shop != null else []
 	_chk(_has(shop_texts, RegEx.create_from_string("999")),
 		"shop shows hardcoded wallet $999")

@@ -1050,7 +1050,7 @@ func _show_busted_card(verdict: String = "BUSTED") -> void:
 	UiSkin.over_scene(sub, 20, UiSkin.MUTED)
 	layer.add_child(sub)
 	# Slice 1: the run-end card earns a payout line and stops being a dead end
-	# — [OPEN THE TREE] spends it, [RUN AGAIN] is the old press-R behaviour.
+	# — [OPEN POWER-UPS] spends it, [RUN AGAIN] is the old press-R behaviour.
 	var pay := Label.new()
 	pay.text = "bail fund    +$%d" % _last_payout
 	pay.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -1067,7 +1067,7 @@ func _show_busted_card(verdict: String = "BUSTED") -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 28)
 	btns.add_child(row)
-	var tree_btn := _card_button("OPEN THE TREE", _open_shop)
+	var tree_btn := _card_button("OPEN POWER-UPS", _open_shop)
 	UiSkin.primary(tree_btn)
 	row.add_child(tree_btn)
 	# slice-3 proof hook: COPSLOP_SHOT_SHOP auto-opens the tree and lets
@@ -1090,7 +1090,7 @@ func _run_again() -> void:
 	# deferred: we are inside a Button press on BustLayer, which dies in the reload
 	get_tree().call_deferred("reload_current_scene")
 
-## [OPEN THE TREE] -> the perk shop overlay, built once per bust.
+## [OPEN POWER-UPS] -> the perk shop overlay, built once per bust.
 func _open_shop() -> void:
 	if get_node_or_null("ShopLayer") != null:
 		return

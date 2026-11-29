@@ -91,7 +91,7 @@ static func over_scene(label: Label, size: int, color: Color = TEXT, weight: int
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	label.add_theme_constant_override("outline_size", maxi(4, size / 4))
 
-## Big condensed heading (BUSTED, PAUSED, THE TREE).
+## Big condensed heading (BUSTED, PAUSED, POWER-UPS).
 static func heading(label: Label, size: int, color: Color = TEXT, outlined: bool = false) -> void:
 	label.add_theme_font_override("font", display())
 	label.add_theme_font_size_override("font_size", size)
