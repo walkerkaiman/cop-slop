@@ -10,6 +10,8 @@ extends Node3D
 
 signal trick_scored(points: int)
 
+const ModelLibScript := preload("res://scripts/model_lib.gd")
+
 const SPIN_NAMES := {
 	0: "HOPPY BOI", 1: "SWAMP THING", 2: "GATOR ROLL",
 	3: "SUNBURN", 4: "FLORIDA SPECIAL", 5: "RETENTION POND RIPPER",
@@ -60,48 +62,19 @@ func scatter_ramps(graph: RefCounted, count: int) -> void:
 	print("[ramps] placed ", placed)
 
 func _add_ramp(pos: Vector3, fwd: Vector3) -> void:
-	# wedge: 7 m long, 3.5 m wide, 1.6 m tall rise, on a static body
-	var w := 3.5
-	var l := 7.0
-	var h := 1.6
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var base := Vector3.ZERO
-	var top := Vector3(0, h, -l)          # rise toward -Z (forward when yawed)
-	var p0 := base + Vector3(-w * 0.5, 0, 0)
-	var p1 := base + Vector3(w * 0.5, 0, 0)
-	var p2 := top + Vector3(w * 0.5, 0, 0)
-	var p3 := top + Vector3(-w * 0.5, 0, 0)
-	# slope quad — winding is CCW seen from the street (front) side;
-	# Godot culls back-faces, wrong order = invisible ramp
-	st.set_normal(Vector3(0, l, h).normalized())
-	st.add_vertex(p0); st.add_vertex(p1); st.add_vertex(p2)
-	st.add_vertex(p0); st.add_vertex(p2); st.add_vertex(p3)
-	# back face (vertical quad at the tall end), normal -z
-	var b0 := Vector3(-w * 0.5, 0, -l)
-	var b1 := Vector3(w * 0.5, 0, -l)
-	st.set_normal(Vector3(0, 0, -1))
-	st.add_vertex(b0); st.add_vertex(p2); st.add_vertex(b1)
-	st.add_vertex(b0); st.add_vertex(p3); st.add_vertex(p2)
-	# side tris
-	st.set_normal(Vector3(-1, 0, 0))
-	st.add_vertex(p0); st.add_vertex(p3); st.add_vertex(b0)
-	st.set_normal(Vector3(1, 0, 0))
-	st.add_vertex(p1); st.add_vertex(b1); st.add_vertex(p2)
-	var mesh := st.commit()
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.85, 0.55, 0.1)
-	mat.roughness = 0.7
-	mesh.surface_set_material(0, mat)
-	add_child(mi)
-	# position + orient BEFORE baking collision: create_trimesh_collision
-	# snapshots the transform into a StaticBody3D sibling
-	mi.global_position = pos
-	var yaw := atan2(fwd.x, fwd.z) + PI  # -Z-forward: face INTO traffic flow
-	mi.rotation.y = yaw
-	mi.create_trimesh_collision()
+	# skateboard kicker from the art pipeline (assets/models/procedural/ramp.glb,
+	# 62 tris, correct winding — the inline GDScript wedge kept ending up
+	# back-face culled). Trimesh collider baked from the mesh, like buildings.
+	var inst := ModelLibScript.attach(self, "ramp")
+	if inst == null:
+		push_warning("ramp model missing from manifest — no ramp placed")
+		return
+	inst.global_position = pos
+	# deck rises toward local -Z; yaw so the LOW end (+Z) faces the incoming
+	# car: -Z points ALONG travel, car enters at the shallow lip and launches
+	inst.rotation.y = atan2(-fwd.x, -fwd.z)
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).create_trimesh_collision()
 
 func _process(dt: float) -> void:
 	if car == null or _wheels.is_empty():

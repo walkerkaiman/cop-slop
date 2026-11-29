@@ -220,8 +220,48 @@ def beer_can():
     return [obj], {"note": "collectible pickup; origin ground-centre; label slot 1"}
 
 
+def ramp():
+    """Skate-style kicker/launch ramp for the trick system: concave wedge
+    (quarter-pipe-lite), wood tones. Blender Z-up conventions: width X,
+    deck extends toward +Y (exports to Godot -Z, the car's forward), height Z.
+    In-game the trick system attaches this GLB and bakes a trimesh collider."""
+    seg = 10
+    w, length, h = 3.5, 7.0, 1.8
+    bm = bmesh.new()
+    left, right = [], []
+    for i in range(seg + 1):
+        t = i / seg
+        zz = h * pow(t, 1.6)      # concave: shallow entry, steep exit
+        yy = length * t
+        left.append(bm.verts.new((-w / 2.0, yy, zz)))
+        right.append(bm.verts.new((w / 2.0, yy, zz)))
+    # deck: curve strip (planar quads, front faces UP (+z))
+    for i in range(seg):
+        f = bm.faces.new((left[i], right[i], right[i + 1], left[i + 1]))
+        f.material_index = 0
+        f.smooth = True
+    # back wall at the tall end (+y), faces +y
+    bl = bm.verts.new((-w / 2.0, length, 0.0))
+    br = bm.verts.new((w / 2.0, length, 0.0))
+    f = bm.faces.new((left[seg], bl, br, right[seg]))
+    f.material_index = 1
+    # side walls: curve outline closed down to the base line
+    for is_left, pts in ((True, left), (False, right)):
+        base = [bm.verts.new((p.co.x, p.co.y, 0.0)) for p in pts]
+        for i in range(seg):
+            if is_left:
+                made = bm.faces.new((base[i], base[i + 1], pts[i + 1], pts[i]))
+            else:
+                made = bm.faces.new((base[i + 1], base[i], pts[i], pts[i + 1]))
+            made.material_index = 1
+    obj = new_object("ramp", bm)
+    obj.data.materials.append(cs.flat_material("ramp_deck", (0.62, 0.44, 0.24), 0.7))
+    obj.data.materials.append(cs.flat_material("ramp_side", (0.45, 0.3, 0.16), 0.8))
+    return [obj], {"note": "trick-system launch ramp; origin ground-centre, deck slopes up toward Godot -z (car forward); slot 0 deck slot 1 sides/back"}
+
+
 BUILDERS = {"roof_vent": roof_vent, "spike_strip": spike_strip, "wheel": wheel, "chainlink_panel": chainlink_panel,
-            "detached_bumper": detached_bumper, "beer_can": beer_can}
+            "detached_bumper": detached_bumper, "beer_can": beer_can, "ramp": ramp}
 listed = {a["id"] for a in json.loads((HERE.parent / "gen" / "assets.json").read_text())["procedural"]}
 if listed != set(BUILDERS):
     raise SystemExit(f"assets.json procedural list and builders disagree: {listed ^ set(BUILDERS)}")

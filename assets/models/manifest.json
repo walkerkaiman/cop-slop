@@ -2100,6 +2100,17 @@
    ],
    "tris": 248,
    "note": "collectible pickup; origin ground-centre; label slot 1"
+  },
+  "ramp": {
+   "group": "procedural",
+   "file": "procedural/ramp.glb",
+   "size": [
+    3.5,
+    1.8,
+    7.0
+   ],
+   "tris": 62,
+   "note": "trick-system launch ramp; origin ground-centre, deck slopes up toward Godot -z (car forward); slot 0 deck slot 1 sides/back"
   }
  }
 }
