@@ -17,7 +17,7 @@ func _ready() -> void:
 		_sfx = AudioStreamPlayer.new()
 		_sfx.stream = s
 		_sfx.bus = "Master"
-		_sfx.volume_db = -3.0
+		_sfx.volume_db = 0.0  # owner: pickup needed to cut through engine+siren
 		add_child(_sfx)
 
 var _n := 0
