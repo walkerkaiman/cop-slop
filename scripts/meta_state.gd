@@ -3,7 +3,9 @@ extends RefCounted
 ##
 ## main.gd owns exactly one instance (`meta`); no autoload (project style).
 ## Shape on disk: {"wallet":int,"perks":[ids],"runs":int,"best_survival":float,
-## "version":1}. A missing OR corrupt file falls back to defaults (no crash).
+## "version":1,"caps_seen":[capstone flags]}. A missing OR corrupt file falls
+## back to defaults (no crash), and so does a save written before caps_seen —
+## the easter-egg marker is read tolerantly, never assumed.
 ## Slice 3 moves perk costs/effects into perk_tree.gd; same file, same seam.
 
 const SAVE_PATH := "user://meta_save.json"
@@ -22,6 +24,9 @@ var wallet: int = 0
 var perks: Dictionary = {}  # perk_id -> true
 var runs: int = 0
 var best_survival: float = 0.0
+## Capstone behavior flags the player has ALREADY seen the intro easter egg for
+## (see main._play_capstone_egg). Flags, not perk ids: one egg per capstone.
+var caps_seen: Array = []
 # id -> cost actually paid (perk dicts seen in buy), for power_index()
 var _costs: Dictionary = {}
 
@@ -30,6 +35,7 @@ func load_save() -> void:
 	perks = {}
 	runs = 0
 	best_survival = 0.0
+	caps_seen = []
 	_costs = {}
 	if not FileAccess.file_exists(SAVE_PATH):
 		return
@@ -48,6 +54,13 @@ func load_save() -> void:
 			_costs[id] = _cost_of(id)
 	runs = int(d.get("runs", 0))
 	best_survival = float(d.get("best_survival", 0.0))
+	# tolerant of absence: every save from before the easter eggs has no key
+	var seen: Variant = d.get("caps_seen", [])
+	if typeof(seen) == TYPE_ARRAY:
+		for s in (seen as Array):
+			var flag := String(s)
+			if flag != "" and not caps_seen.has(flag):
+				caps_seen.append(flag)
 
 ## Atomic: write the tmp file, then rename over the real one, so a crash
 ## mid-write can never leave a half-written save behind.
@@ -57,6 +70,7 @@ func save_now() -> void:
 		"perks": perks.keys(),
 		"runs": runs,
 		"best_survival": best_survival,
+		"caps_seen": caps_seen,
 		"version": SAVE_VERSION,
 	}
 	var abs := ProjectSettings.globalize_path(SAVE_PATH)

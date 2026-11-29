@@ -63,7 +63,7 @@ func _init() -> void:
 	_chk(seen_ok, "easter egg records the capstone flag in caps_seen (save)")
 	# tear the intro down so the tree unpauses
 	if intro != null:
-		get_tree().paused = false
+		paused = false
 		intro.queue_free()
 	await _unmake()
 
@@ -78,7 +78,7 @@ func _init() -> void:
 		"already-seen capstone -> intro never replays")
 	var intro3 := root.find_child("IntroVideo", true, false)
 	if intro3 != null:
-		get_tree().paused = false
+		paused = false
 		intro3.queue_free()
 	await _unmake()
 	_finish()

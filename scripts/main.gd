@@ -15,6 +15,7 @@ const UiSkin := preload("res://scripts/ui_skin.gd")
 const MetaScript := preload("res://scripts/meta_state.gd")
 const ShopUIScript := preload("res://scripts/shop_ui.gd")
 const PauseMenuScript := preload("res://scripts/pause_menu.gd")
+const AttractScript := preload("res://scripts/attract_screen.gd")
 const GameSettingsScript := preload("res://scripts/game_settings.gd")
 const PerkTreeScript := preload("res://scripts/perk_tree.gd")
 const ModelLibScript := preload("res://scripts/model_lib.gd")
@@ -85,12 +86,15 @@ func _ready() -> void:
 	_build_hud()
 	# ESC/P pause menu: boots with persisted settings applied (master volume).
 	GameSettingsScript.apply_master(float(GameSettingsScript.load_all().get("master", 1.0)))
-	# intro video (owner-curated clips): plays BEFORE gameplay and music —
-	# random clip, any key skips. Boot and every post-shop reload land here.
+	# Intro clips are NO LONGER a run-start video. They are the capstone
+	# easter egg: the first boot after a capstone perk is newly owned plays
+	# one clip (all currently owned flags get marked seen at trigger time).
 	# Clips are pre-converted with bake/convert_intro.sh (no runtime ffmpeg).
-	if not _shot and not OS.has_environment("COPSLOP_AUTO") \
-			and not OS.has_environment("COPSLOP_QUIET"):
-		_play_intro_video()
+	_play_capstone_egg()
+	# idle/attract demo: arms only while the run-end card sits untouched
+	_last_input_msec = Time.get_ticks_msec()
+	_attract_s = float(OS.get_environment("COPSLOP_ATTRACT_S")) \
+		if OS.has_environment("COPSLOP_ATTRACT_S") else 20.0
 	var pause_menu: CanvasLayer = PauseMenuScript.new()
 	pause_menu.name = "PauseLayer"
 	add_child(pause_menu)
@@ -491,6 +495,7 @@ func _build_hud() -> void:
 func _physics_process(dt: float) -> void:
 	if caught:
 		_busted_update(dt)
+		_attract_tick(dt)
 		return
 	_prev_v = car.linear_velocity  # contact_report fires after the step
 	_wreck_watch(get_physics_process_delta_time())
@@ -812,6 +817,11 @@ func _tornado_tick(dt: float) -> void:
 ## (spikes crossed, cops boxing in) instead of a wall-scraper.
 var _auto_path: Array = []
 var _auto_tick := 0.0
+# idle/attract demo (game-over card left untouched -> streets drive themselves)
+var _attract = null        # Attract CanvasLayer while the demo runs
+var _attract_on := false
+var _attract_s := 20.0     # wall-clock s of zero input on the card, then demo
+var _last_input_msec := 0  # Time.get_ticks_msec() of the newest input event
 
 ## Autopilot/shot input: PlayerAgent (Flos) only sees _input EVENTS, and
 ## Input.action_press just mutates singleton state — so drive the InputMap
@@ -1979,6 +1989,114 @@ func _end_run(verdict: String) -> void:
 	run_over_card = true  # slice 6: R is dead until the card is up
 
 var run_over_card := false  # slice 6: R restarts ONLY once the end card is up
+
+## Input pre-gui: keeps the attract idle clock honest, and ANY key/mouse
+## press ends the attract demo (back to the run-end card, still caught).
+func _input(event: InputEvent) -> void:
+	if _attract_on:
+		if (event is InputEventKey and event.pressed and not event.echo) \
+				or (event is InputEventMouseButton and event.pressed):
+			_end_attract()
+			return
+	_last_input_msec = Time.get_ticks_msec()
+
+
+## Capstone-UNLOCK easter egg: first boot after a capstone perk is newly
+## owned plays one intro clip (same machinery, same skip rules as before),
+## and EVERY currently owned capstone flag is marked seen right away, so a
+## reload or a re-buy can never re-trigger the same egg.
+func _play_capstone_egg() -> void:
+	if _shot or OS.has_environment("COPSLOP_AUTO") \
+			or OS.has_environment("COPSLOP_QUIET"):
+		return
+	var fresh := false
+	for pid in meta.perks:
+		if not bool(meta.perks[pid]):
+			continue
+		var flag := String(PerkTreeScript.BY_ID.get(String(pid), {}).get("capstone", ""))
+		if flag != "" and not meta.caps_seen.has(flag):
+			fresh = true
+			break
+	if not fresh:
+		return
+	for pid in meta.perks:
+		if not bool(meta.perks[pid]):
+			continue
+		var flag2 := String(PerkTreeScript.BY_ID.get(String(pid), {}).get("capstone", ""))
+		if flag2 != "" and not meta.caps_seen.has(flag2):
+			meta.caps_seen.append(flag2)
+	meta.save_now()  # mark seen BEFORE the clip: an exit mid-clip stays seen
+	if _debug_on:
+		print("[egg] capstone unlock -> intro easter egg")
+	_play_intro_video()
+
+
+## Attract demo tick, run from the caught branch: arm after the idle
+## threshold, then keep the demo driving with the SAME autopilot that
+## COPSLOP_AUTO uses. Never arms mid-run, never under COPSLOP_AUTO.
+func _attract_tick(dt: float) -> void:
+	if not _attract_on:
+		if _attract_s <= 0.0 or OS.has_environment("COPSLOP_AUTO") \
+				or not run_over_card:
+			return
+		if Time.get_ticks_msec() - _last_input_msec >= int(_attract_s * 1000.0):
+			_begin_attract()
+		return
+	# _drive() is behind the caught gate, so the demo must drive the engine
+	# itself: full throttle on the same _engine_tick curve the player uses.
+	_auto_act("throttle", true)
+	var fwd := car.global_transform.basis.x
+	_engine_tick(car.linear_velocity.dot(fwd), 1.0)
+	_auto_drive(dt)
+
+
+func _begin_attract() -> void:
+	# the arrest setpiece is mid-animation holding cop refs: park it BEFORE
+	# the streets are cleared or its _physics_process trips over freed pawns
+	for c in get_children():
+		if c is BustSetpieceScript:
+			c.set_process(false)
+			c.set_physics_process(false)
+	# empty streets for the demo: the chase is over, the roads stay open
+	for n in get_tree().get_nodes_in_group("cops"):
+		(n as Node).queue_free()
+	for n in get_tree().get_nodes_in_group("carpool"):
+		(n as Node).queue_free()
+	if police != null:
+		police.set_process(false)
+		police.set_physics_process(false)
+	if traffic != null:
+		traffic.set_process(false)
+		traffic.set_physics_process(false)
+	# car back pristine: reseat on a road node (zeroes motion), full condition
+	_reseat_car()
+	condition = 100.0
+	# the bust/wreck parked Flos' force machinery and added death-slide
+	# damping — wake the controller back up and restore stock drag so the
+	# demo actually drives instead of coasting dead weight
+	car.set_physics_process(true)
+	car.freeze = false  # the bust freezes the world; the demo unfreezes it
+	car.linear_damp = 0.01
+	car.angular_damp = 0.01
+	_auto_path.clear()
+	_attract = AttractScript.new()
+	_attract.name = "Attract"
+	add_child(_attract)
+	_attract_on = true
+	if _debug_on:
+		print("[attract] engaged after idle card")
+
+
+func _end_attract() -> void:
+	_attract_on = false
+	_auto_act("throttle", false)  # release the autopilot's held throttle
+	if _attract != null and is_instance_valid(_attract):
+		_attract.queue_free()
+	_attract = null
+	_last_input_msec = Time.get_ticks_msec()
+	if _debug_on:
+		print("[attract] exited on input")
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if caught and event.is_action_pressed("restart"):
