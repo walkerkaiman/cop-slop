@@ -26,7 +26,7 @@ for f in "$@"; do
     # -c:v libtheora pinned: the .ogv muxer occasionally auto-picks vp8
     ffmpeg -y -loglevel error -i "$f" \
         -c:v libtheora \
-        -vf "scale=1280:-2,fade=t=in:st=0:d=2" \
+        -vf "scale=1280:-2,fps=30,fade=t=in:st=0:d=2" \
         -af "afade=t=in:st=0:d=2" \
         -q:v 7 -q:a 4 "$dst"
     codec="$(ffprobe -v error -select_streams v -show_entries stream=codec_name -of csv=p=0 "$dst" | head -1)"
