@@ -89,6 +89,12 @@ func _wheel_engine_force() -> float:
 func _spawn_car() -> void:
 	car = VehicleBody3D.new()
 	car.mass = 1500.0
+	# Racing-game anti-flip: weight LOW (below the wheel axles -> the body
+	# pendulums INTO the ground instead of over), and damped rotational
+	# response so ramps/curbs can't build roll energy.
+	car.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	car.center_of_mass = Vector3(0.0, -0.45, 0.0)
+	car.angular_damp = 2.5
 	# Art pass: the greybox BoxMesh is replaced by the art team's player_car glb.
 	# CollisionShape3D + contact monitor + smoke/sparks stay EXACTLY as before;
 	# only the visual mesh changes. The baked wheel meshes are hidden because a
@@ -328,8 +334,10 @@ func _drive(_dt: float) -> void:
 		w.engine_force = (_wheel_engine_force() if w.use_as_traction else 0.0) * eff
 		w.wheel_friction_slip = slip
 		if w.use_as_steering:
-			# snappy steering, less bite at speed
-			var grip := clampf(1.0 - absf(speed_fwd) / 140.0, 0.35, 1.0)
+			# snappy steering, less bite at speed (racing feel: cap lateral
+			# load — the faster you go, the less lock you get, so the car
+			# settles instead of digging in and rolling over)
+			var grip := clampf(1.0 - absf(speed_fwd) / 140.0, 0.22, 1.0)
 			w.steering = steer * 0.62 * grip
 			# below half condition: wobble + a permanent pull (visuals + feel)
 			if c01 < float(tuning.wobble_below) and absf(speed_fwd) > 5.0:
