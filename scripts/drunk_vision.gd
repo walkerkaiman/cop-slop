@@ -31,7 +31,9 @@ var _rect: ColorRect
 var _mat: ShaderMaterial
 
 func _ready() -> void:
-	layer = 50  # above HUD/shop layers
+	layer = 0  # BELOW the UI layers (default 1): the shader's screen texture
+	# only ever contains the 3D world, so HUD/shop/card text stays crisp
+	# while the world wobbles
 	var shader := Shader.new()
 	shader.set_code(BREW_SHADER)
 	_mat = ShaderMaterial.new()
