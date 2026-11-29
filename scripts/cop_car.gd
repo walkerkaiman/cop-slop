@@ -216,9 +216,16 @@ func _physics_process(dt: float) -> void:
 		else:
 			# path spent but still far: crawling cross-block rams buildings
 			# (watchdog autopsy: dead pursuers stand 19-35 m off any node).
-			_resample = 0.0
 			if path.is_empty():
+				# A* gave up. A 1.5 km cross-map query on a 14k-node graph blows
+				# the iteration cap, and re-planning every frame on a result that
+				# cannot change costs ~50 ms per cop: nine pursuers took the fixed
+				# step from 60 Hz to ~3 Hz (watchdog autopsy: the whole chase runs in
+				# slow motion the moment the player outruns the graph). Back off and
+				# keep driving on what we have.
+				_resample = 1.6 + randf() * 0.6
 				return
+			_resample = 0.0
 			if path.size() < 2:
 				# cop node == target node: same road segment — going
 				# straight at the player IS staying on the road

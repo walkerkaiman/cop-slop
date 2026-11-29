@@ -396,6 +396,7 @@ func _build_buildings(buildings: Array) -> void:
 		mi.set_meta("city_chunk", ckey_m)
 		add_child(mi)
 		mi.create_trimesh_collision()
+		_tag_building_colliders(mi)
 	for ckey in roof_sts:
 		var rst: SurfaceTool = roof_sts[ckey]
 		rst.generate_normals()
@@ -407,6 +408,7 @@ func _build_buildings(buildings: Array) -> void:
 		rmi.set_meta("city_chunk", ckey + "|roof")
 		add_child(rmi)
 		rmi.create_trimesh_collision()
+		_tag_building_colliders(rmi)
 	# hidden collision-only meshes: every model building keeps a solid footprint
 	# (the GLB replaces the visible walls, not the chase's solid world)
 	for ckey_c in col_sts:
@@ -420,6 +422,7 @@ func _build_buildings(buildings: Array) -> void:
 		cmi.visible = false  # collision only — the GLB is the visual
 		add_child(cmi)
 		cmi.create_trimesh_collision()
+		_tag_building_colliders(cmi)
 	for ckey_c in colroof_sts:
 		var crst: SurfaceTool = colroof_sts[ckey_c]
 		var cfull: ArrayMesh = crst.commit()
@@ -430,6 +433,7 @@ func _build_buildings(buildings: Array) -> void:
 		crmi.visible = false
 		add_child(crmi)
 		crmi.create_trimesh_collision()
+		_tag_building_colliders(crmi)
 	# ---- place building GLBs: tier A heroes (individual), tier B (MultiMesh
 	# per type x 600 m cell), + runtime occluders for the big ones ----
 	# Occluder strategy: ONE OccluderInstance3D with an ArrayOccluder3D whose
@@ -494,6 +498,9 @@ func _build_buildings(buildings: Array) -> void:
 			sb.add_child(cs)
 			add_child(sb)
 			sb.position = mbox.get_center()
+			# tagged so the wrecking-ball capstone can tell a building hit from a
+			# palm/prop/road hit without walking the tree (main.gd _wreck_*)
+			sb.set_meta("building", true)
 			heroes_placed += 1
 		else:
 			# tier B: batch into a MultiMesh keyed type + 600 m cell. One
@@ -675,6 +682,16 @@ func _measure_tile(id: String) -> AABB:
 
 ## World-space AABB of the visible model for ring entry m: tile mesh bounds
 ## scaled (sxz, sy, sxz), rotated by the tierB 90-degree step, at the ring.
+## create_trimesh_collision() hands back nothing, so find the body it just made
+## (it lands as a child of the mesh instance) and mark it: the wrecking-ball
+## capstone needs to tell a building hit from a palm/prop hit without walking
+## the tree in the middle of a crash.
+static func _tag_building_colliders(host: Node) -> void:
+	for c in host.get_children():
+		if c is StaticBody3D and not c.has_meta("building"):
+			c.set_meta("building", true)
+
+
 func _model_world_box(m: Dictionary, k: int, base: float) -> AABB:
 	var local: AABB = _measure_tile(String(m["id"]))
 	var sxz := float(m["sxz"])
