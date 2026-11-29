@@ -25,15 +25,28 @@ func _ready() -> void:
 		_play_current()
 
 func _load_playlist() -> void:
-	var dir := DirAccess.open(PLAYLIST_DIR)
-	if dir == null:
-		push_warning("music: no playlist dir " + PLAYLIST_DIR)
-		return
-	var all_files := dir.get_files()
 	var files := PackedStringArray()
-	for x in all_files:
-		if x.get_extension().to_lower() in ["mp3", "ogg", "wav"] and not x.begins_with("."):
-			files.append(x)
+	# PCK builds can't be directory-scanned (DirAccess lists nothing inside
+	# an export package): the manifest committed next to the songs is the
+	# source of truth; the directory scan stays as an editor-mode fallback.
+	var mf: Variant = load(PLAYLIST_DIR + "/playlist.json")
+	if mf is JSON and (mf as JSON).data is Array:
+		for x in (mf as JSON).data:
+			files.append(String(x))
+	elif FileAccess.file_exists(PLAYLIST_DIR + "/playlist.json"):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PLAYLIST_DIR + "/playlist.json"))
+		if parsed is Array:
+			for x in parsed:
+				files.append(String(x))
+	else:
+		var dir := DirAccess.open(PLAYLIST_DIR)
+		if dir == null:
+			push_warning("music: no playlist dir " + PLAYLIST_DIR)
+			return
+		var all_files := dir.get_files()
+		for x in all_files:
+			if x.get_extension().to_lower() in ["mp3", "ogg", "wav"] and not x.begins_with("."):
+				files.append(x)
 	files.sort()  # stable playlist order = filename order
 	for fn in files:
 		var s: AudioStream = load(PLAYLIST_DIR + "/" + fn)
