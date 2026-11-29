@@ -10,62 +10,6 @@ const VIDEO_DIR := "res://assets/video/intros"
 var _player: VideoStreamPlayer
 var _done := false
 
-## Startup maintenance: convert any non-Theora clips the owner dropped in the
-## intros folder into .ogv (Godot only plays Ogg Theora), then refresh the
-## manifest. No-op when nothing to convert; silently skipped in exported
-## builds (files live inside the PCK — DirAccess sees nothing, and the
-## shipped build carries pre-converted clips).
-static func sync_convert() -> void:
-	var dir := DirAccess.open(VIDEO_DIR)
-	if dir == null:
-		return
-	var raw_exts := ["mp4", "webm", "mov", "mkv", "avi", "m4v"]
-	var converted: Array[String] = []
-	for f in dir.get_files():
-		var ext := f.get_extension().to_lower()
-		if ext in raw_exts:
-			var stem := f.get_basename()
-			var src := ProjectSettings.globalize_path(VIDEO_DIR + "/" + f)
-			var dst := ProjectSettings.globalize_path(VIDEO_DIR + "/" + stem + ".ogv")
-			var out: Array = []
-			var rc := OS.execute("ffmpeg", ["-y", "-loglevel", "error", "-i", src,
-				"-q:v", "7", "-q:a", "4", "-vf", "scale=1280:-2", dst], out)
-			# validate the conversion (a truncated source converts to junk):
-			# ffprobe must see a theora video stream, else delete and skip
-			var probe: Array = []
-			var prc := OS.execute("ffprobe", ["-v", "error", "-select_streams", "v",
-				"-show_entries", "stream=codec_name", "-of", "csv=p=0", dst], probe)
-			var codec := "" if probe.is_empty() else String(probe[0]).strip_edges()
-			if rc == 0 and prc == 0 and codec.contains("theora"):
-				converted.append(f)
-				print("[intro] converted ", f, " -> ", stem + ".ogv")
-			else:
-				DirAccess.remove_absolute(ProjectSettings.globalize_path(VIDEO_DIR + "/" + stem + ".ogv"))
-				push_warning("[intro] bad source " + f + " (no theora stream after convert) — skipped")
-	# ALWAYS reconcile the manifest (prune entries whose files are gone,
-	# add .ogv files that exist): a stale manifest silently skips the intro
-	var ogvs: Array = []
-	for f in dir.get_files():
-		if f.get_extension().to_lower() == "ogv":
-			ogvs.append(f)
-	ogvs.sort()
-	var mf_path := VIDEO_DIR + "/intros.json"
-	var current: Array = []
-	var mfile := FileAccess.open(mf_path, FileAccess.READ)
-	if mfile != null:
-		var parsed: Variant = JSON.parse_string(mfile.get_as_text())
-		mfile = null
-		if parsed is Array:
-			current = parsed
-	if current.size() != ogvs.size() or String(JSON.stringify(current)) != String(JSON.stringify(ogvs)):
-		var w := FileAccess.open(mf_path, FileAccess.WRITE)
-		if w != null:
-			w.store_string(JSON.stringify(ogvs))
-			w = null
-		print("[intro] manifest reconciled: ", ogvs.size(), " clips")
-	# invalidate the resource cache for the manifest so clip_list re-reads it
-	ResourceLoader.load(mf_path, "", ResourceLoader.CACHE_MODE_IGNORE)
-
 static func clip_list() -> Array:
 	# manifest is the source of truth (works in editor AND exported PCKs)
 	var out: Array = []
