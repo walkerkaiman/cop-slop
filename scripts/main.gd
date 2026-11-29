@@ -1,11 +1,12 @@
 extends Node3D
 ## Greybox main: loads city, spawns arcade car + chase cam, HUD speed/time.
 
-@export_dir var city_dir := "res://data/cities/synth"
+@export_dir var city_dir := "res://data/cities/tampa"  # scenes/synth.tscn overrides to the generative city
 
 const PoliceDirectorScript := preload("res://scripts/police_director.gd")
 const TrafficDirectorScript := preload("res://scripts/traffic_director.gd")
 const BeerPickupsScript := preload("res://scripts/beer_pickups.gd")
+const DrunkVisionScript := preload("res://scripts/drunk_vision.gd")
 const TuningScript := preload("res://scripts/tuning.gd")
 const ArtScript := preload("res://scripts/art.gd")
 const UiSkin := preload("res://scripts/ui_skin.gd")
@@ -207,6 +208,7 @@ func _spawn_police() -> void:
 var _pickups: Node3D = null
 var cans := 0
 var _dbg_print := OS.has_environment("COPSLOP_DEBUG")
+var _drunk: CanvasLayer = null
 
 func _spawn_pickups() -> void:
 	# needs the road graph, which lives on the police director
@@ -218,12 +220,19 @@ func _spawn_pickups() -> void:
 	_pickups.setup(police.graph, car, int(tuning.can_count),
 		float(tuning.can_scale), float(tuning.can_trigger))
 	_pickups.collected.connect(_on_can_collected)
+	_drunk = DrunkVisionScript.new()
+	_drunk.name = "DrunkLayer"
+	add_child(_drunk)
+	if OS.has_environment("COPSLOP_DRUNK_LEVEL"):
+		_drunk.set_level(clampf(float(OS.get_environment("COPSLOP_DRUNK_LEVEL")), 0.0, 1.0))
 
 func _on_can_collected(n: int) -> void:
 	cans = n
 	if _dbg_print:
-		print("[cans] collected n=", n)
+		print("[brews] collected n=", n)
 	police.boost_stage_clock(float(tuning.can_stage_boost))
+	if _drunk != null:
+		_drunk.set_level(float(cans) / float(tuning.brew_drunk_at))
 
 func _build_hud() -> void:
 	UiSkin.install()
@@ -485,7 +494,7 @@ func _update_hud() -> void:
 	var txt := "%d mph    %d:%02d    coppers: %d" % [mph, m, s, cops_n]
 	txt = txt + "    wallet $%d" % int(meta.wallet) if meta != null else txt
 	if cans > 0:
-		txt += "    cans: %d" % cans
+		txt += "    brews: %d" % cans
 	if box_timer > 0.0:
 		txt += "    BOXED %d%%" % int(box_timer / BOX_IN_SECONDS * 100.0)
 	hud.text = txt
@@ -830,7 +839,7 @@ func _end_run(verdict: String) -> void:
 	caught = true
 	stats["verdict"] = verdict  # Slice 4: handed to the live roast; tolerant of absence
 	var payout := int(survived * float(tuning.payout_per_sec))
-	# beer can bonus: greed pays — cans collected are worth can_payout each
+	# beer can bonus: greed pays — brews collected are worth can_payout each
 	var can_bonus := cans * int(tuning.can_payout)
 	payout += can_bonus
 	_last_payout = payout
@@ -841,7 +850,7 @@ func _end_run(verdict: String) -> void:
 	# top_mph is the perk diagnostic readout: the same AUTO drive line with a
 	# different save should measure a different car. Slice 4 prints for WRECKED
 	# too (the wreck probe runs without COPSLOP_DEBUG), so this is unconditional.
-	print("[run] verdict=%s payout=%d (+%d cans) wallet=%d runs=%d best_survival=%.1f top_mph=%.1f" % [verdict, payout, can_bonus, meta.wallet, meta.runs, meta.best_survival, float(stats["top_mph"])])
+	print("[run] verdict=%s payout=%d (+%d brews) wallet=%d runs=%d best_survival=%.1f top_mph=%.1f" % [verdict, payout, can_bonus, meta.wallet, meta.runs, meta.best_survival, float(stats["top_mph"])])
 	_show_busted_card(verdict)
 	run_over_card = true  # slice 6: R is dead until the card is up
 

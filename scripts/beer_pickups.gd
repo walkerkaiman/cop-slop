@@ -38,7 +38,7 @@ func setup(graph: RefCounted, player: Node3D, count: int, vis_scale: float = 4.5
 		add_child(can)
 		_cans.append(can)
 		placed += 1
-	print("[cans] placed ", placed)
+	print("[brews] placed ", placed)
 
 func _make_can(rng: RandomNumberGenerator) -> Node3D:
 	var holder := Node3D.new()

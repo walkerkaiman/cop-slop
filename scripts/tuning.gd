@@ -29,6 +29,7 @@ extends Resource
 @export var can_stage_boost := 0.12    # director stage-clock multiplier added per can
 @export var can_scale := 4.5           # visual scale (4.5x = 55 cm can, readable at speed)
 @export var can_trigger := 6.0         # pickup box half-extents (m)
+@export var brew_drunk_at := 30        # brews collected = fully-drunk screen
 
 # ---- damage: ONE scalar, floor-clamped, never repaired (decision 10) ----
 @export var impact_threshold := 5.0    # m/s delta-v before an impact counts

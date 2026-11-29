@@ -28,7 +28,11 @@ func _load_playlist() -> void:
 	if dir == null:
 		push_warning("music: no playlist dir " + PLAYLIST_DIR)
 		return
-	var files: PackedStringArray = dir.get_files()
+	var all_files := dir.get_files()
+	var files := PackedStringArray()
+	for x in all_files:
+		if x.get_extension().to_lower() in ["mp3", "ogg", "wav"] and not x.begins_with("."):
+			files.append(x)
 	files.sort()  # stable playlist order = filename order
 	for fn in files:
 		var s: AudioStream = load(PLAYLIST_DIR + "/" + fn)
