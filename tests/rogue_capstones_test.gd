@@ -159,32 +159,99 @@ func _flight_check(car) -> void:
 
 # ---- WRECKING: hard building hits knock physics debris loose ----
 func _wrecking_check(car) -> void:
-	_place(car, car.global_position, car.global_rotation.y)
+	# re-stage on a real road node facing downtown: the flight check may have
+	# left the car in open ground, where "hit something" is luck, not physics.
+	var police = _main.get("police")
+	var graph = police.get("graph") if police != null else null
+	var best_k = null
+	var best_d := 1e18
+	if graph != null:
+		for k in graph.nodes:
+			var p3: Vector3 = graph.nodes[k]
+			var dmid: float = p3.distance_to(Vector3.ZERO)
+			if dmid < 150.0 or dmid > 800.0:
+				continue
+			var d: float = p3.distance_to(car.global_position)
+			if d < best_d:
+				best_d = d
+				best_k = k
+	if best_k != null:
+		var np: Vector3 = graph.nodes[best_k]
+		_place(car, np + Vector3.UP * 1.5, 0.0)
+		var to_c: Vector3 = Vector3.ZERO - np
+		to_c.y = 0.0
+		car.global_basis = Basis(Vector3.UP, atan2(-to_c.x, -to_c.z))  # -Z fwd convention
+	else:
+		_place(car, car.global_position, car.global_rotation.y)
 	car.linear_velocity = _fwd(car) * 32.0
-	var deadline := Time.get_ticks_msec() + 6000
+	var deadline := Time.get_ticks_msec() + 8000
 	var crashed := false
+	var dir := _fwd(car)            # heading just before the crash
+	var prev_v: float = 32.0
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
-		if car.linear_velocity.length() < 8.0:
+		var sp: float = car.linear_velocity.length()
+		if sp > 20.0:
+			dir = car.linear_velocity.normalized()
+		if prev_v > 20.0 and sp < 8.0:
 			crashed = true
 			break
-	if not crashed:
-		# drove 6 s without a building — point at city center and retry once
-		var to_c: Vector3 = car.global_position.direction_to(Vector3.ZERO)
-		car.linear_velocity = to_c * 32.0
-		deadline = Time.get_ticks_msec() + 6000
-		while Time.get_ticks_msec() < deadline:
-			await process_frame
-			if car.linear_velocity.length() < 8.0:
-				crashed = true
-				break
+		prev_v = sp
 	_chk(crashed, "wrecking_ball: car actually hit something at 32 m/s")
-	var debris: Array = get_nodes_in_group("wreck_debris")
-	var near := 0
-	for d in debris:
-		if d is RigidBody3D and d.global_position.distance_to(car.global_position) < 40.0:
-			near += 1
-	_chk(near > 0, "wrecking_ball: crash spawns RigidBody3D debris in group 'wreck_debris' near impact")
+	# THE WHOLE BUILDING, not face-chips: one RigidBody3D in 'wreck_debris'
+	# near the impact whose footprint is building-scale and is genuinely flying.
+	var whole := false
+	for d in get_nodes_in_group("wreck_debris"):
+		if not (d is RigidBody3D):
+			continue
+		if d.global_position.distance_to(car.global_position) > 60.0:
+			continue
+		var ext := Vector3.ZERO
+		for c in _walk_named(d, "CollisionShape3D"):
+			if c.shape is BoxShape3D:
+				var bs: BoxShape3D = c.shape
+				ext = Vector3(maxf(ext.x, bs.size.x), ext.y, maxf(ext.z, bs.size.z))
+		if maxf(ext.x, ext.z) >= 6.0 and d.linear_velocity.length() > 4.0:
+			whole = true
+			break
+	_chk(whole, "wrecking_ball: struck building flies as ONE body (>=6 m, v>4 m/s)")
+	# the wall must OPEN: re-push 20 m/s along the same heading for 3 s and the
+	# car must come out the far side (>=15 m of progress), not bounce off air.
+	var p0: Vector3 = car.global_position
+	var push_end := Time.get_ticks_msec() + 3000
+	dir.y = 0.0
+	dir = dir.normalized()
+	while Time.get_ticks_msec() < push_end:
+		await process_frame
+		var v: Vector3 = car.linear_velocity
+		car.linear_velocity = Vector3(dir.x * 20.0, v.y, dir.z * 20.0)
+	var progress: float = (car.global_position - p0).dot(dir)
+	_chk(progress >= 15.0, "wrecking_ball: wall opens — car plows through (>=15 m)")
+	# every static thing with a collider yeets: a palm rammed at 25 m/s goes down
+	var palms: Array = get_nodes_in_group("palm")
+	var closest = null
+	var cd := 1e18
+	for pl in palms:
+		var dd: float = pl.global_position.distance_to(car.global_position)
+		if dd < cd:
+			cd = dd
+			closest = pl
+	if closest != null and cd < 250.0:
+		var pp: Vector3 = closest.global_position
+		var from: Vector3 = pp + Vector3(25.0, 0.0, 0.0)
+		_place(car, from + Vector3.UP * 1.5, 0.0)
+		var end := Time.get_ticks_msec() + 4000
+		var yeeted := false
+		while Time.get_ticks_msec() < end:
+			await process_frame
+			var v2: Vector3 = car.linear_velocity
+			car.linear_velocity = Vector3(-25.0, v2.y, 0.0)  # drive -X into the palm
+			if closest.linear_velocity.length() > 5.0:
+				yeeted = true
+				break
+		_chk(yeeted, "wrecking_ball: rammed palm (static collider) gets yeeted")
+	else:
+		_chk(false, "wrecking_ball: rammed palm (static collider) gets yeeted")
 
 func _chk(ok: bool, label: String) -> void:
 	print("  %s %s" % ["ok" if ok else "FAIL", label])
