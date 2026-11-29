@@ -24,6 +24,8 @@ var meta: RefCounted
 
 var tuning: Resource
 var car: CarFlos
+var _palm_cull_t := 0.0
+const PALM_VIEW_R2 := 170.0 * 170.0  # metres^2; palms beyond this hide their GLB
 var chase_cam: Camera3D
 var hud: Label
 var _rec_lamp: Label              # blinking REC on the HUD plate
@@ -425,6 +427,16 @@ func _physics_process(dt: float) -> void:
 	if _landing_grace > 0.0:
 		_landing_grace -= get_physics_process_delta_time()
 	survived += dt
+	# palm distance-cull (perf_probe: the 420 planted palms were ~80% of
+	# scene primitives). Bodies stay in the world for collisions (planted
+	# palms are frozen); only the visuals beyond this radius switch off.
+	_palm_cull_t -= dt
+	if _palm_cull_t <= 0.0:
+		_palm_cull_t = 0.5
+		var cp := car.global_position
+		for p in get_tree().get_nodes_in_group("palm"):
+			var pn := p as Node3D
+			pn.visible = pn.global_position.distance_squared_to(cp) < PALM_VIEW_R2
 	if OS.has_environment("COPSLOP_DEBUG") and fmod(survived, 5.0) < dt:
 		print("t=%.1f phys_frames=%d group_cops=%d traffic=%d cond=%.0f car_y=%.1f" % [survived, Engine.get_physics_frames(), get_tree().get_nodes_in_group("cops").size(), get_tree().get_nodes_in_group("carpool").size() - get_tree().get_nodes_in_group("cops").size(), condition, car.global_position.y])
 	_update_damage_visuals()
