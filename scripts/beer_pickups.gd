@@ -9,6 +9,17 @@ signal collected(count: int)
 
 const ModelLibScript := preload("res://scripts/model_lib.gd")
 
+var _sfx: AudioStreamPlayer
+
+func _ready() -> void:
+	var s: AudioStream = load("res://assets/audio/beer_can_open.mp3")
+	if s != null:
+		_sfx = AudioStreamPlayer.new()
+		_sfx.stream = s
+		_sfx.bus = "Master"
+		_sfx.volume_db = -3.0
+		add_child(_sfx)
+
 var _n := 0
 var _cans: Array[Node3D] = []
 var _player: Node3D = null
@@ -68,6 +79,8 @@ func _on_body(body: Node3D, holder: Node3D) -> void:
 	holder.set_meta("taken", true)
 	holder.visible = false  # keep the node: cheap, and respawn runs reload the scene anyway
 	_n += 1
+	if _sfx != null and not _sfx.playing and OS.get_environment("COPSLOP_QUIET") == "":
+		_sfx.play()  # PSHT — the can opens
 	emit_signal("collected", _n)
 
 func _process(dt: float) -> void:

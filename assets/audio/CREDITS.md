@@ -8,3 +8,6 @@
   owner-directed AI generation (ACE-Step), 2026-11-28
 - playlist/copslop_theme_c_cop_cop.mp3: "COP! SLOP! COP! SLOP!" (Version B,
   news-desk punk), owner-directed AI generation (ACE-Step), 2026-11-28
+- beer_can_open.mp3: can-open crack + fizz pickup SFX, Pixabay Content
+  License (no attribution required), via pixabay.com sound-effects
+  (alex_jauk opening-beer-can-noise-421403), 2026-11-28
