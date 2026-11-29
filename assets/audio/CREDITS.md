@@ -4,3 +4,5 @@
   (https://opengameart.org/content/sirens-and-alarm-noise), CC0 1.0.
   Trimmed past the fade-out tail, cut at ~8 wail periods (37.8 s) with a
   0.3 s phase-matched crossfade for a seamless loop.
+- playlist/copslop_theme_a.mp3, playlist/copslop_theme_b.mp3: "COP SLOP" theme,
+  owner-directed AI generation (ACE-Step), 2026-11-28
