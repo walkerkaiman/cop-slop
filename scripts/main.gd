@@ -76,6 +76,8 @@ func _ready() -> void:
 	GameSettingsScript.apply_master(float(GameSettingsScript.load_all().get("master", 1.0)))
 	# intro video (owner-curated clips): plays BEFORE gameplay and music —
 	# random clip, any key skips. Boot and every post-shop reload land here.
+	# Startup maintenance first: owner drops mp4/webm/mov here, we convert.
+	IntroVideoScript.sync_convert()
 	if not _shot and not OS.has_environment("COPSLOP_AUTO") \
 			and not OS.has_environment("COPSLOP_QUIET"):
 		_play_intro_video()

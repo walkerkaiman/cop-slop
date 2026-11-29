@@ -10,6 +10,45 @@ const VIDEO_DIR := "res://assets/video/intros"
 var _player: VideoStreamPlayer
 var _done := false
 
+## Startup maintenance: convert any non-Theora clips the owner dropped in the
+## intros folder into .ogv (Godot only plays Ogg Theora), then refresh the
+## manifest. No-op when nothing to convert; silently skipped in exported
+## builds (files live inside the PCK — DirAccess sees nothing, and the
+## shipped build carries pre-converted clips).
+static func sync_convert() -> void:
+	var dir := DirAccess.open(VIDEO_DIR)
+	if dir == null:
+		return
+	var raw_exts := ["mp4", "webm", "mov", "mkv", "avi", "m4v"]
+	var converted: Array[String] = []
+	for f in dir.get_files():
+		var ext := f.get_extension().to_lower()
+		if ext in raw_exts:
+			var stem := f.get_basename()
+			var src := ProjectSettings.globalize_path(VIDEO_DIR + "/" + f)
+			var dst := ProjectSettings.globalize_path(VIDEO_DIR + "/" + stem + ".ogv")
+			var out: Array = []
+			var rc := OS.execute("ffmpeg", ["-y", "-loglevel", "error", "-i", src,
+				"-q:v", "7", "-q:a", "4", "-vf", "scale=1280:-2", dst], out)
+			if rc == 0 and FileAccess.file_exists(VIDEO_DIR + "/" + stem + ".ogv"):
+				converted.append(f)
+				print("[intro] converted ", f, " -> ", stem + ".ogv")
+			else:
+				push_warning("[intro] ffmpeg failed on " + f + " rc=" + str(rc))
+	if converted.is_empty():
+		return
+	# refresh the manifest so the new .ogv clips are playable immediately
+	var ogvs: Array = []
+	for f in dir.get_files():
+		if f.get_extension().to_lower() == "ogv":
+			ogvs.append(f)
+	ogvs.sort()
+	var mf := FileAccess.open(VIDEO_DIR + "/intros.json", FileAccess.WRITE)
+	if mf != null:
+		mf.store_string(JSON.stringify(ogvs))
+		mf = null
+	print("[intro] manifest refreshed: ", ogvs.size(), " clips")
+
 static func clip_list() -> Array:
 	# manifest is the source of truth (works in editor AND exported PCKs)
 	var out: Array = []
