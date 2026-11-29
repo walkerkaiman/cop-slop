@@ -8,7 +8,7 @@
  "stats": {
   "ways_highway": 488,
   "roads_out": 488,
-  "buildings": 854,
+  "buildings": 832,
   "graph_nodes": 260,
   "graph_edges": 488,
   "elevated_ways": 0,

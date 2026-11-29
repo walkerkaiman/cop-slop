@@ -135,11 +135,15 @@ def gen(args):
             dc = math.hypot(dcx, dcz) / max(W, H, 1.0)
             lots = rng.randint(2, 6)
             for _ in range(lots):
-                inset = rng.uniform(1.0, 2.5)
-                lx0 = x0 + inset + rng.uniform(0, 4)
-                lz0 = z0 + inset + rng.uniform(0, 4)
-                lx1 = x1 - inset - rng.uniform(0, 4)
-                lz1 = z1 - inset - rng.uniform(0, 4)
+                # SQUARE footprints: kit GLBs scale uniformly (sxz fits the
+                # narrow axis), so any rectangular ring leaves an invisible
+                # collision apron past the visible model. Square rings =>
+                # collision == visible model exactly.
+                side = rng.uniform(14.0, min(x1 - x0, z1 - z0))
+                lx0 = x0 + rng.uniform(1.0, max(1.0, x1 - x0 - side - 1.0))
+                lz0 = z0 + rng.uniform(1.0, max(1.0, z1 - z0 - side - 1.0))
+                lx1 = lx0 + side
+                lz1 = lz0 + side
                 if lx1 - lx0 < 6 or lz1 - lz0 < 6:
                     continue
                 base_h = 10.0 + (1.0 - dc) * rng.uniform(15.0, 90.0)
