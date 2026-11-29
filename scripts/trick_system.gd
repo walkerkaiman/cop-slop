@@ -72,21 +72,22 @@ func _add_ramp(pos: Vector3, fwd: Vector3) -> void:
 	var p1 := base + Vector3(w * 0.5, 0, 0)
 	var p2 := top + Vector3(w * 0.5, 0, 0)
 	var p3 := top + Vector3(-w * 0.5, 0, 0)
-	# slope quad
+	# slope quad — winding is CCW seen from the street (front) side;
+	# Godot culls back-faces, wrong order = invisible ramp
 	st.set_normal(Vector3(0, l, h).normalized())
-	st.add_vertex(p0); st.add_vertex(p2); st.add_vertex(p1)
-	st.add_vertex(p0); st.add_vertex(p3); st.add_vertex(p2)
-	# back face (vertical quad at the tall end)
+	st.add_vertex(p0); st.add_vertex(p1); st.add_vertex(p2)
+	st.add_vertex(p0); st.add_vertex(p2); st.add_vertex(p3)
+	# back face (vertical quad at the tall end), normal -z
 	var b0 := Vector3(-w * 0.5, 0, -l)
 	var b1 := Vector3(w * 0.5, 0, -l)
 	st.set_normal(Vector3(0, 0, -1))
-	st.add_vertex(b0); st.add_vertex(p3); st.add_vertex(p2)
 	st.add_vertex(b0); st.add_vertex(p2); st.add_vertex(b1)
+	st.add_vertex(b0); st.add_vertex(p3); st.add_vertex(p2)
 	# side tris
 	st.set_normal(Vector3(-1, 0, 0))
-	st.add_vertex(p0); st.add_vertex(b0); st.add_vertex(p3)
+	st.add_vertex(p0); st.add_vertex(p3); st.add_vertex(b0)
 	st.set_normal(Vector3(1, 0, 0))
-	st.add_vertex(p1); st.add_vertex(p2); st.add_vertex(b1)
+	st.add_vertex(p1); st.add_vertex(b1); st.add_vertex(p2)
 	var mesh := st.commit()
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
