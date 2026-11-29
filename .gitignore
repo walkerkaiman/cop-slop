@@ -2,3 +2,5 @@
 tools/
 *.tmp
 bake/raw/
+build/
+dist/

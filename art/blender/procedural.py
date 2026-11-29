@@ -84,10 +84,12 @@ def spike_strip():
 
 
 def wheel():
-    """Stand-alone wheel at the VehicleWheel3D contract size from main.gd."""
-    radius = gd_number("main.gd", r"wheel_radius = ([\d.]+)")
-    # main.gd's greybox wheel-mesh block (wm.height) was removed by the art
-    # pass (GLB replaces it); the authored wheel width is the manifest one.
+    """Stand-alone wheel at the AUTHORED size (radius 0.42, width 0.34).
+    main.gd expects the 0.42 disc and scales it down to the VehicleWheel3D
+    radius (0.35) at attach time — rebuilding this GLB at main.gd's radius
+    would double-scale the visual. Keep 0.42 here.
+    """
+    radius = 0.42
     width = 0.34
     obj = bpy.data.objects.new("wheel", cs.make_wheel(radius, width))
     bpy.context.scene.collection.objects.link(obj)
