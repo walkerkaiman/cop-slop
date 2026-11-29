@@ -10,6 +10,8 @@ const ModelLibScript := preload("res://scripts/model_lib.gd")
 
 var _bgrid := {}  # building bbox index: cell_key -> [AABB, ...] for palm scatter
 var _palm_scene: PackedScene   # shared preload for the palm glb scatter
+var island_center := Vector2.ZERO  # island disc centre (x,z metres), set by _build_ground
+var island_r := 0.0                # island disc radius (metres)
 
 func _ready() -> void:
 	var meta: Dictionary = _read_json(city_dir + "/meta.json")
@@ -24,7 +26,7 @@ func _ready() -> void:
 	if buildings == null or buildings.is_empty():
 		push_error("missing buildings.json")
 		return
-	_build_ground(meta)
+	_build_ground(meta, roads)
 	_build_roads(roads)
 	_build_buildings(buildings)
 	_index_buildings(buildings)
@@ -45,20 +47,85 @@ func _t(key: String, fallback: float) -> float:
 
 # ---------- ground ----------
 
-func _build_ground(meta: Dictionary) -> void:
-	# one big plane at y=0; baked roads sit on/above it
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(11000, 7000)
-	var mi := MeshInstance3D.new()
-	mi.mesh = plane
-	mi.material_override = ArtScript.ground_material()
-	add_child(mi)
+func _build_ground(meta: Dictionary, roads: Array) -> void:
+	# ISLAND (owner call): land is a big disc fitted to the road extent,
+	# ocean ring around it — no driving into infinity. Every scatter system
+	# (palms/props/brews/ramps/cops) follows the road graph, so bounding the
+	# land bounds the game. Ocean keeps a collision plane at sea level: a
+	# car that leaves the beach "sinks", and the existing sunk-rescue
+	# (y < 0.4 for 1.5 s in main.gd / cop_car.gd) reseats it on the nearest
+	# road node — the ocean is a soft wall, not a death.
+	var mn := Vector2(INF, INF)
+	var mx := Vector2(-INF, -INF)
+	for r in roads:
+		for p in r["pts"]:
+			mn = mn.min(Vector2(p[0], p[2]))
+			mx = mx.max(Vector2(p[0], p[2]))
+	island_center = (mn + mx) * 0.5
+	var half := (mx - mn) * 0.5
+	island_r = half.length() + 170.0  # farthest road corner + beach + margin
+	var c3 := Vector3(island_center.x, 0.0, island_center.y)
+
+	# land disc, top face exactly y=0 (baked roads sit on it at +0.06).
+	# ground_material is world-triplanar so CylinderMesh UVs don't matter.
+	var land := CylinderMesh.new()
+	land.top_radius = island_r
+	land.bottom_radius = island_r
+	land.height = 1.2
+	var li := MeshInstance3D.new()
+	li.mesh = land
+	li.material_override = ArtScript.ground_material()
+	add_child(li)
+	li.global_position = c3 + Vector3.UP * -0.6
+
+	# land collision: solid cylinder, top flush y=0
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
-	var shape := WorldBoundaryShape3D.new()
-	cs.shape = shape
+	var cyl := CylinderShape3D.new()
+	cyl.radius = island_r
+	cyl.height = 3.0
+	cs.shape = cyl
 	body.add_child(cs)
 	add_child(body)
+	body.global_position = c3 + Vector3.UP * -1.5
+
+	# sand skirt: sloped beach cone from the land lip down past the waterline
+	# (opaque water hides everything below it, so the visible band is the
+	# grass->sand->sea transition)
+	var berm := CylinderMesh.new()
+	berm.top_radius = island_r + 0.6
+	berm.bottom_radius = island_r + 26.0
+	berm.height = 1.6
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Color(0.74, 0.66, 0.47)
+	bm.roughness = 0.95
+	var bi := MeshInstance3D.new()
+	bi.mesh = berm
+	bi.material_override = bm
+	add_child(bi)
+	bi.global_position = c3 + Vector3.UP * -0.81  # skirt top flush with land top
+
+	# ocean: huge opaque plane + infinite collision floor at sea level.
+	# Florida-turquoise so it survives the humid-horizon fog wash — a navy
+	# sea at 500 m+ distance grades straight into the haze colour and
+	# vanishes. Low roughness mirrors the sky without a normal map.
+	var sea := PlaneMesh.new()
+	sea.size = Vector2(14000.0, 14000.0)
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color(0.02, 0.27, 0.38)
+	wm.metallic = 0.0
+	wm.roughness = 0.06
+	var si := MeshInstance3D.new()
+	si.mesh = sea
+	si.material_override = wm
+	add_child(si)
+	si.global_position = c3 + Vector3.UP * -0.30
+	var wb := StaticBody3D.new()
+	var wcs := CollisionShape3D.new()
+	wcs.shape = WorldBoundaryShape3D.new()
+	wb.add_child(wcs)
+	add_child(wb)
+	wb.global_position = c3 + Vector3.UP * -0.30
 
 # ---------- roads ----------
 
