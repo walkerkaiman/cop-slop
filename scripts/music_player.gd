@@ -6,7 +6,7 @@ extends Node
 
 const PLAYLIST_DIR := "res://assets/audio/playlist"
 const FULL_DB := 0.0          # driving volume
-const DUCK_DB := -4.5         # not-driving volume (still clearly present)
+const DUCK_DB := 0.0          # owner call: no ducking — music stays full everywhere
 const DUCK_S := 0.6           # fade seconds
 
 var _player: AudioStreamPlayer
