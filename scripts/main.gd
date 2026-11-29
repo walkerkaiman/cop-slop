@@ -1706,7 +1706,7 @@ func _make_smoke() -> GPUParticles3D:
 	mat.emission = Color(0.18, 0.18, 0.2)
 	bm.material = mat
 	p.draw_pass_1 = bm
-	p.position = Vector3(0.0, 0.5, 2.2)
+	p.position = Vector3(1.6, 0.55, 0.0)  # under the hood: Flos frame +X forward
 	p.visibility_aabb = AABB(Vector3(-6, -3, -6), Vector3(12, 12, 12))
 	return p
 
@@ -1731,7 +1731,7 @@ func _make_sparks() -> GPUParticles3D:
 	mat.emission_energy_multiplier = 4.0
 	bm.material = mat
 	p.draw_pass_1 = bm
-	p.position = Vector3(0.0, 0.1, 2.0)
+	p.position = Vector3(1.0, 0.0, 0.0)  # front underside (Flos +X fwd)
 	p.visible = false
 	return p
 

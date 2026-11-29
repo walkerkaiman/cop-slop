@@ -153,8 +153,8 @@ enough to put it on the ground, wreck_yeet_mps the dv the collision hands over.
 @example wreck_yeet_mps = 9.0
 @example wreck_prop_max_m = 8.0
 """
-@export var wreck_prop_min_mps := 8.0
-@export var wreck_yeet_mps := 9.0
+@export var wreck_prop_min_mps := 5.0
+@export var wreck_yeet_mps := 14.0
 @export var wreck_prop_max_m := 8.0
 """
 @param wreck_reach_m how far from the car a wall can still be billed to it. The
