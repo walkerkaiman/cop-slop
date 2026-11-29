@@ -6,18 +6,16 @@ random each time. You curate this folder.
 
 ## How to add a clip
 
-Godot 4.7 only plays **Ogg Theora (.ogv)** video — mp4/webm/mov will NOT
-play. Convert your clip and drop it here:
+Just drop the video here — **any format ffmpeg reads** (mp4, webm, mov,
+mkv...). On the next launch the game converts it to `.ogv` (Godot only
+plays Ogg Theora), refreshes `intros.json`, and it joins the rotation.
+Delete the source file afterwards to keep the folder tidy.
 
-    ffmpeg -i yourclip.mp4 -q:v 7 -q:a 4 -vf "scale=1280:-2" yourclip.ogv
-
-Then regenerate the manifest (the game reads `intros.json`, not the
-folder — exported PCKs can't be directory-scanned):
-
-    python3 ../../bake/update_intros.py
-
-That's it. Keep clips short (~10-30 s); any key skips playback.
+Requirements: `ffmpeg` on PATH (local/dev runs only — exported builds
+can't write into their own PCK, so ship pre-converted clips). Keep clips
+short-ish (~10-30 s); any key skips playback.
 
 ## Files here
-- `*.ogv`       the clips (curated by you)
-- `intros.json` the playlist manifest (generated — don't hand-edit)
+- `*.ogv`       converted clips (the playable format)
+- `*.mp4` etc.  raw sources awaiting conversion (safe to delete after)
+- `intros.json` the playlist manifest (auto-generated — don't hand-edit)

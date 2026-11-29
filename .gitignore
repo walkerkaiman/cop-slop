@@ -4,3 +4,7 @@ tools/
 bake/raw/
 build/
 dist/
+assets/video/intros/*.mp4
+assets/video/intros/*.webm
+assets/video/intros/*.mov
+assets/video/intros/*.mkv
