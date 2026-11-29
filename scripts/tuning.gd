@@ -1,14 +1,15 @@
 extends Resource
 ## Cop Slop tunables (decision 16: every physics/stage/damage number lives here)
 
-# ---- stage ladder (decision 9: purely time-keyed; score IS time) ----
+# ---- stage ladder (decision 16b: time-keyed, but compressed — owner:
+# it must feel ridiculous by ~2 minutes; old ladder peaked at 4 min) ----
 @export var stages: Array = [
 	{"t": 0.0,   "pursuers": 2, "cutters": 0, "spikes": false},
-	{"t": 60.0,  "pursuers": 3, "cutters": 1, "spikes": false},
-	{"t": 150.0, "pursuers": 4, "cutters": 2, "spikes": true},
-	{"t": 240.0, "pursuers": 5, "cutters": 3, "spikes": true},
+	{"t": 30.0,  "pursuers": 4, "cutters": 1, "spikes": false},
+	{"t": 75.0,  "pursuers": 6, "cutters": 2, "spikes": true},
+	{"t": 120.0, "pursuers": 8, "cutters": 3, "spikes": true},
 ]
-@export var creep_period := 90.0   # density creep every 90 s after the last stage
+@export var creep_period := 45.0   # density creep every 45 s after the last stage
 @export var pursuer_max := 9
 # Slice 5: cop-escalation scalar fed into director.scale_counts by the
 # player's power_index (sum of owned perk costs / 100). 0.15 = +15% cops per
