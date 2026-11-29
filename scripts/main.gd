@@ -1,7 +1,7 @@
 extends Node3D
 ## Greybox main: loads city, spawns arcade car + chase cam, HUD speed/time.
 
-@export_dir var city_dir := "res://data/cities/tampa"
+@export_dir var city_dir := "res://data/cities/synth"
 
 const PoliceDirectorScript := preload("res://scripts/police_director.gd")
 const TrafficDirectorScript := preload("res://scripts/traffic_director.gd")
