@@ -23,6 +23,11 @@ extends Resource
 # ---- run payout (Slice 2: the bail fund the end card pays) ----
 @export var payout_per_sec := 2.0    # $ per second survived, floored to int
 
+# ---- beer can pickups (risk/reward: greed pays, cops escalate sooner) ----
+@export var can_count := 24            # cans scattered per run
+@export var can_payout := 15           # $ per can banked at run end
+@export var can_stage_boost := 0.12    # director stage-clock multiplier added per can
+
 # ---- damage: ONE scalar, floor-clamped, never repaired (decision 10) ----
 @export var impact_threshold := 5.0    # m/s delta-v before an impact counts
 @export var impact_per_ms := 2.2       # condition lost per m/s of impact

@@ -230,6 +230,12 @@ func _cutter_key(pz: float) -> String:
 ## creep_period s once the last stage is reached. No wanted levels, ever.
 ## Slice 5: counts are scaled by the player's power_index via scale_counts,
 ## still clamped to tuning.pursuer_max.
+## beer-can pickups add +tuning.can_stage_boost to the stage clock per can:
+## the more you grab, the sooner the ladder escalates (greed = risk).
+func boost_stage_clock(add: float) -> void:
+	if add > 0.0:
+		_stage_scale += add
+
 func _stage_now() -> Dictionary:
 	var t := _elapsed
 	var idx := 0

@@ -133,6 +133,7 @@
     {"id": "spike_strip", "note": "flat accordion strip, 13 m wide (tuning.strip_width)"},
     {"id": "wheel", "note": "shared wheel, radius 0.42 width 0.34, matches VehicleWheel3D contract"},
     {"id": "chainlink_panel", "note": "rooftop fence panel, alpha mesh"},
-    {"id": "detached_bumper", "note": "split off player_car during refinement (damage visual)"}
+    {"id": "detached_bumper", "note": "split off player_car during refinement (damage visual)"},
+    {"id": "beer_can", "note": "collectible pickup, 355 ml proportions, plain label"}
   ]
 }

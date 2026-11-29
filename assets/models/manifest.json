@@ -89,11 +89,11 @@
    "file": "procedural/wheel.glb",
    "size": [
     0.34,
-    0.84,
-    0.84
+    0.7,
+    0.7
    ],
    "tris": 430,
-   "note": "axle along x, outer face +x; radius 0.42 width 0.34 (main.gd)"
+   "note": "axle along x, outer face +x; radius 0.35 width 0.34 (main.gd)"
   },
   "chainlink_panel": {
    "group": "procedural",
@@ -2089,6 +2089,17 @@
     2.0
    ],
    "tris": 1332
+  },
+  "beer_can": {
+   "group": "procedural",
+   "file": "procedural/beer_can.glb",
+   "size": [
+    0.066,
+    0.125,
+    0.066
+   ],
+   "tris": 248,
+   "note": "collectible pickup; origin ground-centre; label slot 1"
   }
  }
 }

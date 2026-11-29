@@ -86,7 +86,9 @@ def spike_strip():
 def wheel():
     """Stand-alone wheel at the VehicleWheel3D contract size from main.gd."""
     radius = gd_number("main.gd", r"wheel_radius = ([\d.]+)")
-    width = gd_number("main.gd", r"wm\.height = ([\d.]+)")
+    # main.gd's greybox wheel-mesh block (wm.height) was removed by the art
+    # pass (GLB replaces it); the authored wheel width is the manifest one.
+    width = 0.34
     obj = bpy.data.objects.new("wheel", cs.make_wheel(radius, width))
     bpy.context.scene.collection.objects.link(obj)
     obj.location = (0, 0, radius)
@@ -185,8 +187,41 @@ def roof_vent():
     return [obj], {"note": "rooftop scatter; turbine is material slot 1 (spin it in a shader or leave static)"}
 
 
+def beer_can():
+    """Collectible beer can: 355 ml proportions (66 mm dia, 122 mm tall).
+    Origin at ground centre (repo convention). Materials: 0 = aluminum
+    (top/bottom), 1 = label band (no brand — plain red)."""
+    seg = 24
+    r, h = 0.033, 0.122
+    bm = bmesh.new()
+    # profile: bottom rim -> wall (slight neck taper at the top)
+    profile = [(r * 0.94, 0.002), (r, 0.006), (r, h * 0.88), (r * 0.94, h * 0.92), (r * 0.9, h)]
+    rings = []
+    for rad, z in profile:
+        rings.append([bm.verts.new((rad * math.cos(2 * math.pi * i / seg),
+                                   rad * math.sin(2 * math.pi * i / seg), z))
+                      for i in range(seg)])
+    for (a, b), band_metal in zip(zip(rings, rings[1:]), [True, False, False, True]):
+        for i in range(seg):
+            j = (i + 1) % seg
+            f = bm.faces.new((a[i], a[j], b[j], b[i]))
+            f.smooth = True
+            f.material_index = 0 if band_metal else 1
+    # caps
+    bottom = bm.faces.new(rings[0])
+    bottom.material_index = 0
+    top = bm.faces.new(list(reversed(rings[-1])))
+    top.material_index = 0
+    # pull tab: small flat box on the top
+    box(bm, (-0.014, -0.006, h + 0.001), (0.008, 0.006, h + 0.003), 0)
+    obj = new_object("beer_can", bm)
+    obj.data.materials.append(cs.flat_material("can_alu", (0.78, 0.79, 0.8), 0.25, 0.95))
+    obj.data.materials.append(cs.flat_material("can_label", (0.72, 0.08, 0.06), 0.6, 0.5))
+    return [obj], {"note": "collectible pickup; origin ground-centre; label slot 1"}
+
+
 BUILDERS = {"roof_vent": roof_vent, "spike_strip": spike_strip, "wheel": wheel, "chainlink_panel": chainlink_panel,
-            "detached_bumper": detached_bumper}
+            "detached_bumper": detached_bumper, "beer_can": beer_can}
 listed = {a["id"] for a in json.loads((HERE.parent / "gen" / "assets.json").read_text())["procedural"]}
 if listed != set(BUILDERS):
     raise SystemExit(f"assets.json procedural list and builders disagree: {listed ^ set(BUILDERS)}")
