@@ -13,6 +13,10 @@ var _fails := 0
 var _main = null
 
 func _init() -> void:
+	# boot attract + test-mode all-perks are interactive-play features and
+	# this suite runs WITHOUT COPSLOP_QUIET — opt out explicitly
+	OS.set_environment("COPSLOP_ATTRACT_BOOT", "0")
+	OS.set_environment("COPSLOP_ALLPERKS", "0")
 	# find a real tier-3 capstone perk id from the tree itself
 	var cap_id := ""
 	for pid in PerkTreeScript.BY_ID:

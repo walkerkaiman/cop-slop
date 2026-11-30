@@ -61,18 +61,22 @@ extends Resource
 @export var flight_kick_mps := 4.0       # initial upward kick on liftoff (m/s)
 @export var flight_drag := 2.5           # air drag while levitating (power-off stall)
 """
-@param flight_air_max_s s of thrust a single launch gets before the funnel quits.
 @param flight_max_lift m of clearance the funnel will fight for before it quits.
 The launch is a bounded hop, not a flight to the county line: whichever cap hits
 first ends it. Both are kept low on purpose - the city roofs sit at 7-16 m and a
 car that drifts up into that band stops being a chase car - and the time cap is
 also what ends a launch the throttle is still holding, so the car comes back down
 under the player instead of staying up there.
-@example flight_air_max_s = 2.2
 @example flight_max_lift = 4.0
 """
-@export var flight_air_max_s := 2.2      # one launch lasts at most this long
-@export var flight_max_lift := 4.0       # m of clearance before the thrust quits
+@export var flight_max_lift := 80.0      # airspace ceiling (spire-safe) in m
+@export var flight_stall_mps := 22.0     # below this the wings stop flying
+@export var flight_climb_base := 3.0     # m/s climb the plane holds hands-off
+@export var flight_climb_mps := 6.0      # extra climb m/s while on the throttle
+@export var flight_dive_mps := 8.0       # dive m/s while on the brake
+@export var flight_climb_rate := 10.0    # m/s^2 the vertical speed is steered at
+@export var flight_yaw_rate := 0.9       # rad/s airborne turn rate at launch speed
+@export var flight_thrust_g := 0.45      # forward thrust in g while on throttle
 @export var flight_landing_grace := 1.0  # s of no impact damage after touchdown
 @export var flight_relaunch_delay := 1.5 # s on the ground before it lifts again
 """

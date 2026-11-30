@@ -85,7 +85,12 @@ func _process(_dt: float) -> void:
 	# intro video owns the pre-roll: hold the music until the clip ends —
 	# the first track starts when the driving starts, not at launch
 	var intro_live := not get_tree().get_nodes_in_group("intro_video").is_empty()
-	if intro_live:
+	# the idle/attract title owns the audio too: the game starts SILENT and
+	# the first keypress (which ends attract) also starts the playlist
+	# scanned from ROOT, not current_scene: headless SceneTree probes add
+	# main directly under root and must see the same silence
+	var attract_live := get_tree().root.find_child("Attract", true, false) != null
+	if intro_live or attract_live:
 		_player.stream_paused = true
 		return
 	if not _started:

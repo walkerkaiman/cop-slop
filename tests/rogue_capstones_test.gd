@@ -171,7 +171,11 @@ func _wrecking_check(car) -> void:
 			var dmid: float = p3.distance_to(Vector3.ZERO)
 			if dmid < 150.0 or dmid > 800.0:
 				continue
-			var d: float = p3.distance_to(car.global_position)
+			# stage deterministically on the ring node CLOSEST TO DOWNTOWN,
+			# not the one nearest the car: sustained FLIGHT can leave the car
+			# far downshore, and "nearest the car" then stages a run that
+			# drives through an empty lot (geometry luck, not physics)
+			var d: float = dmid
 			if d < best_d:
 				best_d = d
 				best_k = k
@@ -184,6 +188,7 @@ func _wrecking_check(car) -> void:
 	else:
 		_place(car, car.global_position, car.global_rotation.y)
 	car.linear_velocity = _fwd(car) * 32.0
+	var stage_p: Vector3 = car.global_position
 	var deadline := Time.get_ticks_msec() + 8000
 	var crashed := false
 	var dir := _fwd(car)            # heading just before the crash
@@ -194,6 +199,12 @@ func _wrecking_check(car) -> void:
 		if sp > 20.0:
 			dir = car.linear_velocity.normalized()
 		if prev_v > 20.0 and sp < 8.0:
+			crashed = true
+			break
+		# monster-truck stance: 1.15 m wheels climb debris instead of piling
+		# against it, so the speed never steps >20->8; a full-throttle run
+		# that ends STILLED far from the stage point hit something too
+		if sp < 4.0 and car.global_position.distance_to(stage_p) > 40.0:
 			crashed = true
 			break
 		prev_v = sp

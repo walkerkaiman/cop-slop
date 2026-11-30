@@ -70,6 +70,11 @@ func _ready() -> void:
 	# Probe/test seam: COPSLOP_CAPSTONE force-owns capstone perks at boot so a
 	# probe can watch a capstone behavior without touching user://save.
 	_force_capstones()
+	# TEST MODE (owner request 2026-11-29, "until I say"): every perk +
+	# capstone is owned at boot in interactive play. Runtime-only (never
+	# saved). Off under COPSLOP_AUTO / COPSLOP_QUIET (the headless suites
+	# assert their own perk flows) and with COPSLOP_ALLPERKS=0.
+	_grant_test_perks()
 	# Slice 3: owned perks mutate THIS tuning instance before the car exists, so
 	# every downstream consumer (wheels, damage, spikes) sees the bought car.
 	PerkTreeScript.apply(tuning, meta.perks)
@@ -90,11 +95,19 @@ func _ready() -> void:
 	# easter egg: the first boot after a capstone perk is newly owned plays
 	# one clip (all currently owned flags get marked seen at trigger time).
 	# Clips are pre-converted with bake/convert_intro.sh (no runtime ffmpeg).
-	_play_capstone_egg()
-	# idle/attract demo: arms only while the run-end card sits untouched
+	# idle/attract: the game BOOTS on the attract title (owner call: idle
+	# screen, no music) and also re-arms when the run-end card sits
+	# untouched. The capstone easter egg waits for the first keypress —
+	# gameplay start — instead of playing over the title.
 	_last_input_msec = Time.get_ticks_msec()
 	_attract_s = float(OS.get_environment("COPSLOP_ATTRACT_S")) \
-		if OS.has_environment("COPSLOP_ATTRACT_S") else 20.0
+		if OS.has_environment("COPSLOP_ATTRACT_S") else _attract_s
+	if _allow_boot_attract():
+		_egg_pending = true
+		_attract_boot = true
+		_begin_attract(true)
+	else:
+		_play_capstone_egg()
 	var pause_menu: CanvasLayer = PauseMenuScript.new()
 	pause_menu.name = "PauseLayer"
 	add_child(pause_menu)
@@ -106,6 +119,29 @@ func _ready() -> void:
 ## COPSLOP_CAPSTONE="flight88,tornado" (or "all") -> own those capstones' perks
 ## for this process only (nothing is written to the save). Flag names are the
 ## `capstone` field on the tier-3 entries of perk_tree.CATEGORIES.
+var _test_perks_on := false
+
+func _grant_test_perks() -> void:
+	if _test_perks_on:
+		return
+	if OS.has_environment("COPSLOP_AUTO") or OS.has_environment("COPSLOP_QUIET") \
+			or OS.get_environment("COPSLOP_ALLPERKS") == "0":
+		return
+	for pid in PerkTreeScript.BY_ID:
+		meta.perks[String(pid)] = true
+	_test_perks_on = true
+	if _dbg_print:
+		print("[test-mode] all perks owned (COPSLOP_ALLPERKS=0 disables)")
+
+func _allow_boot_attract() -> bool:
+	# the title screen is an interactive-play feature: every headless probe
+	# runs under COPSLOP_AUTO or COPSLOP_QUIET and must drive immediately;
+	# COPSLOP_ATTRACT_BOOT=0 opts out for humans too
+	return _attract_s > 0.0 \
+		and not OS.has_environment("COPSLOP_AUTO") \
+		and not OS.has_environment("COPSLOP_QUIET") \
+		and OS.get_environment("COPSLOP_ATTRACT_BOOT") != "0"
+
 func _force_capstones() -> void:
 	if not OS.has_environment("COPSLOP_CAPSTONE"):
 		return
@@ -498,15 +534,19 @@ func _build_hud() -> void:
 	commentary.post("race_start")
 
 func _physics_process(dt: float) -> void:
+	# attract runs in BOTH worlds: the idle demo on the run-end card (caught)
+	# and the boot title screen (live) — tick it first so autopilot + idle
+	# arming work in either
+	_attract_tick(dt)
 	if caught:
 		_busted_update(dt)
-		_attract_tick(dt)
 		return
 	_prev_v = car.linear_velocity  # contact_report fires after the step
 	_wreck_watch(get_physics_process_delta_time())
 	if _landing_grace > 0.0:
 		_landing_grace -= get_physics_process_delta_time()
-	survived += dt
+	if not _attract_on:
+		survived += dt
 	# palm distance-cull (perf_probe: the 420 planted palms were ~80% of
 	# scene primitives). Bodies stay in the world for collisions (planted
 	# palms are frozen); only the visuals beyond this radius switch off.
@@ -590,15 +630,18 @@ func _drive(dt: float) -> void:
 	_flight88_tick(dt, speed_fwd)
 	_tornado_tick(dt)
 
-# ---------- capstone: FLIGHT88 (88 mph = the car leaves the road) ----------
-## Not a jump: once the cars forward speed passes tuning.flight_launch_mps the
-## chassis levitates. An initial kick gets it airborne, then gravity is slimmed
-## (gravity_scale) and a climb-capped lift force holds it up. The funnel quits on
-## speed (tuning.flight_hold_mps), on time (tuning.flight_air_max_s) or on height
-## (tuning.flight_max_lift); then full gravity plus a short downward pull walks
-## the car back to the road, where a clean wheels-first touchdown buys a damage
-## grace. Wheels keep steering the whole time - the only thing this touches is the
-## vertical force budget.
+# ---------- capstone: FLIGHT88 (88 mph = the car BECOMES a plane) ----------
+## Past tuning.flight_launch_mps on the road the car takes off and flies for
+## real: gravity goes to ZERO (gravity_scale) and the driving controls map to
+## flight controls - throttle = climb + thrust, brake = dive, steer = airborne
+## yaw, and the nose points where it is going (basis written from heading +
+## climb angle every frame, no barrel physics in flight). Flight is SUSTAINED:
+## no timer, no one-shot impulse. It ends on a stall (speed under
+## flight_stall_mps - drag eats the airspeed the moment throttle comes off),
+## on the handbrake (engine cut — note: while FLYING the brake pedal dives,
+## it no longer quits flight), or on touchdown, after which full gravity
+## plus a short downward pull walks the car back to the road, where a clean
+## wheels-first touchdown buys a damage grace.
 var _flight_on := false       # levitation latched (launch -> hold -> settle)
 var _flight_t := 0.0          # s of levitation this launch
 var _flight_cool := 0.0       # s before the next liftoff is allowed
@@ -607,6 +650,9 @@ var _flight_in_air := false   # previous-frame Flos air flag (landing edge)
 var _flight_air_t := 0.0      # s of real air time this launch (landing watch)
 var _flight_ground_y := 0.0   # last road height seen (flight ceiling reference)
 var _flight_drop_t := 0.0     # s of downward pull left after a flight ends
+var _flight_yaw := 0.0        # airborne heading, steered by the driver
+var _attract_boot := false    # attract is the boot title, not an idle demo
+var _egg_pending := false     # capstone egg deferred until the title exits
 
 
 func _flight88_tick(dt: float, speed_fwd: float) -> void:
@@ -653,7 +699,7 @@ func _flight88_tick(dt: float, speed_fwd: float) -> void:
 				* car.mass * float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)))
 	if not _flight_on:
 		# LIFTOFF: 88 mph AND wheels on the road. The grounded gate is what makes
-		# this a liftoff rather than perpetual hovering: stall out, land, and the
+		# this a takeoff rather than perpetual hovering: stall out, land, and the
 		# car has to build the speed back up to leave the ground again.
 		if _flight_cool <= 0.0 and not air and not _flight_braked() \
 				and speed_fwd > float(tuning.flight_launch_mps):
@@ -661,40 +707,59 @@ func _flight88_tick(dt: float, speed_fwd: float) -> void:
 			_flight_t = 0.0
 			_flight_lifted = false
 			_flight_air_t = 0.0
+			_flight_yaw = car.global_rotation.y
 			car.apply_central_impulse(Vector3.UP * float(tuning.flight_kick_mps) * car.mass)
 			if _dbg_print:
-				print("[flight88] liftoff at %.1f m/s, lift force %.0f kN"
-					% [speed_fwd, float(tuning.flight_lift_g) * car.mass * 9.8 / 1000.0])
+				print("[flight88] takeoff at %.1f m/s" % speed_fwd)
 		return
-	# LEVITATING -------------------------------------------------------------
+	# FLYING (plane mode) -----------------------------------------------------
 	_flight_t += dt
-	if _flight_braked() or speed_fwd < float(tuning.flight_settle_mps):
-		# power-off or stalled: below the settle floor nothing levitates, whatever
-		# the throttle is doing
-		_end_flight(float(tuning.flight_relaunch_delay),
-			"stalled at %.0f m/s (settle floor %.0f)" % [speed_fwd, float(tuning.flight_settle_mps)])
+	if Input.get_action_strength("handbrake") > 0.05:
+		_end_flight(0.4, "handbrake engine cut")
 		return
-	if speed_fwd < float(tuning.flight_hold_mps) \
-			or _flight_t > float(tuning.flight_air_max_s) \
-			or height > float(tuning.flight_max_lift):
-		# power-off / out of time / off the ceiling: thrust off, full gravity back on.
-		# The short 0.4 s re-arm gap is deliberate - the car has to fall, land and
-		# build the speed back up before the funnel can grab it again.
-		_end_flight(0.4, "cut t=%.1f h=%.1f v=%.0f braked=%s"
-			% [_flight_t, height, speed_fwd, str(_flight_braked())])
+	if speed_fwd < float(tuning.flight_stall_mps):
+		# wings stop flying: full gravity back on, short pull finishes the drop
+		_end_flight(0.4, "stalled at %.0f m/s" % speed_fwd)
 		return
-	car.gravity_scale = float(tuning.flight_gravity_scale)
-	# climb-capped levitation: the thrust fades as the climb rate builds, so the
-	# car settles into a controlled climb of tuning.flight_max_climb instead of
-	# behaving like a mortar shell (a 15 m/s kick off a 1.5 t chassis reached 19 m)
-	var budget := clampf(1.0 - car.linear_velocity.y / float(tuning.flight_max_climb),
-		0.0, 1.0)
-	car.apply_central_force(Vector3.UP * float(tuning.flight_lift_g) * car.mass
-		* float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * budget)
-	# mild aero drag: nothing is thrusting under a levitating car, so take the
-	# speed off it — that is what ends the flight once you come off the throttle
+	if _flight_t > 0.5 and not air and height < 0.3:
+		# WHEELS DOWN: a plane that is sitting on the ground is not flying.
+		# The air->ground touchdown edge covers real landings; this also
+		# catches teleport-style re-staging (probes) where the air flag never
+		# toggled, so a landed car can never hover on with flight latched.
+		_end_flight(0.4, "wheels down")
+		return
+	var grav := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
+	car.gravity_scale = 0.0  # a plane does not fall; the wings hold it up
+	# heading: the steering wheel yaws the plane (rate scales with airspeed)
+	var steer_in := Input.get_axis("steer_left", "steer_right")
+	var spd_f := clampf(speed_fwd / float(tuning.flight_launch_mps), 0.2, 1.5)
+	_flight_yaw -= steer_in * float(tuning.flight_yaw_rate) * spd_f * dt
+	# climb / dive: throttle pulls up, brake pushes down; hands-off the plane
+	# holds a gentle cruise climb. Ceiling keeps you off the spires.
+	var want_vy := (float(tuning.flight_climb_base)
+		+ Input.get_action_strength("throttle") * float(tuning.flight_climb_mps)
+		- Input.get_action_strength("brake") * float(tuning.flight_dive_mps)) * spd_f
+	if height > float(tuning.flight_max_lift):
+		want_vy = minf(want_vy, 0.0)
+	var vy := car.linear_velocity.y
+	var vy_step := clampf(want_vy - vy, -float(tuning.flight_climb_rate) * dt,
+		float(tuning.flight_climb_rate) * dt)
+	car.linear_velocity += Vector3.UP * vy_step
+	# thrust holds airspeed on the throttle; drag eats it otherwise — THAT is
+	# what ends a flight now, not a timer: off the gas, the plane decelerates
+	# through the stall floor and drops
+	if Input.get_action_strength("throttle") > 0.05:
+		car.apply_central_force(car.global_transform.basis.x
+			* float(tuning.flight_thrust_g) * car.mass * grav)
 	car.apply_central_force(-car.linear_velocity
 		* speed_fwd * float(tuning.flight_drag))
+	# PLANE ATTITUDE: the nose points at heading + climb angle every frame —
+	# no drift, no barrel rolls; wheels-first touchdown stays guaranteed
+	var pitch := clampf(atan2(car.linear_velocity.y, maxf(speed_fwd, 1.0)),
+		-0.4, 0.4)
+	car.global_basis = Basis(Vector3.UP, _flight_yaw) \
+		* Basis(Vector3(0.0, 0.0, 1.0), pitch)
+	car.angular_velocity = Vector3.ZERO
 
 ## Levitation over: gravity back to normal, a short downward pull to finish the
 ## descent, and a beat before the funnel can grab the car again.
@@ -2055,7 +2120,7 @@ func _attract_tick(dt: float) -> void:
 	_auto_drive(dt)
 
 
-func _begin_attract() -> void:
+func _begin_attract(boot := false) -> void:
 	# the arrest setpiece is mid-animation holding cop refs: park it BEFORE
 	# the streets are cleared or its _physics_process trips over freed pawns
 	for c in get_children():
@@ -2073,19 +2138,28 @@ func _begin_attract() -> void:
 	if traffic != null:
 		traffic.set_process(false)
 		traffic.set_physics_process(false)
-	# full game-state reset: the demo is a fresh session, not the run that
-	# just died — wallet, power-ups and the run's trick score are gone
-	# (caps_seen + best_survival are records and stay)
-	meta.wallet = 0
-	meta.perks.clear()
-	trick_score = 0
-	meta.save_now()
-	# respawn a STOCK demo car: the bust car carries the player's capstone
-	# stance (giant monster wheels etc), which a fresh run would never show
-	if car != null and is_instance_valid(car):
-		car.queue_free()
-	_spawn_car()
-	_tricks.setup(car, _ride + 0.8)  # takeoff probe lives on the body: rebind
+	if boot:
+		# booting ON the title: state is already fresh and the spawned car
+		# is the player's own loadout — nothing to reset or respawn
+		pass
+	else:
+		# full game-state reset: the demo is a fresh session, not the run
+		# that just died — wallet, power-ups and the run's trick score are
+		# gone (caps_seen + best_survival are records and stay)
+		meta.wallet = 0
+		meta.perks.clear()
+		trick_score = 0
+		meta.save_now()
+		# TEST MODE re-arms: the title demo may still show the loadout
+		if _test_perks_on:
+			_grant_test_perks()
+		# respawn a STOCK demo car: the bust car carries the player's
+		# capstone stance (giant monster wheels etc), which a fresh run
+		# would never show
+		if car != null and is_instance_valid(car):
+			car.queue_free()
+		_spawn_car()
+		_tricks.setup(car, _ride + 0.8)  # takeoff probe lives on the body
 	# car back pristine: reseat on a road node (zeroes motion), full condition
 	_reseat_car()
 	condition = 100.0
@@ -2106,6 +2180,13 @@ func _begin_attract() -> void:
 
 func _end_attract() -> void:
 	_attract_on = false
+	if _attract_boot:
+		# the title was the boot screen: the first keypress STARTS the run
+		_attract_boot = false
+		survived = 0.0
+		if _egg_pending:
+			_egg_pending = false
+			_play_capstone_egg()
 	_auto_act("throttle", false)  # release the autopilot's held throttle
 	if _attract != null and is_instance_valid(_attract):
 		_attract.queue_free()
