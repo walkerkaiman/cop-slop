@@ -20,6 +20,17 @@ func _init() -> void:
 	PerkTreeScript.apply(t0, {"v8_swap": true})
 	_chk(is_equal_approx(t0.engine_force, base_engine * 1.12), "v8_swap -> engine_force x1.12")
 
+	# owner call 2026-11-29: speed perks must raise TOP SPEED too, via the
+	# overrev gearing param — the whole engine chain stacks it multiplicatively
+	_chk(is_equal_approx(float(t0.overrev), 1.06), "v8_swap -> overrev x1.06")
+	var te = TuningScript.new()
+	PerkTreeScript.apply(te, {"v8_swap": true, "nitro_injection": true, "forged_internals": true})
+	_chk(is_equal_approx(float(te.overrev), 1.06 * 1.06 * 1.10), "engine chain stacks overrev")
+	# non-engine perks must NOT touch gearing
+	var th = TuningScript.new()
+	PerkTreeScript.apply(th, {"sport_tires": true})
+	_chk(is_equal_approx(float(th.overrev), 1.0), "handling perks leave overrev alone")
+
 	# an armor perk must move a damage scalar, not engine
 	var t1 = TuningScript.new()
 	var before_impact: float = float(t1.impact_per_ms)

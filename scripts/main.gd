@@ -356,6 +356,15 @@ func _spawn_car() -> void:
 	car.engine = eng
 	var trans := TransmissionFlos.new()
 	var speeds: Array[float] = [-40.0, 60.0, 100.0, 140.0, 180.0, 215.0, 240.0]
+	# engine perks raise TOP SPEED, not just pull (owner call 2026-11-29):
+	# tuning.overrev stretches the TOP HALF of the box progressively — launch
+	# gears keep their ratios (0-140 shifts unchanged), the fast gears get
+	# taller, and the top-gear redline (the actual ceiling, Flos has no drag)
+	# rises with the engine chain.
+	var _n := speeds.size()
+	for _i in range(1, _n):
+		speeds[_i] *= lerpf(1.0, float(tuning.overrev),
+			clampf(2.0 * float(_i) / float(_n - 1) - 1.0, 0.0, 1.0))
 	trans.redline_speeds = speeds
 	car.transmission = trans
 	# $-path scaffolding the car script expects

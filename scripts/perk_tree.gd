@@ -16,12 +16,12 @@ extends RefCounted
 # Ordered per category: tier 0 -> tier 1 -> tier 2, each chained by `prev`.
 const CATEGORIES := {
 	"engine": [
-		{"id": "v8_swap", "name": "V8 SWAP", "desc": "+12% engine pull",
-			"cost": 150, "tier": 0, "prev": "", "mods": {"engine_force": 1.12}},
-		{"id": "nitro_injection", "name": "NITRO INJECTION", "desc": "+12% more pull, stacks with the swap",
-			"cost": 180, "tier": 1, "prev": "v8_swap", "mods": {"engine_force": 1.12}},
-		{"id": "forged_internals", "name": "FORGED INTERNALS", "desc": "+25% engine pull",
-			"cost": 600, "tier": 2, "prev": "nitro_injection", "mods": {"engine_force": 1.25}},
+		{"id": "v8_swap", "name": "V8 SWAP", "desc": "+12% pull, +6% top speed",
+			"cost": 150, "tier": 0, "prev": "", "mods": {"engine_force": 1.12, "overrev": 1.06}},
+		{"id": "nitro_injection", "name": "NITRO INJECTION", "desc": "+12% more pull +6% top speed, stacks with the swap",
+			"cost": 180, "tier": 1, "prev": "v8_swap", "mods": {"engine_force": 1.12, "overrev": 1.06}},
+		{"id": "forged_internals", "name": "FORGED INTERNALS", "desc": "+25% pull, +10% top speed",
+			"cost": 600, "tier": 2, "prev": "nitro_injection", "mods": {"engine_force": 1.25, "overrev": 1.10}},
 		{"id": "flight_88", "name": "FLIGHT @ 88 MPH", "desc": "hold 88 and the car forgets it is a car",
 			"cost": 1400, "tier": 3, "prev": "forged_internals", "capstone": "flight88", "mods": {}},
 	],

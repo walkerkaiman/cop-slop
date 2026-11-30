@@ -42,6 +42,9 @@ extends Resource
 @export var impact_per_ms := 2.2       # condition lost per m/s of impact
 @export var impact_hit_cap := 35.0     # one crash is never worse than this
 @export var top_speed_floor := 0.5     # condition 0 = 50% top speed (drivable wreck)
+# engine perks stretch the gearbox (see main._build_run): 1.0 = stock gearing,
+# higher = taller top gears = higher redline-limited top speed
+@export var overrev := 1.0
 @export var grip_full := 3.5
 @export var grip_wrecked := 2.1
 @export var wobble_below := 0.5        # condition fraction where wobble/pull starts
