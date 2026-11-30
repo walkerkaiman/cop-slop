@@ -78,17 +78,6 @@ func _ready() -> void:
 	# Slice 3: owned perks mutate THIS tuning instance before the car exists, so
 	# every downstream consumer (wheels, damage, spikes) sees the bought car.
 	PerkTreeScript.apply(tuning, meta.perks)
-	ArtScript.build_environment(self, tuning)
-	var loader := CityLoaderScript.new()
-	loader.city_dir = city_dir
-	loader.tuning = tuning
-	add_child(loader)
-	city_world = loader
-	_spawn_car()
-	ArtScript.attach_post(chase_cam, tuning)
-	_spawn_police()
-	_spawn_pickups()
-	_build_hud()
 	# ESC/P pause menu: boots with persisted settings applied (master volume).
 	GameSettingsScript.apply_master(float(GameSettingsScript.load_all().get("master", 1.0)))
 	# Intro clips are NO LONGER a run-start video. They are the capstone
@@ -103,15 +92,40 @@ func _ready() -> void:
 	_attract_s = float(OS.get_environment("COPSLOP_ATTRACT_S")) \
 		if OS.has_environment("COPSLOP_ATTRACT_S") else _attract_s
 	if _allow_boot_attract():
+		# BOOT TITLE ONLY (owner call): the playable game is not built at
+		# all — no city, no car, no police, no HUD, no engine audio. The
+		# first keypress runs _build_run() from _end_attract().
+		_env_built = true
+		ArtScript.build_environment(self, tuning)  # sky + ground behind the card
 		_egg_pending = true
 		_attract_boot = true
 		_begin_attract(true)
 	else:
+		_build_run()
 		_play_capstone_egg()
 	var pause_menu: CanvasLayer = PauseMenuScript.new()
 	pause_menu.name = "PauseLayer"
 	add_child(pause_menu)
 	pause_menu.meta = meta
+
+## THE PLAYABLE GAME. Under the boot title this runs ONLY on the first
+## keypress — until then there is no city, no car, no police, no HUD and no
+## engine audio (owner call: the title is just the screen, not a live game
+## behind it). Headless/AUTO/QUIET boots call this straight from _ready.
+func _build_run() -> void:
+	if not _env_built:
+		_env_built = true
+		ArtScript.build_environment(self, tuning)
+	var loader := CityLoaderScript.new()
+	loader.city_dir = city_dir
+	loader.tuning = tuning
+	add_child(loader)
+	city_world = loader
+	_spawn_car()
+	ArtScript.attach_post(chase_cam, tuning)
+	_spawn_police()
+	_spawn_pickups()
+	_build_hud()
 	if not OS.has_environment("COPSLOP_QUIET"):
 		_setup_engine_audio()
 		_setup_chase_siren()
@@ -411,6 +425,9 @@ func _spawn_pos() -> Vector3:
 	return best
 
 func _spawn_police() -> void:
+	# test seam: steering/handling probes run the car alone on the graph
+	if OS.has_environment("COPSLOP_NO_POLICE"):
+		return
 	police = PoliceDirectorScript.new()
 	police.tuning = tuning
 	add_child(police)
@@ -534,6 +551,8 @@ func _build_hud() -> void:
 	commentary.post("race_start")
 
 func _physics_process(dt: float) -> void:
+	if car == null:
+		return  # boot title: the playable game does not exist yet
 	# attract runs in BOTH worlds: the idle demo on the run-end card (caught)
 	# and the boot title screen (live) — tick it first so autopilot + idle
 	# arming work in either
@@ -652,6 +671,7 @@ var _flight_ground_y := 0.0   # last road height seen (flight ceiling reference)
 var _flight_drop_t := 0.0     # s of downward pull left after a flight ends
 var _flight_yaw := 0.0        # airborne heading, steered by the driver
 var _attract_boot := false    # attract is the boot title, not an idle demo
+var _env_built := false       # sky/ground built once (title can pre-build it)
 var _egg_pending := false     # capstone egg deferred until the title exits
 
 
@@ -2121,6 +2141,14 @@ func _attract_tick(dt: float) -> void:
 
 
 func _begin_attract(boot := false) -> void:
+	if boot:
+		# the boot title: nothing is built yet, so there is nothing to
+		# clear, reseat or autopilot — the card IS the screen
+		_attract = AttractScript.new()
+		_attract.name = "Attract"
+		add_child(_attract)
+		_attract_on = true
+		return
 	# the arrest setpiece is mid-animation holding cop refs: park it BEFORE
 	# the streets are cleared or its _physics_process trips over freed pawns
 	for c in get_children():
@@ -2181,8 +2209,10 @@ func _begin_attract(boot := false) -> void:
 func _end_attract() -> void:
 	_attract_on = false
 	if _attract_boot:
-		# the title was the boot screen: the first keypress STARTS the run
+		# the title was the boot screen: the first keypress BUILDS and
+		# STARTS the run (city, car, police, HUD, audio all appear now)
 		_attract_boot = false
+		_build_run()
 		survived = 0.0
 		if _egg_pending:
 			_egg_pending = false
