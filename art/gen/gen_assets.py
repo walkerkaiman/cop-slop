@@ -70,14 +70,17 @@ async def paint(asset: dict, d: Path) -> None:
     out = d / "painted.glb"
     if out.exists():
         return
-    if not (d / "lod.glb").exists():
-        raise RuntimeError(f"{asset['id']}: lod.glb missing (run art/blender/prep_lod.py)")
+    # stage 4b quad lane when the entry opts in (see PIPELINE.md A/B verdict)
+    base = d / "retopo.glb" if asset.get("retopo") else d / "lod.glb"
+    if not base.exists():
+        stage = "retopo.py" if base.name == "retopo.glb" else "prep_lod.py"
+        raise RuntimeError(f"{asset['id']}: {base.name} missing (run art/blender/{stage})")
     # the previous paint's VRAM takes a few seconds to drain; a "no free GPU"
     # right after it is a wait, not a failure
     deadline = time.monotonic() + GPU_WAIT_S
     while True:
         try:
-            got = await asyncio.to_thread(TextureRunner().run, d / "lod.glb", d / "concept_rgba.png", d)
+            got = await asyncio.to_thread(TextureRunner().run, base, d / "concept_rgba.png", d)
             break
         except TextureError as e:
             if "No GPU is free" not in str(e) or time.monotonic() > deadline:
