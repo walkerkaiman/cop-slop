@@ -42,17 +42,69 @@ def smart_uv(obj) -> None:
         raise RuntimeError("smart_uv produced no UV layer")
 
 
-def quadriflow(obj, target_quads: int) -> None:
-    # Blender 5.0 dropped QUADRIFLOW from the REMESH modifier; the operator is
-    # the headless path (object mode, active object, selected).
+def quadriflow(obj, target_quads: int) -> bool:
+    """True if the mesh actually got retopologiced. Blender 5's QuadriFlow
+    silently CANCELs on high-genus voxel meshes — always check the return."""
     for o in cs.bpy.context.scene.objects:
         o.select_set(False)
     obj.select_set(True)
     cs.bpy.context.view_layer.objects.active = obj
-    cs.bpy.ops.object.quadriflow_remesh(mode="FACES", target_faces=max(4, target_quads),
-                                        use_mesh_symmetry=False,
-                                        use_preserve_sharp=False,
-                                        use_preserve_boundary=False)
+    ret = None
+    try:
+        ret = cs.bpy.ops.object.quadriflow_remesh(mode="FACES", target_faces=max(4, target_quads),
+                                                  use_mesh_symmetry=False,
+                                                  use_preserve_sharp=False,
+                                                  use_preserve_boundary=False)
+    except RuntimeError:
+        # high-genus shells raise instead of returning CANCELLED
+        return False
+    return ret == {"FINISHED"} and len(obj.data.polygons) <= target_quads * 1.15
+
+
+def _split_loose(obj) -> list:
+    cs.bpy.ops.object.mode_set(mode="EDIT")
+    cs.bpy.ops.mesh.select_all(action="SELECT")
+    cs.bpy.ops.mesh.separate(type="LOOSE")
+    cs.bpy.ops.object.mode_set(mode="OBJECT")
+    return [o for o in cs.bpy.context.scene.objects if o.type == "MESH"]
+
+
+def quad_retopo(d: Path, asset: str, budget: int, obj) -> bool:
+    """QuadriFlow with fallbacks: whole mesh @420-voxel -> whole @200-voxel
+    (coarser grid collapses small handles, drops genus) -> per-island.
+    False = degraded (caller keeps the decimate lane for this asset)."""
+    target = max(4, budget // 2)
+    if quadriflow(obj, target):
+        return obj
+    # retry from a coarser voxelization
+    cs.reset_scene()
+    obj = cs.join_meshes(cs.import_glb(d / "raw.glb"), asset)
+    cs.clean(obj)
+    cs.make_manifold(obj, resolution=200)
+    cs.clean(obj)
+    cs.smooth(obj)
+    if quadriflow(obj, target):
+        print(f"RETOPO {asset} note: needed coarse-voxel retry")
+        return obj
+    # per-island: each shell gets its QF shot with a share of the budget
+    for o in cs.bpy.context.scene.objects:
+        o.select_set(o is obj)
+    cs.bpy.context.view_layer.objects.active = obj
+    shells = _split_loose(obj)
+    total = sum(cs.tri_count(s) for s in shells) or 1
+    ok = 0
+    for s in shells:
+        share = max(8, round(target * cs.tri_count(s) / total))
+        if quadriflow(s, share):
+            ok += 1
+    if ok == len(shells) and shells:
+        for o in cs.bpy.context.scene.objects:
+            o.select_set(o in shells)
+        cs.bpy.context.view_layer.objects.active = shells[0]
+        cs.bpy.ops.object.join()
+        print(f"RETOPO {asset} note: per-island quad retopo ({len(shells)} shells)")
+        return shells[0]
+    return None
 
 
 args = cs.script_args()
@@ -85,7 +137,6 @@ for asset in ids:
     if not budget:
         print(f"RETOPO {asset} NO BUDGET (not in spec, no --faces)")
         continue
-    target_quads = max(4, budget // 2)
     cs.reset_scene()
     obj = cs.join_meshes(cs.import_glb(d / "raw.glb"), asset)
     n0 = cs.tri_count(obj)
@@ -93,7 +144,10 @@ for asset in ids:
     cs.make_manifold(obj)
     cs.clean(obj)
     cs.smooth(obj)
-    quadriflow(obj, target_quads)
+    obj = quad_retopo(d, asset, budget, obj)
+    if obj is None:
+        print(f"RETOPO_DEGRADED {asset} quadriflow failed all fallbacks — keep decimate lane")
+        continue
     for poly in obj.data.polygons:
         poly.use_smooth = True
     smart_uv(obj)
