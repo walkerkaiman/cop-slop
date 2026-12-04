@@ -1,140 +1,700 @@
 {
-  "_comment": "Cop Slop asset list, derived from design-v1.md decisions 8/10/12 + build step 8. Each entry: local first pass (Krea2 concept -> Hunyuan3D mesh), then Blender refinement. Prompts are purely affirmative. 'procedural' entries are built directly in Blender (flat/alpha shapes image-to-3D handles badly). 'faces' = game triangle budget (decimated BEFORE paint so the painted mesh is final topology); 'fit' = real-world size in metres along length(forward)/height(up)/max(longest side); a length fit that also names 'height' scales by height and stretches only the length (image-to-3D foreshortens vehicles); 'dims' = [width, height, length] forced on every axis. 'parts' = vehicle segmentation (art/blender/cs_parts.py). 'clips' = game clip -> Universal Animation Library clip, or '@name' for a procedural one in art/blender/cs_rig.py.",
-  "generated": [
-    {"id": "player_car", "hero": true, "parts": [ "wheels", "door", "bumpers" ], "group": "vehicle", "prompt": "a beat-up 1990s compact four-door sedan, faded teal paint, steel wheels, sun-bleached clear coat, realistic used car", "faces": 24000, "fit": { "axis": "length", "m": 4.2, "height": 1.45}
-    },
-    {"id": "cop_interceptor", "parts": [ "wheels", "door", "bumpers", "lightbar" ], "group": "vehicle", "prompt": "an American police interceptor sedan, black and white livery, roof lightbar with red and blue lenses, front push bumper, realistic patrol car", "faces": 16000, "fit": { "axis": "length", "m": 4.9, "height": 1.55}
-    },
-    {"id": "cop_suv", "parts": [ "wheels", "door", "bumpers", "lightbar" ], "group": "vehicle", "prompt": "an American police SUV, black and white livery, roof lightbar with red and blue lenses, front push bumper, realistic patrol utility vehicle", "faces": 16000, "fit": { "axis": "length", "m": 4.8, "height": 1.95}
-    },
-    {"id": "traffic_sedan", "parts": [ "wheels", "bumpers" ], "group": "vehicle", "prompt": "a plain modern mid-size family sedan, silver paint, realistic commuter car", "faces": 12000, "fit": { "axis": "length", "m": 4.5, "height": 1.45}
-    },
-    {"id": "traffic_pickup", "parts": [ "wheels", "bumpers" ], "group": "vehicle", "prompt": "a full-size American pickup truck, white paint, crew cab, open bed, realistic work truck", "faces": 12000, "fit": { "axis": "length", "m": 5.5, "height": 1.95}
-    },
-    {"id": "traffic_van", "parts": [ "wheels", "bumpers" ], "group": "vehicle", "prompt": "a white cargo delivery van, tall boxy body, realistic work van", "faces": 12000, "fit": { "axis": "length", "m": 6.4, "height": 2.9}
-    },
-    {"id": "police_helicopter", "parts": [ "rotor" ], "group": "vehicle", "prompt": "a small police helicopter, dark blue and white paint, skids, searchlight under the nose, realistic light utility helicopter", "faces": 14000, "fit": { "axis": "height", "m": 3.6}
-    },
-    {"id": "cop_pawn", "clips": { "idle": "Idle_Loop", "idle_arms_folded": "Idle_FoldArms_Loop", "radio": "Idle_TalkingPhone_Loop", "talk": "Idle_Talking_Loop", "walk": "Walk_Loop", "jog": "Jog_Fwd_Loop", "sprint": "Sprint_Loop", "aim": "Pistol_Idle_Loop", "door_open": "Interact", "yank": "@yank", "shove": "Push_Loop", "escort": "Walk_Carry_Loop", "cuff_kneel": "Fixing_Kneeling", "drive": "Driving_Loop"},
-      "group": "character",
-      "framing": "full body character, standing in a T-pose with arms straight out to the sides and empty open hands, legs slightly apart, front view, plain white background, studio shot",
-      "prompt": "a Florida police officer in a dark navy short-sleeve uniform, duty belt, badge, black boots, short hair, stylized realistic game character",
-      "faces": 14000,
-      "fit": {
-        "axis": "height",
-        "m": 1.8
-      }
-    },
-    {"id": "perp_pawn", "clips": { "idle": "Idle_Loop", "drive": "Driving_Loop", "hit": "Hit_Chest", "knockback": "Hit_Knockback", "collapse": "Death01", "get_up": "LayToIdle", "dragged": "@dragged", "cuffed": "@cuffed", "deny": "Idle_No_Loop", "plead": "Idle_Talking_Loop", "stagger": "Zombie_Walk_Fwd_Loop", "walk": "Walk_Loop", "sit_curb": "Sitting_Idle_Loop", "dance": "Dance_Loop"},
-      "group": "character",
-      "framing": "full body character, standing in a T-pose with arms straight out to the sides and empty open hands, legs slightly apart, front view, plain white background, studio shot",
-      "prompt": "a scruffy Florida man in a white tank top, cargo shorts and flip-flops, sunburned skin, stylized realistic game character",
-      "faces": 14000,
-      "fit": {
-        "axis": "height",
-        "m": 1.75
-      }
-    },
-    {"id": "palm_tree", "group": "prop", "prompt": "a tall Florida sabal palm tree, slender ringed trunk, full crown of green fronds, whole tree from base to crown", "faces": 8000, "fit": { "axis": "height", "m": 9.0}
-    },
-    {"id": "hvac_unit", "group": "prop", "prompt": "a commercial rooftop HVAC air conditioner unit, grey sheet-metal box with fan grilles and side vents, weathered", "faces": 3000, "fit": { "axis": "height", "m": 1.6}
-    },
-    {"id": "water_tank", "group": "prop", "prompt": "a rooftop cylindrical water tank on a short steel frame, weathered galvanized metal", "faces": 4000, "fit": { "axis": "height", "m": 2.6}
-    },
-    {"id": "traffic_cone", "group": "prop", "prompt": "an orange traffic cone with two white reflective bands and a square black base", "faces": 1500, "fit": { "axis": "height", "m": 0.7}
-    },
-    {"id": "jersey_barrier", "group": "prop", "prompt": "a single concrete jersey highway barrier segment, weathered grey concrete", "faces": 1500, "fit": { "dims": [ 3.0, 0.81, 0.61 ]}
-    },
-    {"id": "street_light", "group": "prop", "prompt": "a tall highway cobra-head street light, galvanized steel pole with a curved arm and lamp head, whole pole from base to lamp", "faces": 3000, "fit": { "axis": "height", "m": 9.0}
-    },
-    {"id": "traffic_signal", "group": "prop", "prompt": "a traffic signal, steel pole with a horizontal mast arm carrying two yellow three-lamp signal heads, whole structure", "faces": 5000, "fit": { "axis": "height", "m": 6.5}
-    },
-    {"id": "dumpster", "group": "prop", "prompt": "a green steel commercial dumpster with black plastic lids, dented and weathered", "faces": 4000, "fit": { "axis": "height", "m": 1.4}
-    },
-    {"id": "fire_hydrant", "group": "prop", "prompt": "a yellow American fire hydrant with side caps and chains, weathered paint", "faces": 3000, "fit": { "axis": "height", "m": 0.75}
-    },
-    {"id": "stop_sign", "group": "prop", "prompt": "a red octagonal stop sign on a galvanized steel post, whole sign from base to top", "faces": 1500, "fit": { "axis": "height", "m": 2.4}
-    },
-    {"id": "bungalow", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a 1920s Florida craftsman bungalow, wood siding painted pale yellow, deep front porch with tapered columns, low gabled shingle roof", "faces": 4000, "fit": { "axis": "height", "m": 5.5}
-    },
-    {"id": "ranch_house", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a 1960s Florida ranch house, single story, white painted concrete block and stucco, low hip roof with grey shingles, attached carport, jalousie windows", "faces": 4000, "fit": { "axis": "height", "m": 4.2}
-    },
-    {"id": "casita", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a narrow wood-frame shotgun house from a historic cigar-worker district, weathered white clapboard, tin gable roof, small front porch", "faces": 4000, "fit": { "axis": "height", "m": 5.0}
-    },
-    {"id": "mediterranean_house", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a two-story Mediterranean revival house, cream stucco walls, red clay barrel tile roof, arched windows and entry, small balcony", "faces": 4000, "fit": { "axis": "height", "m": 8.0}
-    },
-    {"id": "duplex", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a plain single-story concrete block duplex, beige stucco, flat roof, two front doors, window air conditioners", "faces": 4000, "fit": { "axis": "height", "m": 4.5}
-    },
-    {"id": "mobile_home", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a single-wide mobile home trailer, white and tan aluminum siding, flat roof, small wooden steps and awning", "faces": 4000, "fit": { "axis": "height", "m": 3.6}
-    },
-    {"id": "stilt_house", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a Florida coastal stilt house raised on tall wooden pilings, pastel siding, metal roof, stairs up to a wraparound deck", "faces": 4000, "fit": { "axis": "height", "m": 9.0}
-    },
-    {"id": "garden_apartments", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a three-story 1970s garden apartment block, tan stucco, exterior stairwells and open walkways with railings, flat roof", "faces": 4000, "fit": { "axis": "height", "m": 10.0}
-    },
-    {"id": "condo_tower", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a twelve-story 1980s Florida waterfront condominium tower, white concrete, rows of balconies with glass railings, flat roof with mechanical penthouse", "faces": 4000, "fit": { "axis": "height", "m": 42.0}
-    },
-    {"id": "motel", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a two-story 1960s roadside motel, long block with exterior corridor and railing, turquoise doors, flat roof, office at one end", "faces": 4000, "fit": { "axis": "height", "m": 7.0}
-    },
-    {"id": "ybor_brick_shop", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a two-story historic red brick commercial building, ground-floor storefront, wrought-iron balcony across the second floor, decorative brick cornice", "faces": 4000, "fit": { "axis": "height", "m": 9.5}
-    },
-    {"id": "cigar_factory", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a three-story historic red brick cigar factory, long rows of tall arched windows, flat roof with a brick water tower stub", "faces": 4000, "fit": { "axis": "height", "m": 16.0}
-    },
-    {"id": "strip_mall", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a single-story stucco strip mall, a row of five glass storefronts under a continuous covered walkway, blank sign band above, flat roof", "faces": 4000, "fit": { "axis": "height", "m": 6.0}
-    },
-    {"id": "dollar_store", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a plain boxy discount dollar store, beige metal and block walls, glass entry doors under a blank yellow sign band, flat roof", "faces": 4000, "fit": { "axis": "height", "m": 6.5}
-    },
-    {"id": "big_box_store", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a large big-box retail store, windowless tilt-up concrete walls painted grey and blue, tall central entrance portal, flat roof", "faces": 4000, "fit": { "axis": "height", "m": 11.0}
-    },
-    {"id": "grocery_store", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a suburban supermarket, cream stucco facade with a green accent band and arched entrance canopy, glass doors, flat roof", "faces": 4000, "fit": { "axis": "height", "m": 8.5}
-    },
-    {"id": "gas_station", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a gas station, flat steel canopy on columns over four fuel pumps, small convenience store building behind with a glass front", "faces": 4000, "fit": { "axis": "height", "m": 6.0}
-    },
-    {"id": "fast_food", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a small fast-food drive-thru restaurant, boxy stucco building with red and white trim, drive-thru window and lane canopy, flat roof with parapet", "faces": 4000, "fit": { "axis": "height", "m": 5.5}
-    },
-    {"id": "diner", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a small roadside diner, low yellow and black building with large windows all around, flat overhanging roof", "faces": 4000, "fit": { "axis": "height", "m": 5.0}
-    },
-    {"id": "cuban_cafe", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a small corner Cuban sandwich cafe, single-story stucco painted bright aqua, striped awning over a walk-up window, flat roof", "faces": 4000, "fit": { "axis": "height", "m": 5.0}
-    },
-    {"id": "liquor_store", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a small freestanding liquor store, windowless stucco box painted white with a red stripe, barred glass door, flat roof with a blank rooftop sign frame", "faces": 4000, "fit": { "axis": "height", "m": 5.0}
-    },
-    {"id": "pawn_shop", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a small freestanding pawn shop, stucco block building painted yellow, barred windows, blank marquee sign band, flat roof", "faces": 4000, "fit": { "axis": "height", "m": 5.0}
-    },
-    {"id": "nightclub", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a windowless single-story nightclub building, black painted stucco walls, pink neon tube trim along the roofline, awning over a single door", "faces": 4000, "fit": { "axis": "height", "m": 6.5}
-    },
-    {"id": "laundromat", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a coin laundromat, low concrete block building with a full glass storefront, faded blue trim, flat roof", "faces": 4000, "fit": { "axis": "height", "m": 4.8}
-    },
-    {"id": "auto_shop", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "an auto repair shop, concrete block building with three open roll-up garage bays, small office door, flat metal roof", "faces": 4000, "fit": { "axis": "height", "m": 6.0}
-    },
-    {"id": "car_wash", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a self-service car wash, row of four open concrete wash bays under one flat roof, blue and white trim", "faces": 4000, "fit": { "axis": "height", "m": 5.0}
-    },
-    {"id": "bank_branch", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a suburban bank branch, brick and glass single-story building with a hip roof and an attached drive-thru canopy with two lanes", "faces": 4000, "fit": { "axis": "height", "m": 6.5}
-    },
-    {"id": "warehouse", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a port industrial warehouse, long corrugated metal building painted off-white, low-pitch metal roof, row of roll-up loading dock doors", "faces": 4000, "fit": { "axis": "height", "m": 9.0}
-    },
-    {"id": "self_storage", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a self-storage building, long single-story block with a row of orange roll-up unit doors, beige block walls, metal roof", "faces": 4000, "fit": { "axis": "height", "m": 4.0}
-    },
-    {"id": "parking_garage", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a four-level open concrete parking garage, horizontal spandrel bands, open decks, stair tower at one corner", "faces": 4000, "fit": { "axis": "height", "m": 14.0}
-    },
-    {"id": "office_midrise", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a six-story 1980s suburban office building, bands of dark tinted ribbon windows alternating with beige precast concrete, flat roof", "faces": 4000, "fit": { "axis": "height", "m": 26.0}
-    },
-    {"id": "office_tower", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a thirty-story downtown glass office skyscraper, blue-green reflective curtain wall, stepped crown, granite base", "faces": 4000, "fit": { "axis": "height", "m": 120.0}
-    },
-    {"id": "church", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a small Spanish mission style church, white stucco, curved parapet gable front with a bell opening, arched wooden doors, red tile roof", "faces": 4000, "fit": { "axis": "height", "m": 12.0}
-    },
-    {"id": "fire_station", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a neighborhood fire station, tan brick single-story building with two tall red garage bay doors, flat roof, flagpole", "faces": 4000, "fit": { "axis": "height", "m": 8.0}
-    },
-    {"id": "school", "group": "building", "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials", "prompt": "a two-story Florida public school building, cream stucco with terracotta accents, rows of windows, covered entry breezeway, flat roof", "faces": 4000, "fit": { "axis": "height", "m": 8.0}
-    },
-    {"id": "water_tower", "group": "building", "framing": "single freestanding structure standing alone on a thin concrete pad, whole structure in frame from base to top, plain flat mid-grey background, soft even studio light", "prompt": "a municipal steel water tower, white spheroid tank on top of one tall fluted steel column, small ladder", "faces": 4000, "fit": { "axis": "height", "m": 32.0}
-    }
-  ],
-  "procedural": [
-    {"id": "roof_vent", "note": "turbine ventilator; image-to-3D crumples the thin vanes"},
-    {"id": "spike_strip", "note": "flat accordion strip, 13 m wide (tuning.strip_width)"},
-    {"id": "wheel", "note": "shared wheel, radius 0.42 width 0.34, matches VehicleWheel3D contract"},
-    {"id": "chainlink_panel", "note": "rooftop fence panel, alpha mesh"},
-    {"id": "detached_bumper", "note": "split off player_car during refinement (damage visual)"},
-    {"id": "beer_can", "note": "collectible pickup, 355 ml proportions, plain label"},
-    {"id": "ramp", "note": "trick-system launch ramp, concave kicker"}
-  ]
+ "_comment": "Cop Slop asset list, derived from design-v1.md decisions 8/10/12 + build step 8. Each entry: local first pass (Krea2 concept -> Hunyuan3D mesh), then Blender refinement. Prompts are purely affirmative. 'procedural' entries are built directly in Blender (flat/alpha shapes image-to-3D handles badly). 'faces' = game triangle budget (decimated BEFORE paint so the painted mesh is final topology); 'fit' = real-world size in metres along length(forward)/height(up)/max(longest side); a length fit that also names 'height' scales by height and stretches only the length (image-to-3D foreshortens vehicles); 'dims' = [width, height, length] forced on every axis. 'parts' = vehicle segmentation (art/blender/cs_parts.py). 'clips' = game clip -> Universal Animation Library clip, or '@name' for a procedural one in art/blender/cs_rig.py.",
+ "_defaults": {
+  "texture": true
+ },
+ "generated": [
+  {
+   "id": "player_car",
+   "hero": true,
+   "parts": [
+    "wheels",
+    "door",
+    "bumpers"
+   ],
+   "group": "vehicle",
+   "prompt": "a beat-up 1990s compact four-door sedan, faded teal paint, steel wheels, sun-bleached clear coat, realistic used car",
+   "faces": 24000,
+   "fit": {
+    "axis": "length",
+    "m": 4.2,
+    "height": 1.45
+   }
+  },
+  {
+   "id": "cop_interceptor",
+   "parts": [
+    "wheels",
+    "door",
+    "bumpers",
+    "lightbar"
+   ],
+   "group": "vehicle",
+   "prompt": "an American police interceptor sedan, black and white livery, roof lightbar with red and blue lenses, front push bumper, realistic patrol car",
+   "faces": 16000,
+   "fit": {
+    "axis": "length",
+    "m": 4.9,
+    "height": 1.55
+   }
+  },
+  {
+   "id": "cop_suv",
+   "parts": [
+    "wheels",
+    "door",
+    "bumpers",
+    "lightbar"
+   ],
+   "group": "vehicle",
+   "prompt": "an American police SUV, black and white livery, roof lightbar with red and blue lenses, front push bumper, realistic patrol utility vehicle",
+   "faces": 16000,
+   "fit": {
+    "axis": "length",
+    "m": 4.8,
+    "height": 1.95
+   }
+  },
+  {
+   "id": "traffic_sedan",
+   "parts": [
+    "wheels",
+    "bumpers"
+   ],
+   "group": "vehicle",
+   "prompt": "a plain modern mid-size family sedan, silver paint, realistic commuter car",
+   "faces": 12000,
+   "fit": {
+    "axis": "length",
+    "m": 4.5,
+    "height": 1.45
+   }
+  },
+  {
+   "id": "traffic_pickup",
+   "parts": [
+    "wheels",
+    "bumpers"
+   ],
+   "group": "vehicle",
+   "prompt": "a full-size American pickup truck, white paint, crew cab, open bed, realistic work truck",
+   "faces": 12000,
+   "fit": {
+    "axis": "length",
+    "m": 5.5,
+    "height": 1.95
+   }
+  },
+  {
+   "id": "traffic_van",
+   "parts": [
+    "wheels",
+    "bumpers"
+   ],
+   "group": "vehicle",
+   "prompt": "a white cargo delivery van, tall boxy body, realistic work van",
+   "faces": 12000,
+   "fit": {
+    "axis": "length",
+    "m": 6.4,
+    "height": 2.9
+   }
+  },
+  {
+   "id": "police_helicopter",
+   "parts": [
+    "rotor"
+   ],
+   "group": "vehicle",
+   "prompt": "a small police helicopter, dark blue and white paint, skids, searchlight under the nose, realistic light utility helicopter",
+   "faces": 14000,
+   "fit": {
+    "axis": "height",
+    "m": 3.6
+   }
+  },
+  {
+   "id": "cop_pawn",
+   "clips": {
+    "idle": "Idle_Loop",
+    "idle_arms_folded": "Idle_FoldArms_Loop",
+    "radio": "Idle_TalkingPhone_Loop",
+    "talk": "Idle_Talking_Loop",
+    "walk": "Walk_Loop",
+    "jog": "Jog_Fwd_Loop",
+    "sprint": "Sprint_Loop",
+    "aim": "Pistol_Idle_Loop",
+    "door_open": "Interact",
+    "yank": "@yank",
+    "shove": "Push_Loop",
+    "escort": "Walk_Carry_Loop",
+    "cuff_kneel": "Fixing_Kneeling",
+    "drive": "Driving_Loop"
+   },
+   "group": "character",
+   "framing": "full body character, standing in a T-pose with arms straight out to the sides and empty open hands, legs slightly apart, front view, plain white background, studio shot",
+   "prompt": "a Florida police officer in a dark navy short-sleeve uniform, duty belt, badge, black boots, short hair, stylized realistic game character",
+   "faces": 14000,
+   "fit": {
+    "axis": "height",
+    "m": 1.8
+   }
+  },
+  {
+   "id": "perp_pawn",
+   "clips": {
+    "idle": "Idle_Loop",
+    "drive": "Driving_Loop",
+    "hit": "Hit_Chest",
+    "knockback": "Hit_Knockback",
+    "collapse": "Death01",
+    "get_up": "LayToIdle",
+    "dragged": "@dragged",
+    "cuffed": "@cuffed",
+    "deny": "Idle_No_Loop",
+    "plead": "Idle_Talking_Loop",
+    "stagger": "Zombie_Walk_Fwd_Loop",
+    "walk": "Walk_Loop",
+    "sit_curb": "Sitting_Idle_Loop",
+    "dance": "Dance_Loop"
+   },
+   "group": "character",
+   "framing": "full body character, standing in a T-pose with arms straight out to the sides and empty open hands, legs slightly apart, front view, plain white background, studio shot",
+   "prompt": "a scruffy Florida man in a white tank top, cargo shorts and flip-flops, sunburned skin, stylized realistic game character",
+   "faces": 14000,
+   "fit": {
+    "axis": "height",
+    "m": 1.75
+   }
+  },
+  {
+   "id": "palm_tree",
+   "group": "prop",
+   "prompt": "a tall Florida sabal palm tree, slender ringed trunk, full crown of green fronds, whole tree from base to crown",
+   "faces": 8000,
+   "fit": {
+    "axis": "height",
+    "m": 9.0
+   }
+  },
+  {
+   "id": "hvac_unit",
+   "group": "prop",
+   "prompt": "a commercial rooftop HVAC air conditioner unit, grey sheet-metal box with fan grilles and side vents, weathered",
+   "faces": 3000,
+   "fit": {
+    "axis": "height",
+    "m": 1.6
+   }
+  },
+  {
+   "id": "water_tank",
+   "group": "prop",
+   "prompt": "a rooftop cylindrical water tank on a short steel frame, weathered galvanized metal",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 2.6
+   }
+  },
+  {
+   "id": "traffic_cone",
+   "group": "prop",
+   "prompt": "an orange traffic cone with two white reflective bands and a square black base",
+   "faces": 1500,
+   "fit": {
+    "axis": "height",
+    "m": 0.7
+   }
+  },
+  {
+   "id": "jersey_barrier",
+   "group": "prop",
+   "prompt": "a single concrete jersey highway barrier segment, weathered grey concrete",
+   "faces": 1500,
+   "fit": {
+    "dims": [
+     3.0,
+     0.81,
+     0.61
+    ]
+   }
+  },
+  {
+   "id": "street_light",
+   "group": "prop",
+   "prompt": "a tall highway cobra-head street light, galvanized steel pole with a curved arm and lamp head, whole pole from base to lamp",
+   "faces": 3000,
+   "fit": {
+    "axis": "height",
+    "m": 9.0
+   }
+  },
+  {
+   "id": "traffic_signal",
+   "group": "prop",
+   "prompt": "a traffic signal, steel pole with a horizontal mast arm carrying two yellow three-lamp signal heads, whole structure",
+   "faces": 5000,
+   "fit": {
+    "axis": "height",
+    "m": 6.5
+   }
+  },
+  {
+   "id": "dumpster",
+   "group": "prop",
+   "prompt": "a green steel commercial dumpster with black plastic lids, dented and weathered",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 1.4
+   }
+  },
+  {
+   "id": "fire_hydrant",
+   "group": "prop",
+   "prompt": "a yellow American fire hydrant with side caps and chains, weathered paint",
+   "faces": 3000,
+   "fit": {
+    "axis": "height",
+    "m": 0.75
+   }
+  },
+  {
+   "id": "stop_sign",
+   "group": "prop",
+   "prompt": "a red octagonal stop sign on a galvanized steel post, whole sign from base to top",
+   "faces": 1500,
+   "fit": {
+    "axis": "height",
+    "m": 2.4
+   }
+  },
+  {
+   "id": "bungalow",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a 1920s Florida craftsman bungalow, wood siding painted pale yellow, deep front porch with tapered columns, low gabled shingle roof",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 5.5
+   }
+  },
+  {
+   "id": "ranch_house",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a 1960s Florida ranch house, single story, white painted concrete block and stucco, low hip roof with grey shingles, attached carport, jalousie windows",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 4.2
+   }
+  },
+  {
+   "id": "casita",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a narrow wood-frame shotgun house from a historic cigar-worker district, weathered white clapboard, tin gable roof, small front porch",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 5.0
+   }
+  },
+  {
+   "id": "mediterranean_house",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a two-story Mediterranean revival house, cream stucco walls, red clay barrel tile roof, arched windows and entry, small balcony",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 8.0
+   }
+  },
+  {
+   "id": "duplex",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a plain single-story concrete block duplex, beige stucco, flat roof, two front doors, window air conditioners",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 4.5
+   }
+  },
+  {
+   "id": "mobile_home",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a single-wide mobile home trailer, white and tan aluminum siding, flat roof, small wooden steps and awning",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 3.6
+   }
+  },
+  {
+   "id": "stilt_house",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a Florida coastal stilt house raised on tall wooden pilings, pastel siding, metal roof, stairs up to a wraparound deck",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 9.0
+   }
+  },
+  {
+   "id": "garden_apartments",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a three-story 1970s garden apartment block, tan stucco, exterior stairwells and open walkways with railings, flat roof",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 10.0
+   }
+  },
+  {
+   "id": "condo_tower",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a twelve-story 1980s Florida waterfront condominium tower, white concrete, rows of balconies with glass railings, flat roof with mechanical penthouse",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 42.0
+   }
+  },
+  {
+   "id": "motel",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a two-story 1960s roadside motel, long block with exterior corridor and railing, turquoise doors, flat roof, office at one end",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 7.0
+   }
+  },
+  {
+   "id": "ybor_brick_shop",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a two-story historic red brick commercial building, ground-floor storefront, wrought-iron balcony across the second floor, decorative brick cornice",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 9.5
+   }
+  },
+  {
+   "id": "cigar_factory",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a three-story historic red brick cigar factory, long rows of tall arched windows, flat roof with a brick water tower stub",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 16.0
+   }
+  },
+  {
+   "id": "strip_mall",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a single-story stucco strip mall, a row of five glass storefronts under a continuous covered walkway, blank sign band above, flat roof",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 6.0
+   }
+  },
+  {
+   "id": "dollar_store",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a plain boxy discount dollar store, beige metal and block walls, glass entry doors under a blank yellow sign band, flat roof",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 6.5
+   }
+  },
+  {
+   "id": "big_box_store",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a large big-box retail store, windowless tilt-up concrete walls painted grey and blue, tall central entrance portal, flat roof",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 11.0
+   }
+  },
+  {
+   "id": "grocery_store",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a suburban supermarket, cream stucco facade with a green accent band and arched entrance canopy, glass doors, flat roof",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 8.5
+   }
+  },
+  {
+   "id": "gas_station",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a gas station, flat steel canopy on columns over four fuel pumps, small convenience store building behind with a glass front",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 6.0
+   }
+  },
+  {
+   "id": "fast_food",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a small fast-food drive-thru restaurant, boxy stucco building with red and white trim, drive-thru window and lane canopy, flat roof with parapet",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 5.5
+   }
+  },
+  {
+   "id": "diner",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a small roadside diner, low yellow and black building with large windows all around, flat overhanging roof",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 5.0
+   }
+  },
+  {
+   "id": "cuban_cafe",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a small corner Cuban sandwich cafe, single-story stucco painted bright aqua, striped awning over a walk-up window, flat roof",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 5.0
+   }
+  },
+  {
+   "id": "liquor_store",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a small freestanding liquor store, windowless stucco box painted white with a red stripe, barred glass door, flat roof with a blank rooftop sign frame",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 5.0
+   }
+  },
+  {
+   "id": "pawn_shop",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a small freestanding pawn shop, stucco block building painted yellow, barred windows, blank marquee sign band, flat roof",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 5.0
+   }
+  },
+  {
+   "id": "nightclub",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a windowless single-story nightclub building, black painted stucco walls, pink neon tube trim along the roofline, awning over a single door",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 6.5
+   }
+  },
+  {
+   "id": "laundromat",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a coin laundromat, low concrete block building with a full glass storefront, faded blue trim, flat roof",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 4.8
+   }
+  },
+  {
+   "id": "auto_shop",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "an auto repair shop, concrete block building with three open roll-up garage bays, small office door, flat metal roof",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 6.0
+   }
+  },
+  {
+   "id": "car_wash",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a self-service car wash, row of four open concrete wash bays under one flat roof, blue and white trim",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 5.0
+   }
+  },
+  {
+   "id": "bank_branch",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a suburban bank branch, brick and glass single-story building with a hip roof and an attached drive-thru canopy with two lanes",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 6.5
+   }
+  },
+  {
+   "id": "warehouse",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a port industrial warehouse, long corrugated metal building painted off-white, low-pitch metal roof, row of roll-up loading dock doors",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 9.0
+   }
+  },
+  {
+   "id": "self_storage",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a self-storage building, long single-story block with a row of orange roll-up unit doors, beige block walls, metal roof",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 4.0
+   }
+  },
+  {
+   "id": "parking_garage",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a four-level open concrete parking garage, horizontal spandrel bands, open decks, stair tower at one corner",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 14.0
+   }
+  },
+  {
+   "id": "office_midrise",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a six-story 1980s suburban office building, bands of dark tinted ribbon windows alternating with beige precast concrete, flat roof",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 26.0
+   }
+  },
+  {
+   "id": "office_tower",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a thirty-story downtown glass office skyscraper, blue-green reflective curtain wall, stepped crown, granite base",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 120.0
+   }
+  },
+  {
+   "id": "church",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a small Spanish mission style church, white stucco, curved parapet gable front with a bell opening, arched wooden doors, red tile roof",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 12.0
+   }
+  },
+  {
+   "id": "fire_station",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a neighborhood fire station, tan brick single-story building with two tall red garage bay doors, flat roof, flagpole",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 8.0
+   }
+  },
+  {
+   "id": "school",
+   "group": "building",
+   "framing": "isolated architectural scale model of a single building on a thin concrete pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic weathered materials",
+   "prompt": "a two-story Florida public school building, cream stucco with terracotta accents, rows of windows, covered entry breezeway, flat roof",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 8.0
+   }
+  },
+  {
+   "id": "water_tower",
+   "group": "building",
+   "framing": "single freestanding structure standing alone on a thin concrete pad, whole structure in frame from base to top, plain flat mid-grey background, soft even studio light",
+   "prompt": "a municipal steel water tower, white spheroid tank on top of one tall fluted steel column, small ladder",
+   "faces": 4000,
+   "fit": {
+    "axis": "height",
+    "m": 32.0
+   }
+  }
+ ],
+ "procedural": [
+  {
+   "id": "roof_vent",
+   "note": "turbine ventilator; image-to-3D crumples the thin vanes"
+  },
+  {
+   "id": "spike_strip",
+   "note": "flat accordion strip, 13 m wide (tuning.strip_width)"
+  },
+  {
+   "id": "wheel",
+   "note": "shared wheel, radius 0.42 width 0.34, matches VehicleWheel3D contract"
+  },
+  {
+   "id": "chainlink_panel",
+   "note": "rooftop fence panel, alpha mesh"
+  },
+  {
+   "id": "detached_bumper",
+   "note": "split off player_car during refinement (damage visual)"
+  },
+  {
+   "id": "beer_can",
+   "note": "collectible pickup, 355 ml proportions, plain label"
+  },
+  {
+   "id": "ramp",
+   "note": "trick-system launch ramp, concave kicker"
+  }
+ ]
 }
