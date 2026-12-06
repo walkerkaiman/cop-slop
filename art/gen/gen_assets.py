@@ -1,16 +1,17 @@
-"""First-pass asset generation: Krea2 concept -> rembg -> Hunyuan3D mesh -> Hunyuan3D-Paint.
+"""First-pass asset generation: Krea2 concept -> rembg -> TRELLIS.2 textured GLB -> UniRig rig.
 
 Runs on the local ComfyUI farm through blender-image-sculpt's farm_client
 (run with that repo's venv python and PYTHONPATH). Resumable: any artifact
 already on disk is skipped. GEN_SKIP_GPU=1 stops before the first farm call
 (CPU smoke of argument/template resolution).
 
-  python gen_assets.py [--only id,id] [--group g] [--stage concept|mesh|paint|rig|all] [--seed N]
+  python gen_assets.py [--only id,id] [--group g] [--stage concept|mesh|rig|all] [--seed N]
 
-concept+mesh run on the ComfyUI farm; paint runs the Hunyuan3D-2.1 checkout
-directly on a free GPU and needs lod.glb (art/blender/prep_lod.py) first, so
-"all" means concept+mesh only. rig runs UniRig on the characters' rig_input.glb
-(art/blender/refine.py), also on a free GPU.
+All stages run on the ComfyUI farm. TRELLIS.2 ships native PBR textures on
+the GLB (Hunyuan3D-Paint was retired upstream 2026-12-06; there is no paint
+stage — re-texturing a decimated/retopo'd copy is the bake lane, see
+PIPELINE.md Phase C). rig runs UniRig on the characters' rig_input.glb
+(art/blender/refine.py), on a free GPU via its own checkout.
 """
 from __future__ import annotations
 
@@ -25,13 +26,14 @@ from pathlib import Path
 
 from studio import farm_client
 from studio.auto_rig import UniRigRunner
-from studio.auto_texture import TextureError, TextureRunner
 from studio.intake import strip_background
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "out"
 SIZE = int(os.environ.get("GEN_CONCEPT_SIZE", "1024"))
-GPU_WAIT_S = float(os.environ.get("GEN_GPU_WAIT_S", "120"))
+# TRELLIS.2 quality ladder, same tiers as Mesh Studio's mesh_backends "standard"
+TEXTURE_SIZE = int(os.environ.get("GEN_TEXTURE_SIZE", "2048"))
+UPSAMPLE_RES = int(os.environ.get("GEN_UPSAMPLE_RES", "1024"))
 
 
 def seed_for(asset_id: str, base: int) -> int:
@@ -58,35 +60,14 @@ async def mesh(client, asset: dict, d: Path, seed: int) -> None:
     if glb.exists():
         return
     name = await client.upload_image(d / "concept_rgba.png", name=f"copslop_{asset['id']}.png")
-    graph = farm_client.load_template("hunyuan3d-image-to-mesh.json", IMAGE_PATH=name, SEED=str(seed))
-    entry = await client.wait(await client.submit(graph), timeout=1200)
+    graph = farm_client.load_template("trellis2-image-to-model.json", IMAGE_PATH=name,
+                                      SEED=str(seed), TEXTURE_SIZE=str(TEXTURE_SIZE),
+                                      UPSAMPLE_RES=str(UPSAMPLE_RES))
+    entry = await client.wait(await client.submit(graph), timeout=1800)
     got = await client.fetch_first(entry, d, ".glb")
     if got is None:
         raise RuntimeError(f"{asset['id']}: farm returned no GLB")
     got.rename(glb)
-
-
-async def paint(asset: dict, d: Path) -> None:
-    out = d / "painted.glb"
-    if out.exists():
-        return
-    # stage 4b quad lane when the entry opts in (see PIPELINE.md A/B verdict)
-    base = d / "retopo.glb" if asset.get("retopo") else d / "lod.glb"
-    if not base.exists():
-        stage = "retopo.py" if base.name == "retopo.glb" else "prep_lod.py"
-        raise RuntimeError(f"{asset['id']}: {base.name} missing (run art/blender/{stage})")
-    # the previous paint's VRAM takes a few seconds to drain; a "no free GPU"
-    # right after it is a wait, not a failure
-    deadline = time.monotonic() + GPU_WAIT_S
-    while True:
-        try:
-            got = await asyncio.to_thread(TextureRunner().run, base, d / "concept_rgba.png", d)
-            break
-        except TextureError as e:
-            if "No GPU is free" not in str(e) or time.monotonic() > deadline:
-                raise
-            await asyncio.sleep(5)
-    Path(got).rename(out)
 
 
 async def rig(asset: dict, d: Path) -> None:
@@ -103,7 +84,7 @@ async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
     ap.add_argument("--group", default="", help="only this assets.json group (vehicle, building, ...)")
-    ap.add_argument("--stage", default="all", choices=["concept", "mesh", "paint", "rig", "all"])
+    ap.add_argument("--stage", default="all", choices=["concept", "mesh", "rig", "all"])
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
 
@@ -118,24 +99,24 @@ async def main() -> int:
     # resolve both templates up front so a token/template bug fails before any GPU work
     farm_client.apply_lora(farm_client.load_template("concept-krea2.json", PROMPT="x", SEED="1",
                                                      WIDTH=str(SIZE), HEIGHT=str(SIZE)), None)
-    farm_client.load_template("hunyuan3d-image-to-mesh.json", IMAGE_PATH="x.png", SEED="1")
+    farm_client.load_template("trellis2-image-to-model.json", IMAGE_PATH="x.png", SEED="1",
+                              TEXTURE_SIZE=str(TEXTURE_SIZE), UPSAMPLE_RES=str(UPSAMPLE_RES))
     print(f"{len(assets)} assets, stage={args.stage}, out={OUT}", flush=True)
     if os.environ.get("GEN_SKIP_GPU") == "1":
         print("GEN_SKIP_GPU=1: resolution OK, stopping before the farm")
         return 0
 
     failed = []
-    if args.stage in ("paint", "rig"):
-        if args.stage == "rig":
-            assets = [a for a in assets if a["group"] == "character"]
+    if args.stage == "rig":
+        assets = [a for a in assets if a["group"] == "character"]
         for a in assets:
             t = time.monotonic()
             try:
-                await (paint if args.stage == "paint" else rig)(a, OUT / a["id"])
-                print(f"[{args.stage}] {a['id']} ok {time.monotonic() - t:.0f}s", flush=True)
+                await rig(a, OUT / a["id"])
+                print(f"[rig] {a['id']} ok {time.monotonic() - t:.0f}s", flush=True)
             except Exception as e:  # noqa: BLE001 — one bad asset must not sink the batch
-                failed.append((args.stage, a["id"]))
-                print(f"[{args.stage}] {a['id']} FAILED: {e!r}", flush=True)
+                failed.append(("rig", a["id"]))
+                print(f"[rig] {a['id']} FAILED: {e!r}", flush=True)
         print(f"done; failed={failed}", flush=True)
         return 1 if failed else 0
 
