@@ -683,7 +683,8 @@
         "axis": "height",
         "m": 9.0
       },
-      "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)"
+      "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
+      "tex": 2048
     },
     {
       "id": "rosemary_townhouse",
@@ -697,7 +698,8 @@
         "axis": "height",
         "m": 14.0
       },
-      "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)"
+      "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
+      "tex": 2048
     },
     {
       "id": "alys_villa",
@@ -711,7 +713,8 @@
         "axis": "height",
         "m": 9.0
       },
-      "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)"
+      "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
+      "tex": 2048
     },
     {
       "id": "beach_bar_shack",
@@ -725,7 +728,8 @@
         "axis": "height",
         "m": 6.5
       },
-      "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)"
+      "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
+      "tex": 2048
     },
     {
       "id": "stilt_beach_house",
@@ -739,7 +743,8 @@
         "axis": "height",
         "m": 12.0
       },
-      "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)"
+      "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
+      "tex": 2048
     }
   ],
   "procedural": [

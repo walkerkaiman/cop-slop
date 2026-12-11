@@ -139,7 +139,8 @@ for asset in ids:
     cs.reset_scene()
     low = cs.join_meshes(cs.import_glb(d / "painted.glb"), asset)
     high = cs.join_meshes(cs.import_glb(d / "raw.glb"), "high")
-    size = TEX_SIZE[a["group"]] * (2 if a.get("hero") else 1)
+    # per-entry "tex" overrides the group texture cap (30A buildings ship 2048)
+    size = int(a.get("tex") or TEX_SIZE[a["group"]] * (2 if a.get("hero") else 1))
     if _has_normal_map(low):
         print(f"REFINE {asset}: normal map already baked (Mesh Studio PBR) — skipping re-bake",
               flush=True)
@@ -183,6 +184,11 @@ for asset in ids:
     key = f"building_{asset}" if a["group"] == "building" else asset
     if a["group"] == "building":
         entry["height_m"] = entry["size"][1]
+    # placement pool + licence provenance travel with the asset (city_loader
+    # picks buildings by "pool"; CC BY-NC sources must stay traceable)
+    for k in ("pool", "license", "backend"):
+        if a.get(k):
+            entry[k] = a[k]
     manifest["assets"][key] = {**manifest["assets"].get(key, {}), **entry}
     manifest_path.write_text(json.dumps(manifest, indent=1) + "\n")
     print(f"REFINE {asset} {entry}")
