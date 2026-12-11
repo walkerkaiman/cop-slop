@@ -32,6 +32,25 @@ HUNYUAN_FRONT_YAW = 180.0   # Hunyuan faces glTF +Z; Godot forward is -Z
 TEX_SIZE = {"vehicle": 1024, "character": 1024, "prop": 1024, "building": 1024}
 
 
+def _has_normal_map(obj) -> bool:
+    """True when the mesh's materials already carry a baked normal map.
+
+    Mesh Studio's game copy arrives with the master's PBR map set already
+    baked (basecolor/normal/roughness/metallic/ao — the re-texture lane is
+    bake/Phase C); re-baking normals from the same high-poly master is waste,
+    so only bake when absent. Legacy Hunyuan-painted meshes have no normal
+    map and still get the bake.
+    """
+    for mat in getattr(obj.data, "materials", []):
+        nt = getattr(mat, "node_tree", None)
+        if nt is None:
+            continue
+        for node in nt.nodes:
+            if node.type == "NORMAL_MAP":
+                return True
+    return False
+
+
 def set_active(obj) -> None:
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
@@ -121,7 +140,11 @@ for asset in ids:
     low = cs.join_meshes(cs.import_glb(d / "painted.glb"), asset)
     high = cs.join_meshes(cs.import_glb(d / "raw.glb"), "high")
     size = TEX_SIZE[a["group"]] * (2 if a.get("hero") else 1)
-    bake_normal_map(low, high, size)
+    if _has_normal_map(low):
+        print(f"REFINE {asset}: normal map already baked (Mesh Studio PBR) — skipping re-bake",
+              flush=True)
+    else:
+        bake_normal_map(low, high, size)
     bpy.data.objects.remove(high)
     shrink_textures(low, size)
     for poly in low.data.polygons:
