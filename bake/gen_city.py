@@ -206,8 +206,8 @@ if __name__ == "__main__":
     p.add_argument("--seed", type=int, default=7)
     # beach-town lots (see the buildings section): square lot side range,
     # curb setback, side-yard gap range, vacancy fraction, ring heights
-    p.add_argument("--lot-min", type=float, default=18.0)
-    p.add_argument("--lot-max", type=float, default=26.0)
+    p.add_argument("--lot-min", type=float, default=17.0)
+    p.add_argument("--lot-max", type=float, default=30.0)
     p.add_argument("--setback", type=float, default=8.0)
     p.add_argument("--gap-min", type=float, default=2.0)
     p.add_argument("--gap-max", type=float, default=6.0)

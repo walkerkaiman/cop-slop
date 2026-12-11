@@ -702,7 +702,7 @@
       },
       "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
       "tex": 2048,
-      "yaw": 180.0,
+      "yaw": 0.0,
       "decimate": false
     },
     {
@@ -719,7 +719,7 @@
       },
       "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
       "tex": 2048,
-      "yaw": 180.0,
+      "yaw": 0.0,
       "decimate": false
     },
     {
@@ -736,7 +736,7 @@
       },
       "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
       "tex": 2048,
-      "yaw": 180.0,
+      "yaw": 270.0,
       "decimate": false
     },
     {
@@ -753,7 +753,7 @@
       },
       "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
       "tex": 2048,
-      "yaw": 180.0,
+      "yaw": 0.0,
       "decimate": false
     }
   ],

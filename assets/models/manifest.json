@@ -2121,6 +2121,76 @@
    "group": "prop",
    "file": "rvce/barrel_trampline_mk2.glb",
    "_comment": "banked barrel-launch kicker, MIT-vendored from RVCE car physics addon (vendor/rvce/LICENSE)"
+  },
+  "building_seaside_cottage": {
+   "group": "building",
+   "file": "building/seaside_cottage.glb",
+   "size": [
+    12.068,
+    9.0,
+    14.419
+   ],
+   "tris": 187608,
+   "height_m": 9.0,
+   "pool": "30a",
+   "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
+   "backend": "blip3d"
+  },
+  "building_rosemary_townhouse": {
+   "group": "building",
+   "file": "building/rosemary_townhouse.glb",
+   "size": [
+    22.42,
+    14.0,
+    20.805
+   ],
+   "tris": 189843,
+   "height_m": 14.0,
+   "pool": "30a",
+   "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
+   "backend": "blip3d"
+  },
+  "building_alys_villa": {
+   "group": "building",
+   "file": "building/alys_villa.glb",
+   "size": [
+    15.068,
+    9.0,
+    21.025
+   ],
+   "tris": 186496,
+   "height_m": 9.0,
+   "pool": "30a",
+   "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
+   "backend": "blip3d"
+  },
+  "building_beach_bar_shack": {
+   "group": "building",
+   "file": "building/beach_bar_shack.glb",
+   "size": [
+    10.164,
+    6.5,
+    13.942
+   ],
+   "tris": 188311,
+   "height_m": 6.5,
+   "pool": "30a",
+   "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
+   "backend": "blip3d"
+  },
+  "building_stilt_beach_house": {
+   "group": "building",
+   "file": "building/stilt_beach_house.glb",
+   "size": [
+    14.425,
+    12.0,
+    21.003
+   ],
+   "tris": 199191,
+   "height_m": 12.0,
+   "pool": "30a",
+   "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
+   "backend": "blip3d"
   }
  }
 }
