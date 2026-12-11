@@ -209,7 +209,7 @@ for asset in ids:
         entry["height_m"] = entry["size"][1]
     # placement pool + licence provenance travel with the asset (city_loader
     # picks buildings by "pool"; CC BY-NC sources must stay traceable)
-    for k in ("pool", "license", "backend"):
+    for k in ("pool", "license", "backend", "fit", "faces"):
         if a.get(k):
             entry[k] = a[k]
     manifest["assets"][key] = {**manifest["assets"].get(key, {}), **entry}
