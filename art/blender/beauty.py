@@ -97,7 +97,7 @@ def render_row(glb: Path, tag: str):
     center = (lo + hi) / 2
     radius = (hi - lo).length / 2
     fov = 2 * math.atan(18.0 / cam.data.lens)  # sensor 36 mm wide
-    dist = radius / math.tan(fov * 0.75 / 2) * 0.95
+    dist = radius / math.tan(fov * 0.75 / 2) * 0.75
     tiles = []
     for v in views:
         az = math.radians(AZ[v])
@@ -117,18 +117,24 @@ for n, f in enumerate(files):
     rows.append(render_row(f, f"{n}"))
     print(f"BEAUTY-ROW {f}", flush=True)
 
-# stitch with Blender's image API (no PIL inside Blender)
+# stitch with Blender's image API (no PIL inside Blender): each GLB is a
+# block of `cols` columns (2 -> a 2x2 grid for four views); blocks stack
 import numpy as np  # noqa: E402
 w, h = res, int(res * 0.75)
-sheet = np.zeros((h * len(rows), w * len(views), 4), dtype=np.float32)
+cols = min(2, len(views)) if len(files) == 1 else len(views)
+vrows = -(-len(views) // cols)
+R = vrows * len(rows)
+sheet = np.zeros((h * R, w * cols, 4), dtype=np.float32)
 for r, tiles in enumerate(rows):
     for c, t in enumerate(tiles):
         img = bpy.data.images.load(str(t))
         px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
-        sheet[(len(rows) - 1 - r) * h:(len(rows) - r) * h, c * w:(c + 1) * w] = px
+        gr = r * vrows + c // cols          # grid row from the top
+        y0 = (R - 1 - gr) * h               # Blender pixels start bottom-left
+        sheet[y0:y0 + h, (c % cols) * w:(c % cols + 1) * w] = px
         bpy.data.images.remove(img)
         os.remove(t)
-outimg = bpy.data.images.new("sheet", w * len(views), h * len(rows), alpha=False)
+outimg = bpy.data.images.new("sheet", w * cols, h * R, alpha=False)
 outimg.pixels = sheet.ravel()
 outimg.filepath_raw = str(out)
 outimg.file_format = "PNG"

@@ -94,6 +94,25 @@ def shrink_textures(obj, size: int) -> None:
                 node.image.pack()
 
 
+def force_opaque(obj) -> None:
+    """Buildings render opaque: BLIP-3D emits a BLEND "translucent" glass
+    material, and the game's dashcam post quad reads the screen texture, so
+    anything in Godot's transparent pass vanishes (see-through windows). Cut
+    the alpha link and pin alpha to 1 so the exporter writes OPAQUE."""
+    for mat in obj.data.materials:
+        nt = getattr(mat, "node_tree", None)
+        if nt is None:
+            continue
+        for node in nt.nodes:
+            if node.type == "BSDF_PRINCIPLED":
+                sock = node.inputs["Alpha"]
+                for link in list(sock.links):
+                    nt.links.remove(link)
+                sock.default_value = 1.0
+        if hasattr(mat, "surface_render_method"):
+            mat.surface_render_method = "DITHERED"
+
+
 def place(obj, yaw_deg: float, fit: dict) -> float:
     """Yaw, scale to real size, drop onto z=0 centred in x/y.
 
@@ -150,6 +169,8 @@ for asset in ids:
         bake_normal_map(low, high, size)
     bpy.data.objects.remove(high)
     shrink_textures(low, size)
+    if a["group"] == "building":
+        force_opaque(low)
     for poly in low.data.polygons:
         poly.use_smooth = True
     if a["group"] == "character":
