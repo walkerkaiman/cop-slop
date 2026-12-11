@@ -214,13 +214,17 @@ func _build_buildings(buildings: Array) -> void:
 	# ring loop: landmark rings skip the merged extrusion and get a model +
 	# box collision instead. Deterministic pick (seeded rng) so the city is
 	# reproducible run to run.
+	# 2026-12-10: building pool = the three Mesh Studio/TRELLIS.2 GLBs
+	# (bungalow / gas_station / office_midrise), replacing the Kenney CityKit
+	# tiles (8470591) on every ring. Real-world-authored assets: fit by ring
+	# FOOTPRINT, keep the building's own proportions (no vertical stretch).
 	var bldr_entries: Dictionary = {}
-	if ModelLibScript.has("ck_co_building_a"):
-		for id in ModelLibScript.ids_by_prefix("ck_"):
+	for id in ["building_bungalow", "building_gas_station", "building_office_midrise"]:
+		if ModelLibScript.has(id):
 			bldr_entries[id] = ModelLibScript.entry(id)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1337
-	var _fits: Array = []  # [ {id, fit_m, hm, hx, hz} ] from kit-style building ids
+	var _fits: Array = []  # [ {id, fit_m, hm, hx, hz} ] from the building pool
 	for id in bldr_entries:
 		var e: Dictionary = bldr_entries[id]
 		var f: Variant = e.get("fit")
@@ -249,7 +253,6 @@ func _build_buildings(buildings: Array) -> void:
 	const TIER_B_CAP := 30400  # tier B: everything else -> MultiMesh per (type, 600 m cell)
 	var model_rings: Dictionary = {}  # ring index -> {id, cx, cz, mn, mx, h, hero, score, sxz, sy}
 	var used := 0
-	var STRETCH_CAP := 2.5  # kit tiles are cube-ish; never stretch a building >2.5x vertically
 	for c in classed:
 		if used >= HERO_CAP + TIER_B_CAP:
 			break
@@ -257,16 +260,18 @@ func _build_buildings(buildings: Array) -> void:
 			break  # sorted desc: tiny sheds stay procedural
 		if _fits.is_empty():
 			break
-		# Kit tiles are authored at tile scale (1 u ≈ 1 story): uniform-scale by
-		# the ring FOOTPRINT and pick the type whose implied height lands nearest
-		# the ring (variety among the 3 closest picks).
+		# Real-world-authored buildings: uniform-scale by the ring FOOTPRINT
+		# and pick the type whose own height at that scale lands nearest the
+		# ring (height-class variety: bungalow/gas station for low rings,
+		# office mid-rise for tall ones). No vertical stretch — the assets
+		# keep their authored proportions.
 		var w: float = float(c["w"])
 		var l: float = float(c["l"])
 		var hgt: float = float(c["h"])
 		var ranked: Array = []
 		for f in _fits:
 			var s: float = minf(w / maxf(float(f["hx"]), 0.1), l / maxf(float(f["hz"]), 0.1))
-			var implied: float = minf(hgt, s * float(f["hm"]) * STRETCH_CAP)
+			var implied: float = s * float(f["hm"])
 			ranked.append({"id": f["id"], "s": s, "implied": implied,
 				"d": absf(implied - hgt)})
 		ranked.sort_custom(func(a, b): return a["d"] < b["d"])
@@ -287,10 +292,9 @@ func _build_buildings(buildings: Array) -> void:
 				idx = i2
 				break
 		var p: Dictionary = pool[idx]
-		var sy_pack: float = minf(hgt / maxf(float(p["implied"]), 0.1), STRETCH_CAP)
 		model_rings[int(c["i"])] = {"id": p["id"], "cx": c["cx"], "cz": c["cz"],
 			"mn": c["mn"], "mx": c["mx"], "h": c["h"], "hero": used < HERO_CAP,
-			"score": c["score"], "sxz": float(p["s"]), "sy": float(p["s"]) * sy_pack}
+			"score": c["score"], "sxz": float(p["s"]), "sy": float(p["s"])}
 		_model_rings[int(c["i"])] = model_rings[int(c["i"])]
 		used += 1
 	var _mat_dbg_counts := [0, 0, 0]
@@ -503,8 +507,8 @@ func _build_buildings(buildings: Array) -> void:
 			var inst: Node3D = ModelLibScript.attach(self, String(m["id"]))
 			if inst == null:
 				continue
-			# precomputed footprint-uniform fit (kit tiles) from the pick stage
-			# (stretch-capped); no per-instance AABB pass needed
+			# precomputed footprint-uniform fit (building pool) from the pick
+			# stage (uniform scale, no stretch); no per-instance AABB pass needed
 			inst.scale = Vector3(float(m["sxz"]), float(m["sy"]), float(m["sxz"]))
 			inst.position = Vector3(cx, base, cz)
 			# art paint pass bakes real materials into the glbs -- only use the
@@ -542,7 +546,7 @@ func _build_buildings(buildings: Array) -> void:
 			# orientation: 90-degree steps (seeded off the ring index), keep
 			# the footprint within the ring bbox by using min-side scale
 			var rot_y := float(90 * ((int(k) * 7) % 4))
-			# scale fitted at pick time (footprint-uniform, stretch-capped)
+			# scale fitted at pick time (footprint-uniform, uniform scale)
 			var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(rot_y)).scaled(Vector3(float(m["sxz"]), float(m["sy"]), float(m["sxz"]))),
 				Vector3(cx, base, cz))
 			mm_groups[gkey]["xf"].append(xf)
