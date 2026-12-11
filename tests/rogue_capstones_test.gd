@@ -193,12 +193,18 @@ func _wrecking_check(car) -> void:
 	var crashed := false
 	var dir := _fwd(car)            # heading just before the crash
 	var prev_v: float = 32.0
+	var taken0: int = int(_main.get("_wreck_taken"))
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
 		var sp: float = car.linear_velocity.length()
 		if sp > 20.0:
 			dir = car.linear_velocity.normalized()
 		if prev_v > 20.0 and sp < 8.0:
+			crashed = true
+			break
+		# the ball PUNCHES THROUGH: the car keeps a share of its speed and the
+		# building goes airborne — a newly knocked-loose lot is the hit itself
+		if int(_main.get("_wreck_taken")) > taken0:
 			crashed = true
 			break
 		# monster-truck stance: 1.15 m wheels climb debris instead of piling

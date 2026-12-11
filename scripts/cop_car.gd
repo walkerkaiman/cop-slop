@@ -28,6 +28,26 @@ var _sink := 0.0
 var _flash_t := 0.0
 var _lamp_r: MeshInstance3D
 var _lamp_b: MeshInstance3D
+var _ko := 0.0           # >0: knocked out by a capstone (tornado/crush), s left
+
+## Out of the chase: a tornado threw it or a monster truck flattened it. Drops
+## out of the "cops" group at once (a wreck tumbling past the player must not
+## count toward a box-in), lamps die, AI stops — the body keeps its physics so
+## it lands where it was thrown — then it is recycled like any dead cop.
+func knock_out(seconds: float) -> void:
+	if dead:
+		return
+	if _ko <= 0.0 and is_in_group("cops"):
+		remove_from_group("cops")
+	_ko = maxf(_ko, seconds)
+	angular_damp = 0.4  # let it tumble; the chase damping is a driving aid
+	if _lamp_r:
+		_lamp_r.visible = false
+	if _lamp_b:
+		_lamp_b.visible = false
+
+func is_knocked_out() -> bool:
+	return _ko > 0.0
 
 
 func _ready() -> void:
@@ -125,6 +145,11 @@ func _park_point() -> Vector3:
 
 func _physics_process(dt: float) -> void:
 	if dead:
+		return
+	if _ko > 0.0:
+		_ko -= dt
+		if _ko <= 0.0:
+			dead = true  # director recycles it next tick
 		return
 	_flash_t += dt
 	var on := fmod(_flash_t, 0.9) < 0.45

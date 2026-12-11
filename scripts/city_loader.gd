@@ -195,6 +195,7 @@ func _build_roads(roads: Array) -> void:
 var _wreck_box: Array[AABB] = []
 var _wreck_mid: Array[Vector3] = []
 var _wreck_hero: Array[bool] = []
+var _ring_shape: Dictionary = {}  # ring -> its CollisionShape3D in the chunk compound
 var _wreck_node: Array = []       # tier-A: the one GLB node that IS the building
 var _wreck_mmi: Array = []        # tier-B: the MultiMeshInstance3D batch it lives in
 var _wreck_idx: Array[int] = []   # tier-B: its instance index in that batch
@@ -311,10 +312,7 @@ func _build_buildings(buildings: Array) -> void:
 	var _mat_dbg_counts := [0, 0, 0]
 	# ---- 150 m chunks: frustum-cullable city geometry (meta city_chunk) ----
 	const CHUNK := 150.0
-	var wall_sts: Dictionary = {}    # "mx|mz|mat" -> SurfaceTool
-	var roof_sts: Dictionary = {}    # "mx|mz" -> SurfaceTool
-	var col_sts: Dictionary = {}     # hidden collision-only extrusions (model rings)
-	var colroof_sts: Dictionary = {}
+	var col_boxes: Dictionary = {}   # chunk -> [[ring, AABB]] (model rings' solids)
 	var chunk_key := func(cx: float, cz: float) -> String:
 		return "%d|%d" % [int(floor(cx / CHUNK)), int(floor(cz / CHUNK))]
 	for bi in buildings.size():
@@ -340,53 +338,24 @@ func _build_buildings(buildings: Array) -> void:
 			# COLLIDER = the VISIBLE GLB's actual mesh bounds, not the ring:
 			# kit tiles sit inset inside their footprint, so ring extrusions
 			# left invisible aprons past the model. Measure each tile's mesh
-			# AABB once, scale/rotate per placement, extrude that box.
+			# AABB once, scale/rotate per placement — ONE BoxShape3D per
+			# building inside a per-chunk static compound (see below): a box
+			# names its building (meta ring) and can be switched off alone,
+			# which is what lets the WRECKING BALL take exactly one lot.
 			var m: Dictionary = model_rings[bi]
 			var box := _model_world_box(m, bi, float(b["base"]))
-			if not col_sts.has(ckey + "|col"):
-				var cst := SurfaceTool.new()
-				cst.begin(Mesh.PRIMITIVE_TRIANGLES)
-				col_sts[ckey + "|col"] = cst
-			var col_st: SurfaceTool = col_sts[ckey + "|col"]
-			var lo := box.position
-			var hi := box.end
-			for side in [
-				[Vector3(lo.x, lo.y, lo.z), Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(lo.x, hi.y, lo.z)],
-				[Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, lo.y, hi.z), Vector3(hi.x, hi.y, hi.z), Vector3(hi.x, hi.y, lo.z)],
-				[Vector3(hi.x, lo.y, hi.z), Vector3(lo.x, lo.y, hi.z), Vector3(lo.x, hi.y, hi.z), Vector3(hi.x, hi.y, hi.z)],
-				[Vector3(lo.x, lo.y, hi.z), Vector3(lo.x, lo.y, lo.z), Vector3(lo.x, hi.y, lo.z), Vector3(lo.x, hi.y, hi.z)],
-			]:
-				var q: Array = side
-				for tri in [[q[0], q[2], q[1]], [q[0], q[3], q[2]]]:
-					col_st.add_vertex((tri[0] as Vector3))
-					col_st.add_vertex((tri[1] as Vector3))
-					col_st.add_vertex((tri[2] as Vector3))
-			if not colroof_sts.has(ckey + "|col"):
-				var crst := SurfaceTool.new()
-				crst.begin(Mesh.PRIMITIVE_TRIANGLES)
-				colroof_sts[ckey + "|col"] = crst
-			var col_roof: SurfaceTool = colroof_sts[ckey + "|col"]
-			var top_c := Vector3((lo.x + hi.x) * 0.5, hi.y, (lo.z + hi.z) * 0.5)
-			for tri in [
-				[top_c, Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, lo.z)],
-				[top_c, Vector3(hi.x, hi.y, lo.z), Vector3(hi.x, hi.y, hi.z)],
-				[top_c, Vector3(hi.x, hi.y, hi.z), Vector3(lo.x, hi.y, hi.z)],
-				[top_c, Vector3(lo.x, hi.y, hi.z), Vector3(lo.x, hi.y, lo.z)],
-			]:
-				col_roof.add_vertex((tri[0] as Vector3))
-				col_roof.add_vertex((tri[1] as Vector3))
-				col_roof.add_vertex((tri[2] as Vector3))
+			if box.has_volume():
+				if not col_boxes.has(ckey):
+					col_boxes[ckey] = []
+				(col_boxes[ckey] as Array).append([bi, box])
 			continue
 		if OS.get_environment("COPSLOP_MAT_DBG") != "":
 			_mat_dbg_counts[0 if h < 4.5 else (1 if h < 25.0 else 2)] += 1
 		var ci := 0 if h < 4.5 else (1 if h < 25.0 else 2)
-		var ckey_m: String = ckey + "|" + str(ci)
-		if not wall_sts.has(ckey_m):
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			st.set_material(mats[ci])
-			wall_sts[ckey_m] = st
-		var st: SurfaceTool = wall_sts[ckey_m]
+		# per-ring triangle soup (walls + roof), kept so the chunk can be
+		# rebuilt WITHOUT one building when the wrecking ball takes it
+		var wv := PackedVector3Array()
+		var wu := PackedVector2Array()
 		var d := 0.0  # perimeter distance in m -> U axis (real UVs; triplanar is off for facades)
 		for i in range(n):
 			var a: Vector3 = ring[i]
@@ -394,80 +363,53 @@ func _build_buildings(buildings: Array) -> void:
 			var el := Vector2(a.x - c.x, a.z - c.z).length()
 			# wall quad with meter-space UVs: u = perimeter distance,
 			# v = world height (floor lines align city-wide at base ~0)
-			st.set_uv(Vector2(d, a.y)); st.add_vertex(a)
-			st.set_uv(Vector2(d + el, c.y)); st.add_vertex(c)
-			st.set_uv(Vector2(d, a.y + h)); st.add_vertex(a + Vector3.UP * h)
-			st.set_uv(Vector2(d, a.y + h)); st.add_vertex(a + Vector3.UP * h)
-			st.set_uv(Vector2(d + el, c.y)); st.add_vertex(c)
-			st.set_uv(Vector2(d + el, c.y + h)); st.add_vertex(c + Vector3.UP * h)
+			wu.append(Vector2(d, a.y)); wv.append(a)
+			wu.append(Vector2(d + el, c.y)); wv.append(c)
+			wu.append(Vector2(d, a.y + h)); wv.append(a + Vector3.UP * h)
+			wu.append(Vector2(d, a.y + h)); wv.append(a + Vector3.UP * h)
+			wu.append(Vector2(d + el, c.y)); wv.append(c)
+			wu.append(Vector2(d + el, c.y + h)); wv.append(c + Vector3.UP * h)
 			d += el
 		# crude top fan (works well enough for convex-ish footprints)
 		var center2 := center
 		center2.y = float(b["base"]) + h
-		if not roof_sts.has(ckey):
-			var rst := SurfaceTool.new()
-			rst.begin(Mesh.PRIMITIVE_TRIANGLES)
-			rst.set_material(ArtScript.scan_material("concrete_floor_02", 6.0, Color(0.45, 0.45, 0.47)))
-			roof_sts[ckey] = rst
-		var roof_st: SurfaceTool = roof_sts[ckey]
-		var ring_top: PackedVector3Array = []
-		for v in ring:
-			ring_top.append(v + Vector3.UP * h)
+		var rv := PackedVector3Array()
+		var ru := PackedVector2Array()
 		for i in range(n):
-			roof_st.set_uv(Vector2(center2.x, center2.z)); roof_st.add_vertex(center2)
-			roof_st.set_uv(Vector2(ring[i].x, ring[i].z)); roof_st.add_vertex(ring[i] + Vector3.UP * h)
-			roof_st.set_uv(Vector2(ring[(i + 1) % n].x, ring[(i + 1) % n].z)); roof_st.add_vertex(ring[(i + 1) % n] + Vector3.UP * h)
+			ru.append(Vector2(center2.x, center2.z)); rv.append(center2)
+			ru.append(Vector2(ring[i].x, ring[i].z)); rv.append(ring[i] + Vector3.UP * h)
+			ru.append(Vector2(ring[(i + 1) % n].x, ring[(i + 1) % n].z)); rv.append(ring[(i + 1) % n] + Vector3.UP * h)
+		_proc_rings[bi] = {"ck": ckey, "ci": ci, "wv": wv, "wu": wu, "rv": rv, "ru": ru}
+		if not _proc_chunks.has(ckey):
+			_proc_chunks[ckey] = {"rings": [], "nodes": []}
+		(_proc_chunks[ckey]["rings"] as Array).append(bi)
 	if OS.get_environment("COPSLOP_MAT_DBG") != "":
 		print("MATDBG stucco=", _mat_dbg_counts[0], " facade=", _mat_dbg_counts[1], " glass=", _mat_dbg_counts[2])
-	for ckey_m in wall_sts:
-		var st: SurfaceTool = wall_sts[ckey_m]
-		st.generate_normals()
-		var arr: ArrayMesh = st.commit()
-		if arr == null:
-			continue
-		var mi := MeshInstance3D.new()
-		mi.mesh = arr
-		mi.set_meta("city_chunk", ckey_m)
-		add_child(mi)
-		mi.create_trimesh_collision()
-		_tag_building_colliders(mi)
-	for ckey in roof_sts:
-		var rst: SurfaceTool = roof_sts[ckey]
-		rst.generate_normals()
-		var roof_arr: ArrayMesh = rst.commit()
-		if roof_arr == null:
-			continue
-		var rmi := MeshInstance3D.new()
-		rmi.mesh = roof_arr
-		rmi.set_meta("city_chunk", ckey + "|roof")
-		add_child(rmi)
-		rmi.create_trimesh_collision()
-		_tag_building_colliders(rmi)
-	# hidden collision-only meshes: every model building keeps a solid footprint
-	# (the GLB replaces the visible walls, not the chase's solid world)
-	for ckey_c in col_sts:
-		var cst: SurfaceTool = col_sts[ckey_c]
-		cst.generate_normals()
-		var carr: ArrayMesh = cst.commit()
-		if carr == null:
-			continue
-		var cmi := MeshInstance3D.new()
-		cmi.mesh = carr
-		cmi.visible = false  # collision only — the GLB is the visual
-		add_child(cmi)
-		cmi.create_trimesh_collision()
-		_tag_building_colliders(cmi)
-	for ckey_c in colroof_sts:
-		var crst: SurfaceTool = colroof_sts[ckey_c]
-		var cfull: ArrayMesh = crst.commit()
-		if cfull == null:
-			continue
-		var crmi := MeshInstance3D.new()
-		crmi.mesh = cfull
-		crmi.visible = false
-		add_child(crmi)
-		crmi.create_trimesh_collision()
-		_tag_building_colliders(crmi)
+	_proc_mats = [mats[0], mats[1], mats[2],
+		ArtScript.scan_material("concrete_floor_02", 6.0, Color(0.45, 0.45, 0.47))]
+	for ck in _proc_chunks:
+		_build_proc_chunk(ck)
+	# collision-only solids: every model building keeps a solid footprint (the
+	# GLB replaces the visible walls, not the chase's solid world). One static
+	# body per chunk, one box per building: cheaper than the old per-chunk
+	# trimesh for the solver, and a struck building's box can be disabled on
+	# its own (wreck_set_solid) without opening its neighbours.
+	for ckey_c in col_boxes:
+		var sb := StaticBody3D.new()
+		sb.name = "Solids_" + String(ckey_c).replace("|", "_")
+		sb.collision_layer = 1
+		sb.set_meta("building", true)
+		for e in (col_boxes[ckey_c] as Array):
+			var bx: AABB = e[1]
+			var cs := CollisionShape3D.new()
+			var shape := BoxShape3D.new()
+			shape.size = bx.size
+			cs.shape = shape
+			cs.position = bx.get_center()
+			cs.set_meta("ring", int(e[0]))
+			sb.add_child(cs)
+			_ring_shape[int(e[0])] = cs
+		add_child(sb)
 	# ---- place building GLBs: tier A heroes (individual), tier B (MultiMesh
 	# per type x 600 m cell), + runtime occluders for the big ones ----
 	# Occluder strategy: ONE OccluderInstance3D with an ArrayOccluder3D whose
@@ -529,22 +471,7 @@ func _build_buildings(buildings: Array) -> void:
 				var mat: Material = mats[0] if hgt < 4.5 else (mats[1] if hgt < 25.0 else mats[2])
 				for mi in inst.find_children("*", "MeshInstance3D", true, false):
 					(mi as MeshInstance3D).material_override = mat
-			# box collision = the VISIBLE model's measured bounds (matches
-			# geometry; the old ring box left invisible aprons on inset tiles)
-			var mbox := _model_world_box(m, k, base)
-			var sb := StaticBody3D.new()
-			sb.collision_layer = 1
-			var cs := CollisionShape3D.new()
-			var shape := BoxShape3D.new()
-			shape.size = mbox.size
-			cs.shape = shape
-			sb.add_child(cs)
-			add_child(sb)
-			sb.position = mbox.get_center()
-			# tagged so the wrecking-ball capstone can tell a building hit from a
-			# palm/prop/road hit without walking the tree (main.gd _wreck_*)
-			sb.set_meta("building", true)
-			sb.set_meta("ring", k)  # this collider is ONE building: which one
+			# solid = this ring's box in the chunk compound (collision pass above)
 			_wreck_hero[k] = true
 			_wreck_node[k] = inst
 			heroes_placed += 1
@@ -716,6 +643,145 @@ func _index_buildings(buildings: Array) -> void:
 					_bgrid[k] = []
 				_bgrid[k].append([mn, mx, bi])
 
+## ---- procedural (extruded) buildings: per-chunk meshes + one trimesh body,
+## rebuilt from the kept per-ring soups when a ring is taken or given back ----
+var _proc_rings: Dictionary = {}   # ring -> {ck, ci, wv, wu, rv, ru}
+var _proc_chunks: Dictionary = {}  # chunk -> {"rings": [ring], "nodes": [Node]}
+var _proc_gone: Dictionary = {}    # ring -> true while the wrecking ball has it
+var _proc_mats: Array = []         # stucco, facade, glass, roof
+var _proc_dirty: Dictionary = {}   # chunks waiting for a deferred rebuild
+
+static func _flat_mesh(v: PackedVector3Array, uv: PackedVector2Array, mat: Material,
+		into: ArrayMesh = null) -> ArrayMesh:
+	var nrm := PackedVector3Array()
+	nrm.resize(v.size())
+	var i := 0
+	while i + 2 < v.size():
+		# Plane(a,b,c).normal = SurfaceTool.generate_normals' convention
+		var nn := Plane(v[i], v[i + 1], v[i + 2]).normal
+		nrm[i] = nn
+		nrm[i + 1] = nn
+		nrm[i + 2] = nn
+		i += 3
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = nrm
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	var m := into if into != null else ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.surface_set_material(m.get_surface_count() - 1, mat)
+	return m
+
+## (Re)build one chunk's visible walls/roof + its trimesh solid, skipping any
+## ring the wrecking ball currently has.
+func _build_proc_chunk(ck: String) -> void:
+	_proc_dirty.erase(ck)
+	var st: Dictionary = _proc_chunks.get(ck, {})
+	if st.is_empty():
+		return
+	for nd in (st["nodes"] as Array):
+		if is_instance_valid(nd):
+			(nd as Node).get_parent().remove_child(nd)
+			(nd as Node).queue_free()
+	var nodes: Array = []
+	var wv: Array = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+	var wu: Array = [PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
+	var rv := PackedVector3Array()
+	var ru := PackedVector2Array()
+	for r in (st["rings"] as Array):
+		if _proc_gone.has(r):
+			continue
+		var e: Dictionary = _proc_rings[r]
+		var ci := int(e["ci"])
+		(wv[ci] as PackedVector3Array).append_array(e["wv"])
+		(wu[ci] as PackedVector2Array).append_array(e["wu"])
+		rv.append_array(e["rv"])
+		ru.append_array(e["ru"])
+	var faces := PackedVector3Array()
+	for ci in 3:
+		if (wv[ci] as PackedVector3Array).is_empty():
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = _flat_mesh(wv[ci], wu[ci], _proc_mats[ci])
+		mi.set_meta("city_chunk", ck + "|" + str(ci))
+		add_child(mi)
+		nodes.append(mi)
+		faces.append_array(wv[ci])
+	if not rv.is_empty():
+		var rmi := MeshInstance3D.new()
+		rmi.mesh = _flat_mesh(rv, ru, _proc_mats[3])
+		rmi.set_meta("city_chunk", ck + "|roof")
+		add_child(rmi)
+		nodes.append(rmi)
+		faces.append_array(rv)
+	if not faces.is_empty():
+		var sb := StaticBody3D.new()
+		sb.collision_layer = 1
+		sb.set_meta("building", true)
+		sb.set_meta("proc_chunk", ck)
+		var cs := CollisionShape3D.new()
+		var cps := ConcavePolygonShape3D.new()
+		cps.set_faces(faces)
+		cs.shape = cps
+		sb.add_child(cs)
+		add_child(sb)
+		nodes.append(sb)
+	st["nodes"] = nodes
+
+## One procedural ring as its own mesh (walls + roof), world-space vertices.
+func _proc_ring_mesh(i: int) -> MeshInstance3D:
+	var e: Dictionary = _proc_rings[i]
+	var m := _flat_mesh(e["wv"], e["wu"], _proc_mats[int(e["ci"])])
+	_flat_mesh(e["rv"], e["ru"], _proc_mats[3], m)
+	var mi := MeshInstance3D.new()
+	mi.name = "WreckVisual"
+	mi.mesh = m
+	return mi
+
+## Ring index a query hit names: the CollisionShape3D under (body, shape) carries
+## meta "ring" for every model building (-1: not a model building's solid).
+func ring_of_shape(body: Object, shape_idx: int) -> int:
+	if body == null or not (body is CollisionObject3D) or shape_idx < 0:
+		return -1
+	var co := body as CollisionObject3D
+	var owner_id := co.shape_find_owner(shape_idx)
+	var o: Object = co.shape_owner_get_owner(owner_id)
+	if o != null and o is Node and (o as Node).has_meta("ring"):
+		return int((o as Node).get_meta("ring"))
+	return -1
+
+## Switch one building's solid on/off (wrecking ball: the lot is airborne).
+## Returns false when the ring has no box of its own (procedural tail walls).
+func wreck_set_solid(i: int, solid: bool) -> bool:
+	if _proc_rings.has(i):
+		# extruded building: its walls + roof leave the chunk (mesh AND solid).
+		# The trimesh can't lose one building in place, so the chunk body goes
+		# dark THIS step (layer 0 — nothing in it collides for one frame) and
+		# the chunk is rebuilt without the ring right after the physics flush.
+		var ck := String(_proc_rings[i]["ck"])
+		if solid == (not _proc_gone.has(i)):
+			return true
+		if solid:
+			_proc_gone.erase(i)
+		else:
+			_proc_gone[i] = true
+			for nd in (_proc_chunks[ck]["nodes"] as Array):
+				if nd is StaticBody3D and is_instance_valid(nd):
+					(nd as StaticBody3D).collision_layer = 0
+		if not _proc_dirty.has(ck):
+			_proc_dirty[ck] = true
+			_build_proc_chunk.call_deferred(ck)
+		return true
+	var cs: CollisionShape3D = _ring_shape.get(i) as CollisionShape3D
+	if cs == null or not is_instance_valid(cs):
+		return false
+	cs.set_deferred("disabled", not solid)
+	return true
+
+func has_solid(i: int) -> bool:
+	return _ring_shape.has(i) or _proc_rings.has(i)
+
 ## Ring index of the building nearest a world point (-1 if none within max_d).
 ## A struck collider is usually a per-block MERGED trimesh shared by dozens of
 ## buildings, so the collider cannot name the building; the impact point can.
@@ -730,6 +796,8 @@ func wreck_ring_at(at: Vector3, max_d: float = 45.0) -> int:
 				var i := int(bb[2])
 				if i < 0 or i >= _wreck_box.size() or not _wreck_box[i].has_volume():
 					continue
+				if _proc_gone.has(i):
+					continue  # already flying: name the building still standing
 				var d := _wreck_box[i].get_center().distance_to(at)
 				if _wreck_box[i].has_point(at):
 					d *= 0.25  # the car is IN this footprint: it is the one
@@ -750,6 +818,9 @@ func wreck_box(i: int) -> AABB:
 ## (zero basis) and a MeshInstance3D of the same mesh is handed over. Baked
 ## merged buildings have nothing to detach: the proxy flies as plain concrete.
 func wreck_claim_visual(i: int) -> Node3D:
+	if _proc_rings.has(i):
+		# its walls already left the chunk (wreck_set_solid); fly a copy
+		return _proc_ring_mesh(i) if _proc_gone.has(i) else null
 	if i < 0 or i >= _wreck_node.size():
 		return null
 	if bool(_wreck_hero[i]):
@@ -777,6 +848,13 @@ func wreck_claim_visual(i: int) -> Node3D:
 
 ## Put the visual back when the proxy goes to the pool (the building stands).
 func wreck_restore_visual(i: int, vis: Node3D) -> void:
+	if _proc_rings.has(i):
+		# the chunk rebuild (wreck_set_solid true) puts the walls back
+		if vis != null and is_instance_valid(vis):
+			if vis.get_parent() != null:
+				vis.get_parent().remove_child(vis)
+			vis.queue_free()
+		return
 	if i < 0 or i >= _wreck_node.size() or vis == null or not is_instance_valid(vis):
 		return
 	if bool(_wreck_hero[i]):

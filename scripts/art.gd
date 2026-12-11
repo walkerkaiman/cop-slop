@@ -277,6 +277,10 @@ void fragment() {
 	mat.set_shader_parameter("chroma_amt", float(tuning.chroma))
 	mat.set_shader_parameter("vig_amt", float(tuning.vignette))
 	mat.set_shader_parameter("barrel_amt", float(tuning.barrel))
+	# The quad repaints the PRE-transparent screen copy, so any blended object
+	# sorted before it vanished (tornado funnel, smoke, dust). Draw it FIRST in
+	# the transparent queue: blended FX land on top of the graded frame.
+	mat.render_priority = Material.RENDER_PRIORITY_MIN
 	var d := 0.9
 	var h := 2.0 * d * tan(deg_to_rad(float(camera.fov) * 0.5))
 	var w := h * 1.85  # covers 16:9 up to ~1.9 aspect; widgets/HUD sit on top

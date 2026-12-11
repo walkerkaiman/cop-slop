@@ -7,7 +7,7 @@ class_name Wheel
 extends VehicleWheel3D
 
 @onready var wheel_mesh: Node3D = $MeshInstance3D2  # cop-slop patch: GLB root, not MeshInstance3D
-@onready var smoke: GPUParticles3D = $Smoke
+@onready var smoke: GPUParticles3D = get_node_or_null("Smoke")  # cop-slop: optional (no skid smoke attached)
 
 var f_pos: Vector3
 var f_bas: Basis

@@ -82,6 +82,11 @@ under the player instead of staying up there.
 @export var flight_thrust_g := 0.45      # forward thrust in g while on throttle
 @export var flight_landing_grace := 1.0  # s of no impact damage after touchdown
 @export var flight_relaunch_delay := 1.5 # s on the ground before it lifts again
+@export var flight_glide_mps := 3.0      # hands-off sink rate (m/s): let go of the gas = land
+@export var flight_align := 2.2          # 1/s: how fast the airspeed swings onto the nose (wings)
+@export var flight_bank := 0.5           # rad of bank roll at full steer
+@export var flight_flare_m := 5.0        # below this height descents are flared soft
+@export var flight_cruise_m := 6.0       # takeoff climb-out height before hands-off glide
 """
 @param flight_drop_g extra g of downward pull once the thrust cuts: the funnel
  drops what it was holding, so the car comes back to the road instead of
@@ -95,10 +100,19 @@ under the player instead of staying up there.
 
 # ---- capstone: TORNADO (tier-3 chaos special: everything close gets yeeted) ----
 @export var tornado_radius := 18.0       # funnel area radius (m)
-@export var tornado_lift_mps := 7.0      # upward yeet dv (m/s)
-@export var tornado_push_mps := 5.0      # radial outward yeet dv (m/s)
-@export var tornado_spin_rads := 8.0     # target tumble rate (rad/s)
-@export var tornado_cooldown := 3.0      # s before the same body gets hit again
+@export var tornado_lift_mps := 7.0      # climb speed a caught body is lifted at (m/s)
+@export var tornado_push_mps := 5.0      # outward kick share of the eject (fraction of eject below)
+@export var tornado_spin_rads := 8.0     # tumble rate a caught body spins up to (rad/s)
+@export var tornado_cooldown := 3.0      # s before a thrown body can be caught again
+# vortex field (funnel frame = relative to the car): caught bodies are steered
+# toward an orbit, lifted, held, then thrown off the top
+@export var tornado_swirl_mps := 17.0    # orbit speed around the eye
+@export var tornado_eye_m := 7.0         # orbit radius bodies are pulled onto
+@export var tornado_grip := 3.0          # 1/s: how hard the funnel steers a body to its orbit
+@export var tornado_ceiling_m := 13.0    # height above the car a body is held at
+@export var tornado_hold_s := 1.5        # s of orbit before the funnel throws it
+@export var tornado_eject_mps := 24.0    # throw speed off the funnel (m/s)
+@export var tornado_ko_s := 6.0          # a thrown cop is out of the chase this long
 
 # ---- capstone: WRECKING BALL (tier-3: the WHOLE building comes down) ----
 # Additive knobs only: with the perk unowned none of these are read.
@@ -110,7 +124,8 @@ second late, which is exactly when the car is still inside the wall.
 @example wreck_step_dv = 2.0
 """
 @export var wreck_step_dv := 2.0     # m/s lost in one physics step = an impact
-@export var wreck_pool := 4          # building proxies, reused map-wide (never per building)
+@export var wreck_pool := 6          # building proxies, reused map-wide (never per building)
+@export var wreck_hit_keep := 0.4    # share of its speed the car keeps punching through a building
 """
 @param wreck_proxy_density effective kg per cubic metre of a struck building. A
 concrete shell around empty floors is far lighter than solid rock, so this sits
