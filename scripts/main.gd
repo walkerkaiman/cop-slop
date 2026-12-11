@@ -1674,6 +1674,11 @@ func _wreck_take(ring: int, hit: CollisionObject3D, dir: Vector3, at: Vector3,
 	CapstoneFX.dust_burst(self, Vector3(box.get_center().x, box.position.y + 1.0, box.get_center().z),
 		Vector3(box.size.x, 2.0, box.size.z), WRECK_DUST,
 		int(clampf(box.size.x * box.size.z / 12.0, 16.0, 36.0)), 2.6)
+	if bool(st.get("collapse", false)):
+		# the demolition cloud: rolls out low from the footprint as it drops
+		CapstoneFX.dust_burst(self, Vector3(box.get_center().x, box.position.y + box.size.y * 0.35,
+			box.get_center().z), Vector3(box.size.x * 0.9, box.size.y * 0.6, box.size.z * 0.9),
+			WRECK_DUST, 30, 3.4)
 	CapstoneFX.spark_burst(self, face, -dir + Vector3.UP * 0.6, Color(0.85, 0.95, 1.0), 36, 14.0, 0.12)
 	if impact:
 		# a building is heavy: the car punches through but pays for it in speed
@@ -1739,13 +1744,29 @@ func _wreck_launch(box: AABB, dir: Vector3, wall: CollisionObject3D, ring: int,
 	var big := clampf((box.get_longest_axis_size() - 9.0) / 10.0, 0.0, 1.0)
 	var fly := (dir * 0.45 + side * 0.7).normalized()
 	var span := maxf(box.get_longest_axis_size() * 0.15, 1.0)
-	var v_yeet := dir * kick * 0.45 + side * kick * 0.7 + Vector3.UP * float(tuning.wreck_launch_up_mps)
-	var v_fall := dir * 4.0 + side * 6.5 + Vector3.UP * 2.5
-	rb.linear_velocity = v_yeet.lerp(v_fall, big)
-	# spin: the top LEADS the way it is going (omega = up x heading)
-	var w_yeet := (Vector3.UP.cross(fly).normalized() + Vector3.UP * 0.25 * sgn) * (2.4 / span)
-	var w_fall := Vector3.UP.cross(side).normalized() * 1.25 + Vector3.UP.cross(dir).normalized() * 0.35
-	rb.angular_velocity = w_yeet.lerp(w_fall, big)
+	var collapse := big >= 0.5
+	if collapse:
+		# DEMOLITION: a big lot comes straight DOWN into its own dust cloud,
+		# leaning away from the car — never up and over the chase camera (a
+		# heaved or toppled 20 m block put its underside across the whole frame
+		# for two seconds). It sinks through the street (world off its mask),
+		# still crushing any cop/traffic under it, and settles as a rubble
+		# stump (see _reclaim_wreckage).
+		# bit 64 + chase-only mask: the street can't hold it up (either side
+		# naming the other pairs a contact), cops still eat it, the driver
+		# drives through the dust where it stood
+		rb.collision_layer = WRECK_OPEN_LAYER
+		rb.collision_mask = Layers.VEHICLES
+		rb.linear_velocity = Vector3.DOWN * 5.5 + side * 1.6 + dir * 1.2
+		rb.angular_velocity = Vector3.UP.cross(side).normalized() * 0.32 \
+			+ Vector3.UP.cross(dir).normalized() * 0.12
+	else:
+		rb.collision_layer = Layers.WORLD
+		rb.collision_mask = Layers.WORLD | Layers.VEHICLES
+		rb.linear_velocity = dir * kick * 0.45 + side * kick * 0.7 \
+			+ Vector3.UP * float(tuning.wreck_launch_up_mps)
+		# spin: the top LEADS the way it is going (omega = up x heading)
+		rb.angular_velocity = (Vector3.UP.cross(fly).normalized() + Vector3.UP * 0.25 * sgn) * (2.4 / span)
 	rb.reset_physics_interpolation()
 	# the driver punches THROUGH the lot it just took: no contact with its own
 	# wreck until that comes to rest (then ramming the rubble re-kicks it)
@@ -1775,8 +1796,11 @@ func _wreck_launch(box: AABB, dir: Vector3, wall: CollisionObject3D, ring: int,
 			mesh.position = Vector3(0.0, -box.size.y * 0.5 + 0.3, 0.0)
 		else:
 			mesh.position = Vector3.ZERO
+	if mesh != null and collapse:
+		mesh.visible = vis == null  # the slab would only show underground
 	_wreck_active[rb] = {"ring": ring, "wall": wall, "vis": vis, "key": key,
-		"age": 0.0, "still": 0.0, "rest": false, "air": 0.0, "landed": false}
+		"age": 0.0, "still": 0.0, "rest": false, "air": 0.0, "landed": false,
+		"collapse": collapse, "base_y": box.position.y, "h": box.size.y}
 	_wreck_hold[key] = float(tuning.wreck_repeat_s)
 	return true
 
@@ -1985,7 +2009,22 @@ func _reclaim_wreckage(dt: float) -> void:
 		var body := rb as RigidBody3D
 		st["age"] = float(st["age"]) + dt
 		var away: float = body.global_position.distance_squared_to(car.global_position)
-		if not bool(st["rest"]):
+		if not bool(st["rest"]) and bool(st.get("collapse", false)):
+			# sinking: crumple the art a little on the way down, settle as a
+			# stump once ~80% of it is below the street
+			var h := float(st["h"])
+			var sunk := clampf((float(st["base_y"]) + h * 0.5 - body.global_position.y) / (h * 0.8), 0.0, 1.0)
+			var slot := body.get_node_or_null("VisualSlot") as Node3D
+			if slot != null:
+				slot.scale = Vector3(1.0 + 0.08 * sunk, 1.0 - 0.35 * sunk, 1.0 + 0.08 * sunk)
+			if sunk >= 1.0 or float(st["age"]) > 4.0:
+				st["rest"] = true
+				body.freeze = true
+				body.linear_velocity = Vector3.ZERO
+				body.angular_velocity = Vector3.ZERO
+				CapstoneFX.dust_burst(self, Vector3(body.global_position.x, float(st["base_y"]) + 0.8,
+					body.global_position.z), Vector3(h, 1.0, h), WRECK_DUST, 18, 2.2)
+		elif not bool(st["rest"]):
 			if body.get_contact_count() == 0:
 				st["air"] = float(st["air"]) + dt
 			# the car punched through the lot; once the wreck is clear of it
@@ -2034,6 +2073,10 @@ func _park_wreck_chunk(rb: RigidBody3D) -> void:
 		rb.remove_collision_exception_with(car)
 	rb.linear_velocity = Vector3.ZERO
 	rb.angular_velocity = Vector3.ZERO
+	rb.collision_layer = Layers.WORLD
+	rb.collision_mask = Layers.WORLD | Layers.VEHICLES
+	if slot != null:
+		slot.scale = Vector3.ONE
 	var cs := rb.get_node_or_null("CollisionShape3D") as CollisionShape3D
 	if cs != null:
 		var sh := BoxShape3D.new()
