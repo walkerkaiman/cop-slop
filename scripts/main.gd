@@ -92,7 +92,13 @@ func _ready() -> void:
 	_last_input_msec = Time.get_ticks_msec()
 	_attract_s = float(OS.get_environment("COPSLOP_ATTRACT_S")) \
 		if OS.has_environment("COPSLOP_ATTRACT_S") else _attract_s
-	if _allow_boot_attract():
+	if _allow_boot_attract() and not _session_live:
+		# THE INTRO SCREEN STARTS A FRESH SESSION (owner call 2026-12-10):
+		# whatever the last session bought is gone — wallet and power-ups
+		# reset (records like best_survival / caps_seen stay). Only a real
+		# launch lands here: RUN AGAIN / restart reloads carry _session_live
+		# and go straight into the next run with the purchases intact.
+		_reset_session()
 		# BOOT TITLE ONLY (owner call): the playable game is not built at
 		# all — no city, no car, no police, no HUD, no engine audio. The
 		# first keypress runs _build_run() from _end_attract().
@@ -135,12 +141,33 @@ func _build_run() -> void:
 ## for this process only (nothing is written to the save). Flag names are the
 ## `capstone` field on the tier-3 entries of perk_tree.CATEGORIES.
 var _test_perks_on := false
+## True from the first keypress on the intro title until the next intro/idle
+## screen. Static: it survives reload_current_scene (RUN AGAIN, pause-menu
+## restart) — the only reloads that must NOT bounce through the title and
+## wipe what the player just bought in the shop.
+static var _session_live := false
+
+## Fresh session: no money, no power-ups, on disk too (so a crash/quit on the
+## title can't resurrect them). Records (best_survival, caps_seen, runs) stay.
+func _reset_session(fresh_tuning: bool = true) -> void:
+	meta.wallet = 0
+	meta.perks.clear()
+	trick_score = 0
+	meta.save_now()
+	_test_perks_on = false
+	if fresh_tuning:
+		tuning = TuningScript.new()  # perk mods were baked into the old instance
+		_engine0 = float(tuning.engine_force)
+	if _dbg_print:
+		print("[session] reset: wallet 0, power-ups cleared")
 
 func _grant_test_perks() -> void:
-	if _test_perks_on:
+	# TEST MODE (everything owned) ended with the owner's 2026-12-10 call that
+	# purchases reset at the intro/idle screen; opt back in with
+	# COPSLOP_ALLPERKS=1.
+	if _test_perks_on or OS.get_environment("COPSLOP_ALLPERKS") != "1":
 		return
-	if OS.has_environment("COPSLOP_AUTO") or OS.has_environment("COPSLOP_QUIET") \
-			or OS.get_environment("COPSLOP_ALLPERKS") == "0":
+	if OS.has_environment("COPSLOP_AUTO") or OS.has_environment("COPSLOP_QUIET"):
 		return
 	for pid in PerkTreeScript.BY_ID:
 		meta.perks[String(pid)] = true
@@ -2605,13 +2632,10 @@ func _begin_attract(boot := false) -> void:
 		# full game-state reset: the demo is a fresh session, not the run
 		# that just died — wallet, power-ups and the run's trick score are
 		# gone (caps_seen + best_survival are records and stay)
-		meta.wallet = 0
-		meta.perks.clear()
-		trick_score = 0
-		meta.save_now()
-		# TEST MODE re-arms: the title demo may still show the loadout
-		if _test_perks_on:
-			_grant_test_perks()
+		# live nodes (police/traffic/HUD) hold the current tuning: keep it for
+		# the demo; the next run reloads the scene with a fresh one
+		_reset_session(false)
+		_session_live = false  # leaving the demo goes through the title again
 		# respawn a STOCK demo car: the bust car carries the player's
 		# capstone stance (giant monster wheels etc), which a fresh run
 		# would never show
@@ -2643,6 +2667,7 @@ func _end_attract() -> void:
 		# the title was the boot screen: the first keypress BUILDS and
 		# STARTS the run (city, car, police, HUD, audio all appear now)
 		_attract_boot = false
+		_session_live = true  # RUN AGAIN reloads now skip the title
 		_build_run()
 		survived = 0.0
 		if _egg_pending:
