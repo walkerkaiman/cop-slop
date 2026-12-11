@@ -41,7 +41,11 @@ def api(method: str, path: str, body: dict | None = None, timeout: float = 3600)
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
-        raise SystemExit(f"{method} {path} -> {e.code}: {e.read().decode()[:800]}")
+        raise StudioError(f"{method} {path} -> {e.code}: {e.read().decode()[:800]}")
+
+
+class StudioError(RuntimeError):
+    """A studio route answered non-2xx (body carries the real cause)."""
 
 
 def fetch(path: str, dest: Path) -> None:
@@ -92,28 +96,63 @@ def mesh(a: dict, pick: int) -> None:
     if a.get("backend"):
         body["backend"] = a["backend"]
     t = time.time()
-    res = api("POST", "/api/sessions/from_mesh", body)
+    # BLIP-3D runs with a fresh random seed per call; some seeds OOM in the
+    # mesh decode on a 24 GiB card — retry the generation, not the pipeline
+    for attempt in range(1, 4):
+        try:
+            res = api("POST", "/api/sessions/from_mesh", body)
+            break
+        except StudioError as exc:
+            if "blip3d_failed" not in str(exc) or attempt == 3:
+                raise
+            print(f"RETRY {a['id']} attempt {attempt}: {str(exc)[:200]}", flush=True)
+            time.sleep(20)
     sid = res["session"]["id"]
     print(f"MASTER {a['id']} sid={sid} {time.time() - t:.0f}s", flush=True)
+    if a.get("decimate", True):
+        t = time.time()
+        gm = api("POST", f"/api/sessions/{sid}/game-mesh",
+                 {"category": "environment", "budget": int(a["faces"]),
+                  "smooth": a.get("smooth")})
+        print(f"GAME {a['id']} {json.dumps(gm.get('game_mesh', {}))[:300]} "
+              f"{time.time() - t:.0f}s", flush=True)
+    finish(a, sid, iid, pick, body.get("backend", "server-default"))
+
+
+def regame(a: dict) -> None:
+    """Re-derive the game copy from the existing master (budget/smooth
+    changed in assets.json); force=true re-bakes."""
+    d = OUT / a["id"]
+    meta = json.loads((d / "session.json").read_text())
     t = time.time()
-    gm = api("POST", f"/api/sessions/{sid}/game-mesh",
-             {"category": "environment", "budget": int(a["faces"])})
-    print(f"GAME {a['id']} {json.dumps(gm.get('game_mesh', {}))[:300]} "
+    gm = api("POST", f"/api/sessions/{meta['sid']}/game-mesh",
+             {"category": "environment", "budget": int(a["faces"]),
+              "smooth": a.get("smooth"), "force": True})
+    print(f"REGAME {a['id']} {json.dumps(gm.get('game_mesh', {}))[:200]} "
           f"{time.time() - t:.0f}s", flush=True)
+    finish(a, meta["sid"], meta["intake_id"], meta["pick"], meta["backend"])
+
+
+def finish(a: dict, sid: str, iid: str, pick: int, backend: str) -> None:
+    d = OUT / a["id"]
     sess = api("GET", f"/api/sessions/{sid}")
     sess = sess.get("session", sess)
-    game_rel = sess.get("source_mesh") or "game/game.glb"
     fetch(f"/api/sessions/{sid}/files/master/master.glb", d / "raw.glb")
-    fetch(f"/api/sessions/{sid}/files/{game_rel}", d / "painted.glb")
+    if a.get("decimate", True):
+        game_rel = sess.get("source_mesh") or "game/game.glb"
+        fetch(f"/api/sessions/{sid}/files/{game_rel}", d / "painted.glb")
+    else:  # no decimation: the master IS the game mesh
+        game_rel = "master/master.glb"
+        shutil.copyfile(d / "raw.glb", d / "painted.glb")
     (d / "session.json").write_text(json.dumps(
         {"sid": sid, "intake_id": iid, "pick": pick, "game": game_rel,
-         "backend": body.get("backend", "server-default")}, indent=1))
+         "backend": backend}, indent=1))
     print(f"FETCHED {a['id']} raw+painted <- {sid}/{game_rel}", flush=True)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=["concept", "mesh"])
+    ap.add_argument("stage", choices=["concept", "mesh", "regame"])
     ap.add_argument("--only", default="")
     ap.add_argument("--pick", default="", help="id=N,id=N (mesh stage)")
     args = ap.parse_args()
@@ -124,6 +163,8 @@ def main() -> None:
     for a in entries(ids):
         if args.stage == "concept":
             concept(a)
+        elif args.stage == "regame":
+            regame(a)
         else:
             mesh(a, int(picks[a["id"]]))
 

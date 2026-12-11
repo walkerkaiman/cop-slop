@@ -141,7 +141,9 @@ for asset in ids:
     high = cs.join_meshes(cs.import_glb(d / "raw.glb"), "high")
     # per-entry "tex" overrides the group texture cap (30A buildings ship 2048)
     size = int(a.get("tex") or TEX_SIZE[a["group"]] * (2 if a.get("hero") else 1))
-    if _has_normal_map(low):
+    if a.get("decimate") is False:
+        print(f"REFINE {asset}: undecimated master — no normal re-bake", flush=True)
+    elif _has_normal_map(low):
         print(f"REFINE {asset}: normal map already baked (Mesh Studio PBR) — skipping re-bake",
               flush=True)
     else:

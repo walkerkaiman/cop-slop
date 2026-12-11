@@ -678,13 +678,15 @@
       "backend": "blip3d",
       "framing": "isolated architectural scale model of a single building on a thin sand-colored pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic detailed materials, crisp architectural detail",
       "prompt": "a two-story Seaside Florida beach cottage, pastel mint-green clapboard siding, white picket fence, deep front porch with white railings and columns, silver standing-seam metal roof with a small square rooftop cupola, white trim and louvered shutters",
-      "faces": 30000,
+      "faces": 200000,
       "fit": {
         "axis": "height",
         "m": 9.0
       },
       "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
-      "tex": 2048
+      "tex": 2048,
+      "yaw": 180.0,
+      "decimate": false
     },
     {
       "id": "rosemary_townhouse",
@@ -693,13 +695,15 @@
       "backend": "blip3d",
       "framing": "isolated architectural scale model of a single building on a thin sand-colored pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic detailed materials, crisp architectural detail",
       "prompt": "a three-story Rosemary Beach town center mixed-use building, ground-floor storefronts with dark green fabric awnings, upper-floor covered wooden balconies with dark-stained timber railings, grey cedar shake siding and cream stucco, steep dark metal roof with dormers, West Indies Dutch colonial style",
-      "faces": 30000,
+      "faces": 200000,
       "fit": {
         "axis": "height",
         "m": 14.0
       },
       "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
-      "tex": 2048
+      "tex": 2048,
+      "yaw": 180.0,
+      "decimate": false
     },
     {
       "id": "alys_villa",
@@ -708,13 +712,15 @@
       "backend": "blip3d",
       "framing": "isolated architectural scale model of a single building on a thin sand-colored pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic detailed materials, crisp architectural detail",
       "prompt": "an Alys Beach Bermuda-style courtyard villa, bright white lime-washed masonry walls, stepped white tiled roof, tall white chimneys, arched loggia with dark wooden doors, small deep-set square windows, white garden walls",
-      "faces": 30000,
+      "faces": 200000,
       "fit": {
         "axis": "height",
         "m": 9.0
       },
       "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
-      "tex": 2048
+      "tex": 2048,
+      "yaw": 180.0,
+      "decimate": false
     },
     {
       "id": "beach_bar_shack",
@@ -723,13 +729,15 @@
       "backend": "blip3d",
       "framing": "isolated architectural scale model of a single building on a thin sand-colored pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic detailed materials, crisp architectural detail",
       "prompt": "a ramshackle Old Florida beach bar and seafood shack, weathered wooden plank walls painted barn red, rusty corrugated tin roof, screened open-air porch with string lights, hand-painted wooden signs, picnic tables out front",
-      "faces": 30000,
+      "faces": 200000,
       "fit": {
         "axis": "height",
         "m": 6.5
       },
       "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
-      "tex": 2048
+      "tex": 2048,
+      "yaw": 180.0,
+      "decimate": false
     },
     {
       "id": "stilt_beach_house",
@@ -738,13 +746,15 @@
       "backend": "blip3d",
       "framing": "isolated architectural scale model of a single building on a thin sand-colored pad, whole building in frame, elevated three-quarter view of the front and one side, plain flat mid-grey background, soft even studio light, realistic detailed materials, crisp architectural detail",
       "prompt": "a tall Old Florida cracker-style beach house raised on wooden pilings, weathered cedar shingle siding, wide screened porches on two levels, steep galvanized metal hip roof, outdoor wooden staircase, pale blue shutters",
-      "faces": 30000,
+      "faces": 200000,
       "fit": {
         "axis": "height",
         "m": 12.0
       },
       "license": "CC BY-NC 4.0 (BLIP-3D weikaih/BLIP-3D weights; non-commercial only)",
-      "tex": 2048
+      "tex": 2048,
+      "yaw": 180.0,
+      "decimate": false
     }
   ],
   "procedural": [
