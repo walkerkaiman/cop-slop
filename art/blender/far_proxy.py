@@ -56,14 +56,22 @@ for o in objs:
         print(f"FAR_PROXY dropped {len(drop)} faces in islands < {min_island}", flush=True)
     bm.to_mesh(o.data)
     bm.free()
-total = sum(cs.tri_count(o) for o in objs)
-for o in objs:
-    mod = o.modifiers.new("far", "DECIMATE")
-    mod.decimate_type = "COLLAPSE"
-    mod.ratio = min(1.0, target / max(total, 1))
-    mod.use_collapse_triangulate = True
+# collapse in passes: one ratio pass stalls on these meshes (topology checks
+# reject most collapses late in a pass); re-running from the result digs on
+for _pass in range(6):
+    total = sum(cs.tri_count(o) for o in objs)
+    if total <= target * 1.05:
+        break
+    for o in objs:
+        mod = o.modifiers.new("far", "DECIMATE")
+        mod.decimate_type = "COLLAPSE"
+        mod.ratio = min(1.0, target / max(total, 1))
+        mod.use_collapse_triangulate = True
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    print(f"FAR_PROXY pass {_pass}: {total} -> {sum(cs.tri_count(o) for o in objs)}", flush=True)
 bpy.context.view_layer.update()
-cs.export_glb(dst, objs)  # export_apply bakes the modifier
+cs.export_glb(dst, objs)
 deg = bpy.context.evaluated_depsgraph_get()
 out = sum(len(o.evaluated_get(deg).data.loop_triangles) for o in objs)
 print(f"FAR_PROXY {out}", flush=True)

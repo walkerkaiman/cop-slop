@@ -430,6 +430,7 @@ func _build_buildings(buildings: Array) -> void:
 	var occ := OccluderInstance3D.new()
 	occ.name = "CityOccluders"
 	var occ_tris := PackedVector3Array()
+	var occ_idx := PackedInt32Array()
 	var occ_budget := 1500
 	var occ_sorted: Array = model_rings.values()
 	occ_sorted.sort_custom(func(a, b): return float(a["score"]) > float(b["score"]))
@@ -456,18 +457,12 @@ func _build_buildings(buildings: Array) -> void:
 		var cz: float = float(m["cz"])
 		var base: float = float(buildings[k]["base"])
 		var hgt: float = float(m["h"])
-		# occluder: cars hide behind the big buildings (score-ranked)
+		# occluder: an indexed box (4 walls + roof) INSIDE the placed model's
+		# real footprint/height — porches, eaves and awnings stick out past it
+		# and open ground floors (manifest "occluder": {"y0": frac}, e.g. the
+		# stilt house) start above the gap, so nothing visible gets culled
 		if occ_keys.has(k):
-			var hw: float = w * 0.45
-			var hl: float = l * 0.45
-			var y0: float = base
-			var y1: float = base + hgt * 0.95
-			# two X-facing quads (the street-facing faces) per box: enough
-			# geometry for the solver, tiny node cost
-			for sx: float in [-1.0, 1.0]:
-				var x: float = cx + sx * hw
-				occ_tris.append(Vector3(x, y0, cz - hl)); occ_tris.append(Vector3(x, y0, cz + hl)); occ_tris.append(Vector3(x, y1, cz + hl))
-				occ_tris.append(Vector3(x, y0, cz - hl)); occ_tris.append(Vector3(x, y1, cz + hl)); occ_tris.append(Vector3(x, y1, cz - hl))
+			_occluder_box(occ_tris, occ_idx, m, base)
 		if bool(m["hero"]):
 			var inst: Node3D = ModelLibScript.attach(self, String(m["id"]))
 			if inst == null:
@@ -543,11 +538,51 @@ func _build_buildings(buildings: Array) -> void:
 		mm_sum += (mm_groups[gkey]["xf"] as Array).size()
 	if OS.has_environment("COPSLOP_DEBUG"):
 		print("[bldg] individuals=%d tierB groups=%d instances=%d occluders=%d" % [heroes_placed, mm_groups.size(), mm_sum, occ_keys.size()])
-	if occ_tris.size() >= 300 * 6:
+	if not occ_idx.is_empty():
+		# ArrayOccluder3D needs BOTH arrays — vertices alone = zero triangles
+		# (the pre-2026-12-11 occluder culled nothing)
 		var arr_occ := ArrayOccluder3D.new()
-		arr_occ.vertices = occ_tris  # typed PackedVector3Array: 12 verts/box
+		arr_occ.set_arrays(occ_tris, occ_idx)
 		occ.occluder = arr_occ
 		add_child(occ)
+
+## Occluder walls must sit INSIDE what is drawn or the culler hides things
+## you can see (through porches, over sloped roofs, past fenced yards). The 30A
+## GLBs include their whole lot, so the box comes from the mesh-measured core
+## in the manifest ("occluder", art/gen/occluder_hint.py, model-local metres);
+## models without one fall back to an inset, eave-height share of the size.
+const OCC_INSET := 0.5
+const OCC_TOP := 0.6
+const _BOX_FACES := [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7]]
+
+func _occluder_box(verts: PackedVector3Array, idx: PackedInt32Array, m: Dictionary, base: float) -> void:
+	var e: Dictionary = ModelLibScript.entry(String(m["id"]))
+	var size: Array = e.get("size", [])
+	if size.size() < 3:
+		return
+	var s: float = float(m["sxz"])
+	var sy: float = float(m["sy"])
+	var box: Dictionary = e.get("occluder", {})
+	if box.is_empty():
+		var hx: float = float(size[0]) * 0.5 * OCC_INSET
+		var hz: float = float(size[2]) * 0.5 * OCC_INSET
+		box = {"x0": -hx, "x1": hx, "z0": -hz, "z1": hz, "y0": 0.0, "y1": float(size[1]) * OCC_TOP}
+	var y0: float = base + float(box["y0"]) * sy
+	var y1: float = base + float(box["y1"]) * sy
+	if y1 - y0 < 1.0:
+		return
+	var b := Basis(Vector3.UP, deg_to_rad(float(m["rot"])))
+	var c := Vector3(float(m["cx"]), 0.0, float(m["cz"]))
+	var x0: float = float(box["x0"]) * s
+	var x1: float = float(box["x1"]) * s
+	var z0: float = float(box["z0"]) * s
+	var z1: float = float(box["z1"]) * s
+	var v0 := verts.size()
+	for y: float in [y0, y1]:
+		for corner: Vector2 in [Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z1)]:
+			verts.append(c + b * Vector3(corner.x, 0.0, corner.y) + Vector3(0.0, y, 0.0))
+	for f: Array in _BOX_FACES:
+		idx.append_array(PackedInt32Array([v0 + f[0], v0 + f[1], v0 + f[2], v0 + f[0], v0 + f[2], v0 + f[3]]))
 
 ## Merged single-surface mesh for a building type (cached) — MultiMesh needs
 ## one Mesh; the GLB scenes carry several child MeshInstances.
@@ -598,9 +633,12 @@ func _set_range(root: Node, begin: float, end: float, shadow: bool) -> void:
 
 func _attach_far(inst: Node3D, id: String) -> void:
 	if OS.has_environment("COPSLOP_NO_FAR_LOD"):  # A/B probe switch
+		_set_range(inst, 0.0, ArtScript.draw_dist(), true)
 		return
 	var far := _far_scene(id, "far")
+	var draw := ArtScript.draw_dist()
 	if far == null:
+		_set_range(inst, 0.0, draw, true)  # no proxies: just the draw distance
 		return
 	var far2 := _far_scene(id, "far2")
 	# near: the full master draws colour only; its shadow comes from a
@@ -617,12 +655,12 @@ func _attach_far(inst: Node3D, id: String) -> void:
 	var f1: Node3D = far.instantiate()
 	f1.name = "far_lod"
 	inst.add_child(f1)
-	_set_range(f1, FAR_LOD_M, FAR2_LOD_M if far2 != null else 0.0, true)
+	_set_range(f1, FAR_LOD_M, FAR2_LOD_M if far2 != null else draw, true)
 	if far2 != null:
 		var f2: Node3D = far2.instantiate()
 		f2.name = "far2_lod"
 		inst.add_child(f2)
-		_set_range(f2, FAR2_LOD_M, 0.0, false)
+		_set_range(f2, FAR2_LOD_M, draw, false)
 
 func _type_mesh(id: String) -> ArrayMesh:
 	if _type_mesh_cache.has(id):
@@ -1131,6 +1169,7 @@ func _scatter_rooftops(buildings: Array, skip: Dictionary) -> void:
 ## this pass — they are pure visual fill. Total instances kept well under ~250;
 ## shared preloaded scenes are instantiated repeatedly.
 var _prop_preloads: Dictionary = {}
+const PROP_DRAW_M := 250.0
 
 func _prop_scene(id: String) -> PackedScene:
 	if not _prop_preloads.has(id):
@@ -1147,6 +1186,8 @@ func _spawn_prop(id: String, pos: Vector3) -> bool:
 	add_child(m)
 	m.set_meta("model_id", id)
 	m.global_position = pos
+	# street furniture is a few px past PROP_DRAW_M: stop drawing it there
+	_set_range(m, 0.0, minf(PROP_DRAW_M, ArtScript.draw_dist()), true)
 	return true
 
 func _scatter_props(roads: Array, buildings: Array) -> void:

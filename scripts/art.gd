@@ -20,6 +20,16 @@ const SUN := {
 		"ambient": 0.9, "fog": Color(0.86, 0.6, 0.48), "exposure": 1.0},
 }
 const SHADOW_REACH_M := 240.0   # far enough that the street ahead is shadowed at chase speed
+# Draw distance: city buildings stop drawing here (city_loader visibility
+# ranges). The haze is floored so only FOG_LEFT_AT_DRAW of a building's own
+# colour survives at the cutoff -- they dissolve into the horizon instead of
+# popping. COPSLOP_DRAW_DIST=<m> overrides (perf probes / tuning by eye).
+const DRAW_DIST_M := 420.0
+const FOG_LEFT_AT_DRAW := 0.3
+
+static func draw_dist() -> float:
+	var v := OS.get_environment("COPSLOP_DRAW_DIST")
+	return float(v) if v.is_valid_float() and float(v) > 50.0 else DRAW_DIST_M
 
 static func scan_material(name: String, tile_m: float, tint := Color(1, 1, 1)) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -223,7 +233,8 @@ static func build_environment(parent: Node, tuning: Resource) -> void:
 	# humid horizon: distance takes the sky's own colour, brighter toward the sun
 	env.fog_enabled = true
 	env.fog_light_color = s.fog
-	env.fog_density = float(tuning.fog_density)
+	# exponential fog: transmittance at d = exp(-density * d)
+	env.fog_density = maxf(float(tuning.fog_density), -log(FOG_LEFT_AT_DRAW) / draw_dist())
 	env.fog_aerial_perspective = 0.9
 	env.fog_sky_affect = 0.0  # otherwise exponential fog paints over the whole sky
 	env.fog_sun_scatter = 0.3

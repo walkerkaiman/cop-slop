@@ -2144,7 +2144,15 @@
    "far": "building/seaside_cottage_far.glb",
    "far_tris": 24999,
    "far2": "building/seaside_cottage_far2.glb",
-   "far2_tris": 11534
+   "far2_tris": 11534,
+   "occluder": {
+    "x0": -3.771,
+    "x1": 3.771,
+    "z0": -1.802,
+    "z1": 3.605,
+    "y0": 0.0,
+    "y1": 5.701
+   }
   },
   "building_rosemary_townhouse": {
    "group": "building",
@@ -2168,7 +2176,15 @@
    "far": "building/rosemary_townhouse_far.glb",
    "far_tris": 24998,
    "far2": "building/rosemary_townhouse_far2.glb",
-   "far2_tris": 15490
+   "far2_tris": 15490,
+   "occluder": {
+    "x0": -7.707,
+    "x1": 8.408,
+    "z0": -7.152,
+    "z1": 6.502,
+    "y0": 0.0,
+    "y1": 8.966
+   }
   },
   "building_alys_villa": {
    "group": "building",
@@ -2192,7 +2208,15 @@
    "far": "building/alys_villa_far.glb",
    "far_tris": 24999,
    "far2": "building/alys_villa_far2.glb",
-   "far2_tris": 14103
+   "far2_tris": 14103,
+   "occluder": {
+    "x0": -5.18,
+    "x1": 5.18,
+    "z0": -1.314,
+    "z1": 7.884,
+    "y0": 0.0,
+    "y1": 5.006
+   }
   },
   "building_beach_bar_shack": {
    "group": "building",
@@ -2216,7 +2240,15 @@
    "far": "building/beach_bar_shack_far.glb",
    "far_tris": 25000,
    "far2": "building/beach_bar_shack_far2.glb",
-   "far2_tris": 15357
+   "far2_tris": 15357,
+   "occluder": {
+    "x0": -3.494,
+    "x1": 3.812,
+    "z0": -3.486,
+    "z1": 6.1,
+    "y0": 0.0,
+    "y1": 3.662
+   }
   },
   "building_stilt_beach_house": {
    "group": "building",
@@ -2240,7 +2272,15 @@
    "far": "building/stilt_beach_house_far.glb",
    "far_tris": 54998,
    "far2": "building/stilt_beach_house_far2.glb",
-   "far2_tris": 32005
+   "far2_tris": 32005,
+   "occluder": {
+    "x0": -4.958,
+    "x1": 4.958,
+    "z0": -6.563,
+    "z1": 5.251,
+    "y0": 0.0,
+    "y1": 7.454
+   }
   }
  }
 }
