@@ -136,12 +136,30 @@ def gen(args):
                 [round(lx0 + side, 1), round(lz0 + side, 1)], [round(lx0, 1), round(lz0 + side, 1)]]
         buildings.append({"ring": ring, "base": 0.0, "height": h, "yaw": yaw})
 
+    # lot sizes from the real building set when a manifest pool is given:
+    # draw a type by its "weight", size the lot so that type fills
+    # --lot-fill of it (same rule as city_loader LOT_FILL) + a little slack
+    pool = []
+    if args.pool and os.path.exists(args.manifest):
+        with open(args.manifest) as f:
+            for v in json.load(f)["assets"].values():
+                if v.get("pool") == args.pool and v.get("size"):
+                    pool.append((max(v["size"][0], v["size"][2]), float(v.get("weight", 1.0))))
+    if pool:
+        print(f"[gen] lots sized from pool '{args.pool}': {len(pool)} types")
+
+    def lot_side():
+        if not pool:
+            return rng.uniform(lot_lo, lot_hi)
+        side = rng.choices([p[0] for p in pool], [p[1] for p in pool])[0]
+        return side / args.lot_fill * rng.uniform(1.0, 1.1)
+
     def row(a0, a1, place):
         """Pack lots along [a0, a1]; place(a, side) emits one. Returns the
         deepest side used (so the cross rows know where to start)."""
         a, deepest = a0, 0.0
         while True:
-            side = rng.uniform(lot_lo, lot_hi)
+            side = lot_side()
             if a + side > a1:
                 break
             if rng.random() > args.vacancy:
@@ -168,7 +186,7 @@ def gen(args):
             # interior courtyard lot
             ix0, ix1 = x0 + dw + gap_lo, x1 - de - gap_lo
             if ix1 - ix0 >= lot_lo and zb - za >= lot_lo:
-                side = min(rng.uniform(lot_lo, lot_hi), ix1 - ix0, zb - za)
+                side = min(lot_side(), ix1 - ix0, zb - za)
                 lot((ix0 + ix1 - side) / 2, (za + zb - side) / 2, side,
                     rng.choice((0, 90, 180, 270)))
 
@@ -206,13 +224,16 @@ if __name__ == "__main__":
     p.add_argument("--seed", type=int, default=7)
     # beach-town lots (see the buildings section): square lot side range,
     # curb setback, side-yard gap range, vacancy fraction, ring heights
-    p.add_argument("--lot-min", type=float, default=17.0)
-    p.add_argument("--lot-max", type=float, default=30.0)
-    p.add_argument("--setback", type=float, default=8.0)
-    p.add_argument("--gap-min", type=float, default=2.0)
-    p.add_argument("--gap-max", type=float, default=6.0)
+    p.add_argument("--lot-min", type=float, default=15.0)
+    p.add_argument("--lot-max", type=float, default=24.0)
+    p.add_argument("--setback", type=float, default=7.5)
+    p.add_argument("--gap-min", type=float, default=1.5)
+    p.add_argument("--gap-max", type=float, default=4.0)
     p.add_argument("--vacancy", type=float, default=0.08)
     p.add_argument("--h-min", type=float, default=6.0)
     p.add_argument("--h-max", type=float, default=14.0)
+    p.add_argument("--pool", default="30a", help="manifest building pool to size lots from ('' = uniform range)")
+    p.add_argument("--manifest", default="assets/models/manifest.json")
+    p.add_argument("--lot-fill", type=float, default=0.86, help="keep == city_loader LOT_FILL")
     a = p.parse_args()
     gen(a)

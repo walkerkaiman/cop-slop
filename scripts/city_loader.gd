@@ -12,7 +12,7 @@ const ModelLibScript := preload("res://scripts/model_lib.gd")
 ## real-scale placement: allowed uniform scale around the authored metres,
 ## and the share of the lot side the building should fill (rest = yard)
 const SCALE_BAND := Vector2(0.85, 1.15)
-const LOT_FILL := 0.78
+const LOT_FILL := 0.86
 
 var _bgrid := {}  # building bbox index: cell_key -> [AABB, ...] for palm scatter
 var _palm_scene: PackedScene   # shared preload for the palm glb scatter
@@ -243,7 +243,8 @@ func _build_buildings(buildings: Array) -> void:
 			_fits.append({"id": id, "fit_m": float((f as Dictionary)["m"]),
 				"hm": float(e.get("height_m", 0.0)),
 				"hx": float((e.get("size", [1.0, 1.0, 1.0]) as Array)[0]),
-				"hz": float((e.get("size", [1.0, 1.0, 1.0]) as Array)[2])})
+				"hz": float((e.get("size", [1.0, 1.0, 1.0]) as Array)[2]),
+				"weight": float(e.get("weight", 1.0))})
 	# ring w/l must be available for footprint-based fits
 	var ring_wl: Dictionary = {}  # classified idx -> [w, l]
 	var classed: Array = []
@@ -260,7 +261,11 @@ func _build_buildings(buildings: Array) -> void:
 		classed.append({"i": bi, "area": area, "h": h, "mn": mn, "mx": mx, "cx": (mn.x + mx.x) * 0.5, "cz": (mn.y + mx.y) * 0.5, "score": score,
 			"w": maxf(mx.x - mn.x, 0.5), "l": maxf(mx.y - mn.y, 0.5)})
 	classed.sort_custom(func(a, b): return a["score"] > b["score"])
-	const HERO_CAP := 380      # tier A: individual instances near spawn, shadows
+	const HERO_CAP := 1200     # tier A: individual instances (per-instance mesh LOD), shadows
+	# 2026-12-10: the 30A set ships undecimated ~190k-tri masters. A MultiMesh
+	# picks ONE LOD for its whole batch AABB (= nearest point -> LOD0), so tier-B
+	# buildings drew at full detail: 25M prims/frame. 1200 covers the whole synth
+	# city as individuals; only OSM-size cities (Tampa) still spill into tier B.
 	const TIER_B_CAP := 30400  # tier B: everything else -> MultiMesh per (type, 600 m cell)
 	var model_rings: Dictionary = {}  # ring index -> {id, cx, cz, mn, mx, h, hero, score, sxz, sy}
 	var used := 0
@@ -284,15 +289,22 @@ func _build_buildings(buildings: Array) -> void:
 			var s_raw: float = minf(w / maxf(float(f["hx"]), 0.1), l / maxf(float(f["hz"]), 0.1))
 			var s_want: float = s_raw * LOT_FILL
 			var s: float = clampf(s_want, SCALE_BAND.x, SCALE_BAND.y)
-			ranked.append({"id": f["id"], "s": s, "d": 10.0 * absf(log(maxf(s_want, 0.01)))})
+			ranked.append({"id": f["id"], "s": s, "want": s_want, "weight": f["weight"],
+				"d": 10.0 * absf(log(maxf(s_want, 0.01)))})
 		ranked.sort_custom(func(a, b): return a["d"] < b["d"])
+		# types that would need shrinking past SCALE_BAND to fit spill over
+		# the lot into the neighbours/street: drop them while any type fits
+		var fitting: Array = ranked.filter(func(r): return float(r["want"]) >= SCALE_BAND.x)
+		if not fitting.is_empty():
+			ranked = fitting
 		# weighted sample over the 8 nearest fits: peaked on the best fit but
 		# keeps the whole catalog in rotation for city variety
 		var pool: Array = ranked.slice(0, mini(8, ranked.size()))
 		var weights: PackedFloat64Array = PackedFloat64Array()
 		var wsum := 0.0
 		for r in pool:
-			var wgt := 1.0 / pow(1.0 + float(r["d"]), 3.0)
+			# fit peak x the type's manifest "weight" (rarer landmarks, e.g. the beach bar)
+			var wgt := float(r["weight"]) / pow(1.0 + float(r["d"]), 3.0)
 			weights.append(wgt)
 			wsum += wgt
 		var pick_r := rng.randf() * wsum
@@ -465,6 +477,7 @@ func _build_buildings(buildings: Array) -> void:
 			inst.scale = Vector3(float(m["sxz"]), float(m["sy"]), float(m["sxz"]))
 			inst.position = Vector3(cx, base, cz)
 			inst.rotation.y = deg_to_rad(float(m["rot"]))  # front faces the street
+			_attach_far(inst, String(m["id"]))
 			# art paint pass bakes real materials into the glbs -- only use the
 			# category stand-in when a model ships unpainted
 			if not _painted(inst):
@@ -549,10 +562,78 @@ static func _painted(inst: Node3D) -> bool:
 			return true
 	return false
 
+## Distance proxy (manifest "far", art/gen/far_lod + blender/far_proxy.py)
+## for undecimated masters: their UVs are too fragmented for Godot's import
+## LODs to drop below ~40k tris, so each hero building carries a ~25k proxy
+## child shown only past FAR_LOD_M. Hard switch (no fade): fading draws in the
+## transparent pass, which the dashcam post quad never shows.
+const FAR_LOD_M := 80.0    # master -> "far" proxy (~25k)
+const FAR2_LOD_M := 150.0  # "far" -> "far2" proxy (~11-15k): ~50 px tall here
+var _far_cache := {}
+
+func _far_scene(id: String, tier: String = "far") -> PackedScene:
+	var ck := id + "|" + tier
+	if _far_cache.has(ck):
+		return _far_cache[ck]
+	var ps: PackedScene = null
+	var rel := String(ModelLibScript.entry(id).get(tier, ""))
+	if rel != "":
+		var r := ResourceLoader.load("res://assets/models/" + rel)
+		if r is PackedScene:
+			ps = r
+	_far_cache[ck] = ps
+	return ps
+
+func _set_range(root: Node, begin: float, end: float, shadow: bool) -> void:
+	for g in root.find_children("*", "GeometryInstance3D", true, false):
+		var gi := g as GeometryInstance3D
+		gi.visibility_range_begin = begin
+		gi.visibility_range_begin_margin = 4.0 if begin > 0.0 else 0.0
+		gi.visibility_range_end = end
+		gi.visibility_range_end_margin = 4.0 if end > 0.0 else 0.0
+		# past 80 m a building's shadow is a few pixels of the far cascades,
+		# but every cascade re-draws each caster — proxies don't cast
+		if not shadow:
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _attach_far(inst: Node3D, id: String) -> void:
+	if OS.has_environment("COPSLOP_NO_FAR_LOD"):  # A/B probe switch
+		return
+	var far := _far_scene(id, "far")
+	if far == null:
+		return
+	var far2 := _far_scene(id, "far2")
+	# near: the full master draws colour only; its shadow comes from a
+	# shadow-only copy of the 25k proxy (same silhouette, ~1/8 the tris in
+	# each of the 4 cascades)
+	_set_range(inst, 0.0, FAR_LOD_M, false)
+	var fs: Node3D = far.instantiate()
+	fs.name = "shadow_lod"
+	inst.add_child(fs)
+	_set_range(fs, 0.0, FAR_LOD_M, true)
+	for g in fs.find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	# mid: the proxy itself, still casting (art.gd SHADOW_REACH_M is 240 m)
+	var f1: Node3D = far.instantiate()
+	f1.name = "far_lod"
+	inst.add_child(f1)
+	_set_range(f1, FAR_LOD_M, FAR2_LOD_M if far2 != null else 0.0, true)
+	if far2 != null:
+		var f2: Node3D = far2.instantiate()
+		f2.name = "far2_lod"
+		inst.add_child(f2)
+		_set_range(f2, FAR2_LOD_M, 0.0, false)
+
 func _type_mesh(id: String) -> ArrayMesh:
 	if _type_mesh_cache.has(id):
 		return _type_mesh_cache[id]
-	var inst: Node3D = ModelLibScript.scene(id).instantiate()
+	# tier-B batches are the far-away bulk: build them from the proxy if any
+	var src: PackedScene = _far_scene(id, "far2")
+	if src == null:
+		src = _far_scene(id, "far")
+	if src == null:
+		src = ModelLibScript.scene(id)
+	var inst: Node3D = src.instantiate()
 	# fast path: one mesh node with no offset (Mesh Studio game copies) —
 	# share the imported mesh itself so tier-B keeps the importer's LODs
 	var mis: Array = inst.find_children("*", "MeshInstance3D", true, false)

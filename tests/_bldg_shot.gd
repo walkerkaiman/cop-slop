@@ -56,7 +56,9 @@ func _process(_d: float) -> bool:
 				d = "/tmp"
 			var path := "%s/bldg_shot_%d.png" % [d, _shot]
 			img.save_png(path)
-			print("BLDG_SHOT saved ", path)
+			print("BLDG_SHOT saved ", path, " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+				" draws=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+				" fps=", Performance.get_monitor(Performance.TIME_FPS))
 			_shot += 1
 	if _cam != null and _shot >= _views.size():
 		quit(0)
