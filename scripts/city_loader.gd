@@ -7,6 +7,12 @@ const ModelLibScript := preload("res://scripts/model_lib.gd")
 
 @export_dir var city_dir := "res://data/cities/tampa"
 @export var tuning: Resource
+## manifest "pool" tag of the building set placed on every ring
+@export var building_pool := "30a"
+## real-scale placement: allowed uniform scale around the authored metres,
+## and the share of the lot side the building should fill (rest = yard)
+const SCALE_BAND := Vector2(0.85, 1.15)
+const LOT_FILL := 0.78
 
 var _bgrid := {}  # building bbox index: cell_key -> [AABB, ...] for palm scatter
 var _palm_scene: PackedScene   # shared preload for the palm glb scatter
@@ -218,10 +224,14 @@ func _build_buildings(buildings: Array) -> void:
 	# (bungalow / gas_station / office_midrise), replacing the Kenney CityKit
 	# tiles (8470591) on every ring. Real-world-authored assets: fit by ring
 	# FOOTPRINT, keep the building's own proportions (no vertical stretch).
+	# 2026-12-10 (v2): the pool is DATA — every manifest building whose
+	# "pool" tag equals `building_pool` (default "30a": the Santa Rosa Beach
+	# set from art/gen/assets.json). New buildings join by tag, no code edit.
 	var bldr_entries: Dictionary = {}
-	for id in ["building_bungalow", "building_gas_station", "building_office_midrise"]:
-		if ModelLibScript.has(id):
-			bldr_entries[id] = ModelLibScript.entry(id)
+	for id in ModelLibScript.ids_by_prefix("building_"):
+		var be: Dictionary = ModelLibScript.entry(id)
+		if String(be.get("pool", "")) == building_pool:
+			bldr_entries[id] = be
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1337
 	var _fits: Array = []  # [ {id, fit_m, hm, hx, hz} ] from the building pool
@@ -260,20 +270,20 @@ func _build_buildings(buildings: Array) -> void:
 			break  # sorted desc: tiny sheds stay procedural
 		if _fits.is_empty():
 			break
-		# Real-world-authored buildings: uniform-scale by the ring FOOTPRINT
-		# and pick the type whose own height at that scale lands nearest the
-		# ring (height-class variety: bungalow/gas station for low rings,
-		# office mid-rise for tall ones). No vertical stretch — the assets
-		# keep their authored proportions.
+		# Real-world-authored buildings at REAL SCALE: each asset is authored
+		# in metres, so the fit `s` is clamped to a narrow band around 1.0
+		# (SCALE_BAND) — a 9 m cottage never balloons into a 40 m slab. The
+		# lot is building + yard: the wanted scale fills LOT_FILL of the lot
+		# side, and types whose real size lands nearest that win the lot
+		# (log distance, so too-big and too-small count the same).
 		var w: float = float(c["w"])
 		var l: float = float(c["l"])
-		var hgt: float = float(c["h"])
 		var ranked: Array = []
 		for f in _fits:
-			var s: float = minf(w / maxf(float(f["hx"]), 0.1), l / maxf(float(f["hz"]), 0.1))
-			var implied: float = s * float(f["hm"])
-			ranked.append({"id": f["id"], "s": s, "implied": implied,
-				"d": absf(implied - hgt)})
+			var s_raw: float = minf(w / maxf(float(f["hx"]), 0.1), l / maxf(float(f["hz"]), 0.1))
+			var s_want: float = s_raw * LOT_FILL
+			var s: float = clampf(s_want, SCALE_BAND.x, SCALE_BAND.y)
+			ranked.append({"id": f["id"], "s": s, "d": 10.0 * absf(log(maxf(s_want, 0.01)))})
 		ranked.sort_custom(func(a, b): return a["d"] < b["d"])
 		# weighted sample over the 8 nearest fits: peaked on the best fit but
 		# keeps the whole catalog in rotation for city variety
@@ -294,7 +304,8 @@ func _build_buildings(buildings: Array) -> void:
 		var p: Dictionary = pool[idx]
 		model_rings[int(c["i"])] = {"id": p["id"], "cx": c["cx"], "cz": c["cz"],
 			"mn": c["mn"], "mx": c["mx"], "h": c["h"], "hero": used < HERO_CAP,
-			"score": c["score"], "sxz": float(p["s"]), "sy": float(p["s"])}
+			"score": c["score"], "sxz": float(p["s"]), "sy": float(p["s"]),
+			"rot": _ring_yaw(buildings[int(c["i"])], int(c["i"]), used < HERO_CAP)}
 		_model_rings[int(c["i"])] = model_rings[int(c["i"])]
 		used += 1
 	var _mat_dbg_counts := [0, 0, 0]
@@ -511,6 +522,7 @@ func _build_buildings(buildings: Array) -> void:
 			# stage (uniform scale, no stretch); no per-instance AABB pass needed
 			inst.scale = Vector3(float(m["sxz"]), float(m["sy"]), float(m["sxz"]))
 			inst.position = Vector3(cx, base, cz)
+			inst.rotation.y = deg_to_rad(float(m["rot"]))  # front faces the street
 			# art paint pass bakes real materials into the glbs -- only use the
 			# category stand-in when a model ships unpainted
 			if not _painted(inst):
@@ -545,7 +557,7 @@ func _build_buildings(buildings: Array) -> void:
 				mm_groups[gkey] = {"id": String(m["id"]), "xf": [], "keys": [], "hsum": 0.0}
 			# orientation: 90-degree steps (seeded off the ring index), keep
 			# the footprint within the ring bbox by using min-side scale
-			var rot_y := float(90 * ((int(k) * 7) % 4))
+			var rot_y := float(m["rot"])
 			# scale fitted at pick time (footprint-uniform, uniform scale)
 			var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(rot_y)).scaled(Vector3(float(m["sxz"]), float(m["sy"]), float(m["sxz"]))),
 				Vector3(cx, base, cz))
@@ -570,7 +582,11 @@ func _build_buildings(buildings: Array) -> void:
 		mmi.set_meta("model_id", g["id"])
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var avg_h: float = float(g["hsum"]) / float(n)
-		mmi.material_override = mats[0] if avg_h < 4.5 else (mats[1] if avg_h < 25.0 else mats[2])
+		# stand-in material ONLY for unpainted type meshes — an override here
+		# used to paint over every tier-B building's baked PBR textures
+		var tm: ArrayMesh = mm.mesh
+		if tm.get_surface_count() == 0 or tm.surface_get_material(0) == null:
+			mmi.material_override = mats[0] if avg_h < 4.5 else (mats[1] if avg_h < 25.0 else mats[2])
 		add_child(mmi)
 		# remember WHERE each of these buildings lives in the batch, so a strike
 		# can blank its instance and carry the mesh away (wreck_claim_visual)
@@ -610,6 +626,15 @@ func _type_mesh(id: String) -> ArrayMesh:
 	if _type_mesh_cache.has(id):
 		return _type_mesh_cache[id]
 	var inst: Node3D = ModelLibScript.scene(id).instantiate()
+	# fast path: one mesh node with no offset (Mesh Studio game copies) —
+	# share the imported mesh itself so tier-B keeps the importer's LODs
+	var mis: Array = inst.find_children("*", "MeshInstance3D", true, false)
+	if mis.size() == 1 and _relative_xform(inst, mis[0]).is_equal_approx(Transform3D.IDENTITY) \
+			and (mis[0] as MeshInstance3D).mesh is ArrayMesh:
+		var shared: ArrayMesh = (mis[0] as MeshInstance3D).mesh
+		_type_mesh_cache[id] = shared
+		inst.free()
+		return shared
 	# merge per MATERIAL — kit buildings carry several (walls, roof, glass)
 	# and flattening them to one surface wouldlose the look
 	var by_mat: Dictionary = {}  # material -> SurfaceTool
@@ -840,18 +865,27 @@ static func _tag_road_colliders(host: Node) -> void:
 			c.set_meta("road", true)
 
 
+## Placement yaw (degrees, 90-degree steps) for ring k: the city data's
+## optional per-ring "yaw" (gen_city faces each lot's front at its street),
+## else the legacy default — heroes unrotated, tier-B seeded off the index.
+static func _ring_yaw(b: Dictionary, k: int, hero: bool) -> float:
+	if b.has("yaw"):
+		return float(b["yaw"])
+	return 0.0 if hero else float(90 * ((k * 7) % 4))
+
+
 func _model_world_box(m: Dictionary, k: int, base: float) -> AABB:
 	var local: AABB = _measure_tile(String(m["id"]))
 	var sxz := float(m["sxz"])
 	var sy := float(m["sy"])
 	var lo := Vector3(local.position.x * sxz, local.position.y * sy, local.position.z * sxz)
 	var hi := Vector3(local.end.x * sxz, local.end.y * sy, local.end.z * sxz)
-	if not bool(m["hero"]):
-		# tierB rotates in 90-degree steps about Y: the box stays
+	if true:
+		# placements rotate in 90-degree steps about Y (m.rot): the box stays
 		# axis-aligned, but which XZ corner is which changes — min/max the
 		# four rotated corners instead of hand-mapping signs
-		var rot := float(90 * ((k * 7) % 4))
-		if rot > 0.0:
+		var rot := float(m.get("rot", 0.0))
+		if rot != 0.0:
 			var r := Basis(Vector3.UP, deg_to_rad(rot))
 			var pts := [
 				r * Vector3(lo.x, 0.0, lo.z),

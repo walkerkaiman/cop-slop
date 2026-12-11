@@ -118,46 +118,59 @@ def gen(args):
                               [round((ax + bx) / 2, 2), 0.06, round((az + bz) / 2, 2)],
                               [round(bx, 2), 0.06, round(bz, 2)]]})
 
-    # buildings: per block, subdivide into 2-6 lots with tight setbacks
-    # (dense-city feel: big footprints, minimal gaps)
+    # buildings: beach-town FRONTAGE lots (30A layout). Each block gets a row
+    # of square lots along all four street edges (setback from the curb, side
+    # yards between neighbours) plus one interior lot when the courtyard is
+    # big enough. Lots are sized to real houses/shops (--lot-min/--lot-max):
+    # the loader places real-scale buildings (scale ~1.0) centred in the lot,
+    # so the lot is the building + its yard, never a 45 m slab.
     buildings = []
+    lot_lo, lot_hi = args.lot_min, args.lot_max
+    setback, gap_lo, gap_hi = args.setback, args.gap_min, args.gap_max
+
+    def lot(lx0, lz0, side, yaw):
+        # yaw (deg): turns the model's -Z front toward this lot's street —
+        # north row 0, south 180, west 90, east 270 (loader reads "yaw")
+        h = round(rng.uniform(args.h_min, args.h_max), 1)
+        ring = [[round(lx0, 1), round(lz0, 1)], [round(lx0 + side, 1), round(lz0, 1)],
+                [round(lx0 + side, 1), round(lz0 + side, 1)], [round(lx0, 1), round(lz0 + side, 1)]]
+        buildings.append({"ring": ring, "base": 0.0, "height": h, "yaw": yaw})
+
+    def row(a0, a1, place):
+        """Pack lots along [a0, a1]; place(a, side) emits one. Returns the
+        deepest side used (so the cross rows know where to start)."""
+        a, deepest = a0, 0.0
+        while True:
+            side = rng.uniform(lot_lo, lot_hi)
+            if a + side > a1:
+                break
+            if rng.random() > args.vacancy:
+                place(a, side)
+                deepest = max(deepest, side)
+            a += side + rng.uniform(gap_lo, gap_hi)
+        return deepest
+
     for i in range(n - 1):
         for j in range(n - 1):
-            x0, x1 = j * av + 6.0, (j + 1) * av - 6.0
-            z0, z1 = i * st + 6.0, (i + 1) * st - 6.0
-            if x1 - x0 < 8 or z1 - z0 < 8:
+            x0, x1 = j * av + setback, (j + 1) * av - setback
+            z0, z1 = i * st + setback, (i + 1) * st - setback
+            if x1 - x0 < lot_lo or z1 - z0 < lot_lo:
                 continue
             if rng.random() < 0.03:
-                continue  # rare empty lot / park
-            # downtown falloff: height by distance from center
-            dcx = (x0 + x1) / 2 - W / 2
-            dcz = (z0 + z1) / 2 - H / 2
-            dc = math.hypot(dcx, dcz) / max(W, H, 1.0)
-            lots = rng.randint(2, 6)
-            for _ in range(lots):
-                # SQUARE footprints: kit GLBs scale uniformly (sxz fits the
-                # narrow axis), so any rectangular ring leaves an invisible
-                # collision apron past the visible model. Square rings =>
-                # collision == visible model exactly. Cap side at 45 m so
-                # blocks keep drivable gaps between buildings.
-                side = rng.uniform(14.0, min(45.0, x1 - x0, z1 - z0))
-                lx0 = x0 + rng.uniform(1.0, max(1.0, x1 - x0 - side - 1.0))
-                lz0 = z0 + rng.uniform(1.0, max(1.0, z1 - z0 - side - 1.0))
-                lx1 = lx0 + side
-                lz1 = lz0 + side
-                if lx1 - lx0 < 6 or lz1 - lz0 < 6:
-                    continue
-                # kit tiles are cube-ish (footprint 2x2u, height 1.0-1.7u) and
-                # the loader scales them UNIFORMLY to the footprint: the
-                # visible model height is side * (hm/2) ~ 0.5-0.85 x side, and
-                # the collision extrusion uses the ring height verbatim. Emit
-                # heights in that same ratio band so model == collider (no
-                # invisible collar above the roofline).
-                ratio = rng.uniform(0.5, 0.85)
-                h = round(side * ratio, 1)
-                ring = [[round(lx0, 1), round(lz0, 1)], [round(lx1, 1), round(lz0, 1)],
-                        [round(lx1, 1), round(lz1, 1)], [round(lx0, 1), round(lz1, 1)]]
-                buildings.append({"ring": ring, "base": 0.0, "height": h})
+                continue  # rare empty block / park
+            # north + south rows span the full block width
+            dn = row(x0, x1, lambda a, s: lot(a, z0, s, 0))
+            ds = row(x0, x1, lambda a, s: lot(a, z1 - s, s, 180))
+            # east + west rows fill between them
+            za, zb = z0 + max(dn, ds) + gap_lo, z1 - max(dn, ds) - gap_lo
+            dw = row(za, zb, lambda a, s: lot(x0, a, s, 90))
+            de = row(za, zb, lambda a, s: lot(x1 - s, a, s, 270))
+            # interior courtyard lot
+            ix0, ix1 = x0 + dw + gap_lo, x1 - de - gap_lo
+            if ix1 - ix0 >= lot_lo and zb - za >= lot_lo:
+                side = min(rng.uniform(lot_lo, lot_hi), ix1 - ix0, zb - za)
+                lot((ix0 + ix1 - side) / 2, (za + zb - side) / 2, side,
+                    rng.choice((0, 90, 180, 270)))
 
     stats = {
         "ways_highway": len(roads), "roads_out": len(roads),
@@ -191,5 +204,15 @@ if __name__ == "__main__":
     p.add_argument("--street", type=float, default=80.0)
     p.add_argument("--avenue", type=float, default=100.0)
     p.add_argument("--seed", type=int, default=7)
+    # beach-town lots (see the buildings section): square lot side range,
+    # curb setback, side-yard gap range, vacancy fraction, ring heights
+    p.add_argument("--lot-min", type=float, default=18.0)
+    p.add_argument("--lot-max", type=float, default=26.0)
+    p.add_argument("--setback", type=float, default=8.0)
+    p.add_argument("--gap-min", type=float, default=2.0)
+    p.add_argument("--gap-max", type=float, default=6.0)
+    p.add_argument("--vacancy", type=float, default=0.08)
+    p.add_argument("--h-min", type=float, default=6.0)
+    p.add_argument("--h-max", type=float, default=14.0)
     a = p.parse_args()
     gen(a)

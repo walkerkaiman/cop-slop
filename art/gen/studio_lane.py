@@ -18,6 +18,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import shutil
@@ -71,10 +72,12 @@ def concept(a: dict) -> None:
         shutil.rmtree(cdir)
     cdir.mkdir(parents=True)
     for i, v in enumerate(res.get("variants", [])):
-        src = Path(v["image_path"])
-        if src.is_file():
-            shutil.copyfile(src, cdir / f"v{i}.png")
-    (d / "intake.json").write_text(json.dumps(res, indent=1, default=str))
+        # the public response carries the render inline (no server paths)
+        if v.get("image_b64"):
+            (cdir / f"v{i}.png").write_bytes(base64.b64decode(v["image_b64"]))
+    slim = {**res, "variants": [{k: val for k, val in v.items() if k != "image_b64"}
+                                for v in res.get("variants", [])]}
+    (d / "intake.json").write_text(json.dumps(slim, indent=1, default=str))
     print(f"CONCEPT {a['id']} intake={res['intake_id']} "
           f"variants={len(res.get('variants', []))} {time.time() - t:.0f}s", flush=True)
 
