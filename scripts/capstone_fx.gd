@@ -34,17 +34,48 @@ static func puff_tex() -> Texture2D:
 	return _puff
 
 ## Camera-facing particle sprite material (vertex colour = per-particle tint).
-static func sprite_mat(color: Color, additive: bool = false) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if additive else BaseMaterial3D.BLEND_MODE_MIX
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.vertex_color_use_as_albedo = true
-	m.albedo_texture = puff_tex()
-	m.albedo_color = color
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return m
+## Own billboard shader: StandardMaterial3D's BILLBOARD_PARTICLES did not carry
+## the particle TRANSFORM scale through for the custom helix programs (4 m
+## puffs rendered as 1 m dots), so the sprite is expanded here from the
+## instance matrix's own column lengths, rotated by INSTANCE_CUSTOM.x.
+static var _sprite_shader: Shader = null
+static func sprite_mat(color: Color, additive: bool = false) -> ShaderMaterial:
+	if _sprite_shader == null:
+		_sprite_shader = Shader.new()
+		_sprite_shader.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, BLEND_MODE;
+uniform sampler2D tex : source_color, filter_linear, hint_default_white;
+uniform vec4 tint : source_color = vec4(1.0);
+void vertex() {
+	float sx = length(MODEL_MATRIX[0].xyz);
+	float sy = length(MODEL_MATRIX[1].xyz);
+	float r = INSTANCE_CUSTOM.x;
+	vec2 v = VERTEX.xy * vec2(sx, sy);
+	v = vec2(v.x * cos(r) - v.y * sin(r), v.x * sin(r) + v.y * cos(r));
+	vec4 c = VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0);
+	POSITION = PROJECTION_MATRIX * (c + vec4(v, 0.0, 0.0));
+}
+void fragment() {
+	vec4 t = texture(tex, UV);
+	ALBEDO = t.rgb * COLOR.rgb * tint.rgb;
+	// sprites thin out right at the lens: driving THROUGH a dust cloud must
+	// not white the screen out
+	ALPHA = t.a * COLOR.a * tint.a * smoothstep(1.5, 7.0, length(VERTEX));
+}
+""".replace("BLEND_MODE", "blend_mix")
+	var sm := ShaderMaterial.new()
+	sm.shader = _sprite_shader if not additive else _additive_sprite()
+	sm.set_shader_parameter("tex", puff_tex())
+	sm.set_shader_parameter("tint", color)
+	return sm
+
+static var _sprite_add_shader: Shader = null
+static func _additive_sprite() -> Shader:
+	if _sprite_add_shader == null:
+		_sprite_add_shader = Shader.new()
+		_sprite_add_shader.code = _sprite_shader.code.replace("blend_mix", "blend_add")
+	return _sprite_add_shader
 
 static func _quad(size: float, mat: Material) -> QuadMesh:
 	var q := QuadMesh.new()
@@ -107,19 +138,19 @@ static func dust_burst(parent: Node, pos: Vector3, size: Vector3, color: Color,
 	pm.direction = Vector3.UP
 	pm.spread = 80.0
 	pm.initial_velocity_min = 2.0
-	pm.initial_velocity_max = 9.0
-	pm.gravity = Vector3(0.0, -0.6, 0.0)
+	pm.initial_velocity_max = 7.0
+	pm.gravity = Vector3(0.0, -0.4, 0.0)
 	pm.damping_min = 2.0
 	pm.damping_max = 4.0
 	pm.angle_min = -180.0
 	pm.angle_max = 180.0
-	var s0 := clampf(maxf(size.x, size.z) * 0.22, 2.5, 7.0)
+	var s0 := clampf(maxf(size.x, size.z) * 0.18, 2.0, 5.0)
 	pm.scale_min = s0
 	pm.scale_max = s0 * 1.9
 	pm.scale_curve = _curve_tex([Vector2(0.0, 0.35), Vector2(0.4, 1.0), Vector2(1.0, 1.6)], 2.0)
 	pm.color = color
-	pm.color_ramp = _ramp([[0.0, Color(1, 1, 1, 0.0)], [0.08, Color(1, 1, 1, 0.85)],
-		[0.55, Color(0.92, 0.92, 0.92, 0.55)], [1.0, Color(0.85, 0.85, 0.85, 0.0)]])
+	pm.color_ramp = _ramp([[0.0, Color(1, 1, 1, 0.0)], [0.06, Color(1, 1, 1, 0.6)],
+		[0.5, Color(0.92, 0.92, 0.92, 0.35)], [1.0, Color(0.85, 0.85, 0.85, 0.0)]])
 	p.process_material = pm
 	p.draw_pass_1 = _quad(1.0, sprite_mat(Color.WHITE))
 	p.visibility_aabb = AABB(-size - Vector3(15, 5, 15), size * 2.0 + Vector3(30, 40, 30))
@@ -147,10 +178,10 @@ static func spark_burst(parent: Node, pos: Vector3, dir: Vector3, color: Color,
 	pm.initial_velocity_min = speed * 0.4
 	pm.initial_velocity_max = speed
 	pm.gravity = Vector3(0.0, -16.0, 0.0)
-	pm.angular_velocity_min = -720.0
-	pm.angular_velocity_max = 720.0
+	# streaks, not confetti: thin rods aligned to their own velocity
+	pm.particle_flag_align_y = true
 	pm.scale_min = 0.6
-	pm.scale_max = 1.4
+	pm.scale_max = 1.3
 	pm.scale_curve = _curve_tex([Vector2(0.0, 1.0), Vector2(1.0, 0.0)])
 	p.process_material = pm
 	var m := StandardMaterial3D.new()
@@ -159,7 +190,10 @@ static func spark_burst(parent: Node, pos: Vector3, dir: Vector3, color: Color,
 	m.emission_enabled = true
 	m.emission = color
 	m.emission_energy_multiplier = 4.0
-	p.draw_pass_1 = _box(size, m)
+	var rod := BoxMesh.new()
+	rod.size = Vector3(size * 0.35, size * 3.0, size * 0.35)
+	rod.material = m
+	p.draw_pass_1 = rod
 	p.visibility_aabb = AABB(Vector3(-20, -10, -20), Vector3(40, 30, 40))
 	parent.add_child(p)
 	p.global_position = pos
@@ -182,13 +216,14 @@ static func flash(parent: Node, pos: Vector3, color: Color, energy: float = 8.0,
 	tw.tween_callback(l.queue_free)
 	return l
 
-## Two-metre-wide line of flames along the road (the 88 mph fire tracks).
-## `dir` = travel direction; the strip runs `length` m BEHIND `pos`.
+## Line of flames along the road (the 88 mph fire tracks). `dir` = travel
+## direction; the strip runs from a few metres behind `pos` to `length` ahead —
+## under the climb-out, where the chase camera is looking.
 static func fire_trail(parent: Node, pos: Vector3, dir: Vector3, length: float = 14.0,
 		burn: float = 1.8) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.name = "FireTrail"
-	p.amount = 140
+	p.amount = int(clampf(length * 11.0, 120.0, 420.0))
 	p.lifetime = 0.7
 	p.local_coords = false
 	var pm := ParticleProcessMaterial.new()
@@ -199,11 +234,11 @@ static func fire_trail(parent: Node, pos: Vector3, dir: Vector3, length: float =
 	pm.initial_velocity_min = 1.0
 	pm.initial_velocity_max = 2.8
 	pm.gravity = Vector3(0.0, 1.5, 0.0)
-	pm.scale_min = 0.7
-	pm.scale_max = 1.5
+	pm.scale_min = 0.45
+	pm.scale_max = 1.0
 	pm.scale_curve = _curve_tex([Vector2(0.0, 0.6), Vector2(0.3, 1.0), Vector2(1.0, 0.15)])
-	pm.color_ramp = _ramp([[0.0, Color(1.0, 0.95, 0.7, 1.0)], [0.25, Color(1.0, 0.6, 0.15, 0.9)],
-		[0.7, Color(0.8, 0.18, 0.04, 0.5)], [1.0, Color(0.2, 0.05, 0.02, 0.0)]])
+	pm.color_ramp = _ramp([[0.0, Color(1.0, 0.8, 0.35, 0.9)], [0.25, Color(1.0, 0.42, 0.06, 0.8)],
+		[0.7, Color(0.7, 0.12, 0.02, 0.45)], [1.0, Color(0.2, 0.04, 0.01, 0.0)]])
 	p.process_material = pm
 	p.draw_pass_1 = _quad(1.0, sprite_mat(Color.WHITE, true))
 	p.visibility_aabb = AABB(Vector3(-4, -2, -length), Vector3(8, 8, length * 2.0))
@@ -213,7 +248,7 @@ static func fire_trail(parent: Node, pos: Vector3, dir: Vector3, length: float =
 	d = d.normalized() if d.length_squared() > 0.001 else Vector3.FORWARD
 	# local -Z of the emitter points along travel; the box centre sits half a
 	# strip behind the wheel
-	p.global_transform = Transform3D(Basis.looking_at(d, Vector3.UP), pos - d * (length * 0.5))
+	p.global_transform = Transform3D(Basis.looking_at(d, Vector3.UP), pos + d * (length * 0.5 - 4.0))
 	p.emitting = true
 	var tm := p.get_tree().create_timer(burn, false)
 	tm.timeout.connect(func() -> void:
@@ -322,22 +357,29 @@ float fbm(vec2 p, float per) {
 }
 void vertex() {
 	vh = clamp(VERTEX.y / height + 0.5, 0.0, 1.0);
+	// ragged, breathing silhouette: radius wobbles with angle/height/time so the
+	// shell never shows a clean cone edge
+	float ang = atan(VERTEX.z, VERTEX.x);
+	float wob = 1.0 + 0.10 * sin(ang * 5.0 + vh * 9.0 - TIME * 3.1)
+		+ 0.06 * sin(ang * 11.0 - vh * 14.0 + TIME * 4.3);
+	VERTEX.xz *= wob;
 	VERTEX.x += sin(vh * 3.2 + TIME * 1.1) * sway * vh + sin(vh * 7.0 - TIME * 2.3) * 0.35 * vh;
 	VERTEX.z += cos(vh * 2.7 + TIME * 0.9) * sway * 0.6 * vh;
 }
 void fragment() {
 	float x = UV.x * period + vh * slant - TIME * swirl * period;
-	float y = vh * 5.0 - TIME * rise;
+	float y = vh * 3.0 - TIME * rise;
 	float n = fbm(vec2(x, y), period);
-	float streak = fbm(vec2(x * 1.0, vh * 1.2 - TIME * rise * 0.5), period);
+	// fine wind streaks: stretched along the spiral, scrolling faster
+	float streak = fbm(vec2(x * 2.0 - TIME * swirl * period, vh * 14.0 - TIME * rise * 2.0), period * 2.0);
 	float rim = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
-	float vol = mix(0.35, 1.0, pow(rim, 0.7));
-	// thin at the foot (the car lives in the eye: keep it readable) and near
-	// the lens (a wall 3 m from the camera would blank the screen)
-	float fade = smoothstep(0.0, 0.28, vh) * (1.0 - smoothstep(0.82, 1.0, vh));
-	fade *= smoothstep(5.0, 14.0, length(VERTEX));
-	float a = clamp((n * 0.6 + streak * 0.6 - 0.3) * 2.0, 0.0, 1.0);
-	ALBEDO = mix(col_bottom.rgb, col_top.rgb, vh) * (0.65 + 0.7 * n);
+	// densest a little inside the silhouette, feathered at the grazing edge
+	float vol = mix(0.5, 1.0, smoothstep(0.0, 0.55, rim)) * (1.0 - smoothstep(0.8, 1.0, rim) * 0.85);
+	float fade = smoothstep(0.0, 0.05, vh) * (1.0 - smoothstep(0.85, 1.0, vh));
+	fade *= smoothstep(2.0, 9.0, length(VERTEX));
+	float a = clamp((n * 0.75 + streak * 0.55 - 0.42) * 2.8, 0.0, 1.0);
+	vec3 base = mix(col_bottom.rgb, col_top.rgb, vh);
+	ALBEDO = base * (0.55 + 0.6 * n + 0.25 * streak);
 	ALPHA = a * vol * density * fade;
 }
 """
@@ -364,14 +406,18 @@ static func _helix_particles(name_: String, amount: int, life: float, params: Di
 ## The whole tornado: two noise-streaked funnel shells, debris on a helix,
 ## dust puffs in the funnel wall and a dust skirt churning at its foot.
 ## Origin = ground under the car; caller keeps it top-level and leans it.
-static func tornado_rig(radius: float, height: float = 28.0) -> Node3D:
+static func tornado_rig(radius: float, height: float = 56.0) -> Node3D:
 	var rig := Node3D.new()
 	rig.name = "TornadoRig"
+	# Both walls stand OUTSIDE the chase camera (7.5 m behind the car): from the
+	# driver's seat you are in the EYE — swirling walls left, right and ahead,
+	# debris crossing the frame — instead of staring at a thin funnel the car
+	# hides inside of.
 	var shells := [
-		{"top": radius * 0.62, "bot": radius * 0.10, "swirl": 0.45, "dens": 0.75,
-			"cb": Color(0.34, 0.31, 0.27), "ct": Color(0.70, 0.68, 0.66)},
-		{"top": radius * 0.40, "bot": radius * 0.06, "swirl": 0.8, "dens": 0.9,
-			"cb": Color(0.24, 0.22, 0.19), "ct": Color(0.50, 0.48, 0.46)},
+		{"top": radius * 1.3, "bot": radius * 0.7, "swirl": 0.35, "dens": 0.85,
+			"cb": Color(0.40, 0.37, 0.33), "ct": Color(0.72, 0.70, 0.68)},
+		{"top": radius * 1.0, "bot": radius * 0.52, "swirl": 0.6, "dens": 0.9,
+			"cb": Color(0.30, 0.27, 0.24), "ct": Color(0.56, 0.54, 0.51)},
 	]
 	var i := 0
 	for sh in shells:
@@ -393,43 +439,58 @@ static func tornado_rig(radius: float, height: float = 28.0) -> Node3D:
 		m.set_shader_parameter("density", float(sh["dens"]))
 		m.set_shader_parameter("col_bottom", sh["cb"])
 		m.set_shader_parameter("col_top", sh["ct"])
-		m.set_shader_parameter("period", 6.0 + float(i) * 2.0)
+		m.set_shader_parameter("period", 9.0 + float(i) * 4.0)
+		m.set_shader_parameter("slant", 2.5 + float(i))
 		m.render_priority = i  # inner shell sorts after the outer one
 		mi.material_override = m
 		mi.position = Vector3(0.0, height * 0.5, 0.0)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.custom_aabb = AABB(Vector3(-radius * 1.5, -height, -radius * 1.5),
-			Vector3(radius * 3.0, height * 2.0, radius * 3.0))
+		mi.custom_aabb = AABB(Vector3(-radius * 2.0, -height, -radius * 2.0),
+			Vector3(radius * 4.0, height * 2.0, radius * 4.0))
 		rig.add_child(mi)
 		i += 1
 	# debris: chunky lit boxes riding the helix (shrink out at the top)
-	var dm := StandardMaterial3D.new()
-	dm.vertex_color_use_as_albedo = true
-	dm.albedo_color = Color(0.42, 0.36, 0.3)
-	dm.roughness = 0.95
-	var debris := _helix_particles("Debris", 110, 3.2, {
-		"r_bottom": radius * 0.25, "r_top": radius * 0.85, "height": height * 0.9,
+	# lit debris that shrinks away right at the lens: the camera rides inside
+	# the debris ring, and a 0.7 m chunk 30 cm from the lens fills the screen
+	var dsh := Shader.new()
+	dsh.code = """
+shader_type spatial;
+render_mode cull_back;
+uniform vec4 base : source_color = vec4(0.42, 0.36, 0.3, 1.0);
+void vertex() {
+	vec3 c = (MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	VERTEX *= smoothstep(2.5, 9.0, length(c));
+}
+void fragment() {
+	ALBEDO = base.rgb * COLOR.rgb;
+	ROUGHNESS = 0.95;
+}
+"""
+	var dm := ShaderMaterial.new()
+	dm.shader = dsh
+	var debris := _helix_particles("Debris", 140, 3.4, {
+		"r_bottom": radius * 0.3, "r_top": radius * 1.0, "height": height * 0.55,
 		"spin": 4.2, "rise_pow": 0.8, "jitter": 0.3, "size_min": 0.18, "size_max": 0.75,
 		"grow": 1.0, "tumble": 6.0, "shrink_fade": 1.0, "tint": Color(1, 1, 1, 1)},
 		_box(1.0, dm))
 	rig.add_child(debris)
 	# dust puffs riding the wall: big soft sprites, the funnel's body
-	var wall := _helix_particles("WallDust", 80, 3.6, {
-		"r_bottom": radius * 0.12, "r_top": radius * 0.6, "height": height,
-		"spin": 3.0, "rise_pow": 1.0, "jitter": 0.18, "size_min": 2.5, "size_max": 5.5,
-		"grow": 2.2, "alpha": 0.55, "tint": Color(0.58, 0.54, 0.49, 1.0)},
+	var wall := _helix_particles("WallDust", 160, 4.5, {
+		"r_bottom": radius * 0.6, "r_top": radius * 1.15, "height": height * 0.9,
+		"spin": 2.2, "rise_pow": 1.0, "jitter": 0.15, "size_min": 4.0, "size_max": 9.0,
+		"grow": 2.0, "alpha": 0.7, "tint": Color(0.58, 0.54, 0.49, 1.0)},
 		_quad(1.0, sprite_mat(Color.WHITE)))
 	rig.add_child(wall)
 	# skirt: the debris cloud the funnel kicks up where it touches down
-	var skirt := _helix_particles("Skirt", 60, 2.4, {
-		"r_bottom": radius * 0.25, "r_top": radius * 1.0, "height": 3.5,
-		"spin": 2.4, "rise_pow": 0.6, "jitter": 0.3, "size_min": 3.0, "size_max": 6.5,
-		"grow": 1.8, "alpha": 0.6, "tint": Color(0.52, 0.47, 0.40, 1.0)},
+	var skirt := _helix_particles("Skirt", 90, 2.4, {
+		"r_bottom": radius * 0.45, "r_top": radius * 1.2, "height": 4.0,
+		"spin": 1.8, "rise_pow": 0.6, "jitter": 0.3, "size_min": 4.0, "size_max": 8.0,
+		"grow": 1.8, "alpha": 0.65, "tint": Color(0.52, 0.47, 0.40, 1.0)},
 		_quad(1.0, sprite_mat(Color.WHITE)))
 	rig.add_child(skirt)
 	for n in [debris, wall, skirt]:
-		(n as GPUParticles3D).visibility_aabb = AABB(Vector3(-radius * 2.0, -4.0, -radius * 2.0),
-			Vector3(radius * 4.0, height + 12.0, radius * 4.0))
+		(n as GPUParticles3D).visibility_aabb = AABB(Vector3(-radius * 2.5, -4.0, -radius * 2.5),
+			Vector3(radius * 5.0, height + 16.0, radius * 5.0))
 	return rig
 
 # -------------------------------------------------------------- flight ----
@@ -468,10 +529,10 @@ static func thruster_trail(color: Color) -> GPUParticles3D:
 	pm.initial_velocity_min = 4.0
 	pm.initial_velocity_max = 7.0
 	pm.gravity = Vector3.ZERO
-	pm.scale_min = 0.5
-	pm.scale_max = 0.9
+	pm.scale_min = 0.18
+	pm.scale_max = 0.32
 	pm.scale_curve = _curve_tex([Vector2(0.0, 1.0), Vector2(1.0, 0.25)])
-	pm.color_ramp = _ramp([[0.0, Color(1.0, 1.0, 1.0, 1.0)], [0.2, color],
+	pm.color_ramp = _ramp([[0.0, Color(0.8, 0.92, 1.0, 0.9)], [0.2, color],
 		[1.0, Color(color.r, color.g, color.b, 0.0)]])
 	p.process_material = pm
 	p.draw_pass_1 = _quad(1.0, sprite_mat(Color.WHITE, true))

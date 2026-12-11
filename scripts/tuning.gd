@@ -152,7 +152,7 @@ and wreck_launch_up_mps the lift that makes it FLY rather than scrape.
 @export var wreck_launch_x := 1.35
 @export var wreck_launch_min_mps := 15.0
 @export var wreck_launch_max_mps := 34.0
-@export var wreck_launch_up_mps := 5.5
+@export var wreck_launch_up_mps := 8.0
 """
 @param wreck_open_s how long a struck building stops colliding with the PLAYER
 (it is flying away; the car is inside it). The chase keeps eating it. Long
