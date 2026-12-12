@@ -66,23 +66,7 @@ func go():
 	check(main.car.input_agent.get_strength(Lib.InputType.STEER)<-0.9,"steer reached Flos")
 	await tilt(JOY_AXIS_LEFT_X,0)
 	await press()
-	check(paused and selected()=="RESUME","pause on button")
-	await snap("pause")
-	await step(JOY_AXIS_LEFT_Y,1)
-	check(selected()=="SAVE","navigate pause")
-	await step(JOY_AXIS_LEFT_Y,1)
-	await step(JOY_AXIS_LEFT_Y,1)
-	var slider = root.gui_get_focus_owner()
-	check(slider is HSlider,"volume reachable")
-	if slider is HSlider:
-		var level = slider.value
-		await step(JOY_AXIS_LEFT_X,-1)
-		check(slider.value<level,"stick changes volume")
-		await step(JOY_AXIS_LEFT_X,1)
-		await press()
-	await press()
-	check(not paused,"resume")
-	if paused: quit(1);return
+	check(not paused,"button during play does not pause")
 	main.meta.wallet=999
 	main._on_can_collected(15)
 	main._bust()
@@ -145,11 +129,9 @@ func go():
 		if child is PlayerAgent: agents += 1
 	check(agents==1,"only current driver reads the stick, agents="+str(agents))
 	if errors==0:
-		current_scene.get_node("PauseLayer").idle_seconds=0.2
-		await press()
-		check(paused,"paused before idle")
-		await create_timer(0.5,true).timeout
+		current_scene.get_node("IdleWatch").idle_seconds=0.2
+		await create_timer(0.6,true).timeout
 		for i in 5: await process_frame
-		check(not paused and current_scene!=null and current_scene._attract_on,"abandoned pause returns to marquee")
+		check(not paused and current_scene!=null and current_scene._attract_on,"abandoned run returns to marquee")
 	print("CABINET LOOP ","PASS" if errors==0 else "FAIL", " errors=",errors)
 	quit(0 if errors==0 else 1)

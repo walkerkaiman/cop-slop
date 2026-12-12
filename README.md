@@ -40,14 +40,13 @@ reference a `Textures/colormap.png` that is not in the repo.
 
 Use a USB gamepad-style stick (left X/Y or D-pad). The south face button
 (default index 0, override with `COPSLOP_BUTTON`) starts, confirms, skips the
-bonus video and opens pause during play. No pointer needed. Press up for gas,
-down for brake and left/right to steer. In pause, move vertically to Master,
-then horizontally to set volume. The shop wraps above the first and below the
-last row to GO RACING. Unattended menus return to the title after the idle
+bonus video. There is no pause screen. No pointer needed. Press up for gas,
+down for brake and left/right to steer. The shop wraps above the first and below the
+last row to GO RACING. Unattended runs and menus return to the title after the idle
 timeout (`COPSLOP_ATTRACT_S`, default 60 seconds).
 
 Keyboard encoder: arrows or WASD + Enter. Space is handbrake during driving,
-P/Esc pauses, R reseats (−4 condition) or retries from a result card.
+R reseats (−4 condition) or retries from a result card.
 
 ## Balance and audio
 

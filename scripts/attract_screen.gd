@@ -50,6 +50,6 @@ func _ready() -> void:
 	pulse.tween_property(dot,"modulate:a",0.37,0.68)
 	pulse.tween_property(dot,"modulate:a",1.0,0.68)
 	UiSkin.block(self,Rect2(76,801,1448,2),Color(UiSkin.PAPER,0.4))
-	UiSkin.print_label(self,"↑ GAS   ↓ BRAKE   ← → STEER   BUTTON: PAUSE",Rect2(76,815,740,46),21,UiSkin.PAPER)
+	UiSkin.print_label(self,"↑ GAS   ↓ BRAKE   ← → STEER",Rect2(76,815,740,46),21,UiSkin.PAPER)
 	var tip := UiSkin.print_label(self,"BREWS   /   MORE SPEED, MORE BLUR",Rect2(850,815,674,46),21,UiSkin.SUN)
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

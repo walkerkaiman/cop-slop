@@ -1,7 +1,7 @@
 extends RefCounted
 ## game_settings: user://settings.json — master volume (+ future toggles).
 ## Static helpers so main._ready can apply settings at boot without the
-## pause menu open; the pause menu reads/writes the same file.
+## anything open. (No settings screen yet; edit the file by hand.)
 
 const SAVE_PATH := "user://settings.json"
 

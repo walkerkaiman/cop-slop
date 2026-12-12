@@ -12,7 +12,7 @@ func boot() -> Node:
 	root.add_child(game)
 	current_scene = game
 	for i in 10: await process_frame
-	game.get_node("PauseLayer").idle_seconds = 0.6
+	game.get_node("IdleWatch").idle_seconds = 0.6
 	return game
 func wait(sec: float) -> void:
 	await create_timer(sec, true, false, true).timeout
@@ -41,7 +41,7 @@ func go():
 	game.meta.wallet = 500
 	game._open_shop()
 	await process_frame
-	game.get_node("PauseLayer").idle_seconds = 0.6
+	game.get_node("IdleWatch").idle_seconds = 0.6
 	check(game.get_node_or_null("ShopLayer") != null, "shop open")
 	await wait(1.6)
 	check(current_scene != game and current_scene._attract_boot and not paused, "abandoned shop returns to the title")

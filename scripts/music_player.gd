@@ -1,8 +1,8 @@
 extends Node
 ## Playlist music: plays every track in assets/audio/playlist/ in order,
 ## looping forever, surviving scene reloads (autoload). Ducks while the
-## player is not driving: shop (ShopLayer), bust card (BustLayer),
-## pause menu (PauseLayer) — audio keeps playing, just quieter.
+## player is not driving: shop (ShopLayer), bust card (BustLayer) —
+## audio keeps playing, just quieter.
 
 const PLAYLIST_DIR := "res://assets/audio/playlist"
 const FULL_DB := 0.0          # driving volume
@@ -105,7 +105,7 @@ func _process(_dt: float) -> void:
 	var overlay := get_tree().current_scene
 	var want_duck := false
 	if overlay != null:
-		for layer in ["ShopLayer", "BustLayer", "PauseLayer"]:
+		for layer in ["ShopLayer", "BustLayer"]:
 			if overlay.get_node_or_null(layer) != null:
 				want_duck = true
 				break

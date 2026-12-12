@@ -14,7 +14,7 @@ const ArtScript := preload("res://scripts/art.gd")
 const UiSkin := preload("res://scripts/ui_skin.gd")
 const MetaScript := preload("res://scripts/meta_state.gd")
 const ShopUIScript := preload("res://scripts/shop_ui.gd")
-const PauseMenuScript := preload("res://scripts/pause_menu.gd")
+const IdleWatchScript := preload("res://scripts/idle_watch.gd")
 const AttractScript := preload("res://scripts/attract_screen.gd")
 const GameSettingsScript := preload("res://scripts/game_settings.gd")
 const PerkTreeScript := preload("res://scripts/perk_tree.gd")
@@ -85,7 +85,7 @@ func _ready() -> void:
 	# Slice 3: owned perks mutate THIS tuning instance before the car exists, so
 	# every downstream consumer (wheels, damage, spikes) sees the bought car.
 	PerkTreeScript.apply(tuning, meta.perks)
-	# ESC/P pause menu: boots with persisted settings applied (master volume).
+	# Boots with persisted settings applied (master volume).
 	GameSettingsScript.apply_master(float(GameSettingsScript.load_all().get("master", 1.0)))
 	# Intro clips are NO LONGER a run-start video. They are the capstone
 	# easter egg: the first boot after a capstone perk is newly owned plays
@@ -117,14 +117,13 @@ func _ready() -> void:
 	else:
 		_build_run()
 		_play_capstone_egg()
-	var pause_menu: CanvasLayer = PauseMenuScript.new()
-	pause_menu.name = "PauseLayer"
-	add_child(pause_menu)
-	pause_menu.meta = meta
-	pause_menu.idle_seconds = _attract_s
-	pause_menu.idle_expired.connect(_abandon_pause)
+	var idle_watch: Node = IdleWatchScript.new()
+	idle_watch.name = "IdleWatch"
+	add_child(idle_watch)
+	idle_watch.idle_seconds = _attract_s
+	idle_watch.idle_expired.connect(_abandon_session)
 
-func _abandon_pause() -> void:
+func _abandon_session() -> void:
 	_session_live = false
 	get_tree().call_deferred("reload_current_scene")
 
@@ -155,7 +154,7 @@ func _build_run() -> void:
 ## `capstone` field on the tier-3 entries of perk_tree.CATEGORIES.
 var _test_perks_on := false
 ## True from the first keypress on the intro title until the next intro/idle
-## screen. Static: it survives reload_current_scene (RUN AGAIN, pause-menu
+## screen. Static: it survives reload_current_scene (RUN AGAIN,
 ## restart) — the only reloads that must NOT bounce through the title and
 ## wipe what the player just bought in the shop.
 static var _session_live := false
