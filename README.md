@@ -7,20 +7,31 @@ perks last through retries until the game returns to the title or idle demo.
 ## Build from source
 
 Everything the game loads is in the repo (models, textures, audio, intro
-clips, commentary). Only the engine and the exports are not.
+clips, commentary). Only the engine and the exports are not. No Blender,
+Python, FFmpeg or TTS is needed to run or export; those only regenerate art or
+Host audio (`art/`, `bake/`) and the results are committed.
+
+**Windows**
+
+1. Install Git, then `git clone https://github.com/walkerkaiman/cop-slop.git` (or use the SSH URL if you have access) and `cd cop-slop`.
+2. Download Godot 4.7.2 stable (standard build, not .NET) from godotengine.org.
+   Create a `tools` folder in the repo and put the exe there as
+   `tools\Godot_v4.7.2-stable_win64.exe`.
+3. First run only: `tools\Godot_v4.7.2-stable_win64.exe --headless --path . --import`
+   (a few minutes while it imports ~1000 files).
+4. Play with `launch.bat`, or open the folder in the Godot editor and press F5.
+5. To export a build: in the editor, Editor > Manage Export Templates >
+   Download, then Project > Export > "Cop Slop Windows". Or from a terminal:
+   `tools\Godot_v4.7.2-stable_win64.exe --headless --path . --export-release "Cop Slop Windows"`
+   writes `build/windows/CopSlop.exe`.
+
+**Linux**
 
 ```bash
-git clone git@github.com:walkerkaiman/cop-slop.git && cd cop-slop
-mkdir tools   # download Godot 4.7.2 stable (standard build) into tools/, e.g.
-              # tools/Godot_v4.7.2-stable_linux.x86_64 (launch.sh expects that name)
-tools/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --import   # first run: imports assets
-./launch.sh                                                           # play
+mkdir tools   # put Godot_v4.7.2-stable_linux.x86_64 in it
+tools/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --import
+./launch.sh
 ```
-
-Exports (`export_presets.cfg`: Linux, Windows, macOS) need the matching Godot
-4.7.2 export templates installed: `--headless --export-release "Cop Slop Linux"`.
-Blender, FFmpeg and the TTS voice are only needed to regenerate art or Host
-audio (`art/`, `bake/`); the generated files are committed.
 
 Known harmless import noise: the 40 legacy `assets/models/city_kit/*.glb`
 reference a `Textures/colormap.png` that is not in the repo.
