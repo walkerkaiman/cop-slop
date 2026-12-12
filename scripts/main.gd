@@ -101,7 +101,8 @@ func _ready() -> void:
 	if _allow_boot_attract() and not _session_live:
 		# THE INTRO SCREEN STARTS A FRESH SESSION (owner call 2026-12-10):
 		# whatever the last session bought is gone — wallet and power-ups
-		# reset (records like best_survival / caps_seen stay). Only a real
+		# reset (best_survival and runs stay; caps_seen resets, so each unlock
+		# replays). Only a real
 		# launch lands here: RUN AGAIN / restart reloads carry _session_live
 		# and go straight into the next run with the purchases intact.
 		_reset_session()
@@ -160,7 +161,7 @@ var _test_perks_on := false
 static var _session_live := false
 
 ## Fresh session: no money, no power-ups, on disk too (so a crash/quit on the
-## title can't resurrect them). Records (best_survival, caps_seen, runs) stay.
+## title can't resurrect them). Records (best_survival, runs) stay; unlock clips replay.
 func _reset_session(fresh_tuning: bool = true) -> void:
 	meta.wallet = 0
 	meta.perks.clear()
@@ -168,6 +169,9 @@ func _reset_session(fresh_tuning: bool = true) -> void:
 	cans = 0
 	if _drunk != null:
 		_set_intoxication(0.0)
+	# The unlock clip belongs to the purchase, and purchases reset with the
+	# session. A permanent seen-list meant the clip played once, ever.
+	meta.caps_seen.clear()
 	meta.save_now()
 	_test_perks_on = false
 	if fresh_tuning:
@@ -2542,7 +2546,7 @@ func _begin_attract(boot := false) -> void:
 	else:
 		# full game-state reset: the demo is a fresh session, not the run
 		# that just died — wallet, power-ups and the run's trick score are
-		# gone (caps_seen + best_survival are records and stay)
+		# gone (best_survival stays; caps_seen resets with the purchases)
 		# live nodes (police/traffic/HUD) hold the current tuning: keep it for
 		# the demo; the next run reloads the scene with a fresh one
 		_reset_session(false)
@@ -2721,9 +2725,16 @@ var _reseat_t := 0.0
 ## Upside-down or sunk cars are unrecoverable in arcade land: after 1.5 s
 #  of that state, drop the car back upright on the nearest graph node.
 func _check_recovery(dt: float) -> void:
-	var flipped := car.global_transform.basis.y.y < -0.2
+	# On its side (a truck balanced on its wheel rims sits at y.y ~ 0) is just
+	# as dead as upside down, and the cabinet has no R key. A tumbling car in
+	# the air is moving, so only a nearly still, tilted body counts.
+	var up := car.global_transform.basis.y.y
+	var stranded := up < 0.55 and car.linear_velocity.length() < 5.0 and absf(car.linear_velocity.y) < 2.0
+	var flipped := up < -0.2 or stranded
 	var sunk := car.global_position.y < 0.4
-	if flipped or sunk:
+	if _flight_on:
+		_reseat_t = 0.0
+	elif flipped or sunk:
 		_reseat_t += dt
 		if _reseat_t > 1.5:
 			_reseat_car()

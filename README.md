@@ -52,6 +52,12 @@ Reimport with Godot. The shipped Ogg files require no network or TTS service.
 
 ## Cabinet verification
 
+- `art/probes/regress_egg.gd`: buys the ultimates, reloads like GO RACING, and
+  checks the unlock clip plays, does not repeat in the same session, and plays
+  again after a title reset.
+- `art/probes/regress_side.gd`: rolls a monster truck onto its side and roof
+  and checks the car rights itself with no input (the cabinet has no R key).
+
 `art/probes/flight_stick.gd` buys all four Engine upgrades, drives the synth
 motorway from rest using joystick events, and checks launch, wing deployment,
 bank, tracking, level flight, climb, dive and recovery. Run in a disposable
