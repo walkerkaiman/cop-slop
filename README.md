@@ -52,6 +52,10 @@ Reimport with Godot. The shipped Ogg files require no network or TTS service.
 
 ## Cabinet verification
 
+- `art/probes/regress_idle.gd`: an abandoned run or shop (no stick or button
+  for `COPSLOP_ATTRACT_S`, default 60 s) wipes the session and returns to the
+  title; a held throttle or stick does not count as idle.
+
 - `art/probes/regress_egg.gd`: buys the ultimates, reloads like GO RACING, and
   checks the unlock clip plays, does not repeat in the same session, and plays
   again after a title reset.
