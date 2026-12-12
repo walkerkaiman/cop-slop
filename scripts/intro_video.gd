@@ -53,9 +53,14 @@ func _ready() -> void:
 	_player.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_player)
 	var hint := Label.new()
-	hint.text = "press any key to skip"
+	hint.text = "PRESS BUTTON TO SKIP"
 	hint.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	hint.modulate = Color(1, 1, 1, 0.45)
+	hint.offset_left = -290
+	hint.offset_top = -56
+	hint.offset_right = -28
+	hint.offset_bottom = -14
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hint.modulate = Color(1, 1, 1, 0.85)
 	hint.add_theme_font_size_override("font_size", 16)
 	add_child(hint)
 	_player.finished.connect(_emit_done)
@@ -77,7 +82,9 @@ func _process(_dt: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _done:
 		return
-	if event is InputEventKey or event is InputEventMouseButton:
+	if (event.is_pressed() and (event is InputEventKey or event is InputEventMouseButton)) \
+			or preload("res://scripts/cabinet.gd").confirm(event):
+		get_viewport().set_input_as_handled()
 		_emit_done()
 
 func _emit_done() -> void:

@@ -1,28 +1,46 @@
 # Cop Slop
 
-Arcade cop-chase roguelike: steal a car in Tampa, outrun the cops as long as
-you can, and every run-over — **BUSTED** (boxed in) or **WRECKED** (condition
-hits 0, 3 s death-slide) — pays a flat bailout into a permanent wallet. Spend
-it on the Tree, a Skyrim-style perk shop: Engine / Handling / Armor / Getaway,
-3 tiers each, buying a perk unlocks the next one in its category. Everything
-you buy is permanent, and the cops escalate with your power
-(`police_director.scale_counts`, `x(1 + 0.15 * power_index)`, capped), side.
+A 30A arcade chase. Survive, collect Brews and land tricks to build a bail fund.
+Spend it on four tiers each of Engine, Handling, Armor and Getaway. Cash and
+perks last through retries until the game returns to the title or idle demo.
 
-> The single-session chase design in `.hermes/plans/design-v1.md` is
-> SUPERSEDED by the roguelike loop (see `.hermes/plans/roguelike/`).
+## Cabinet controls
 
-## Controls
+Use a USB gamepad-style stick (left X/Y or D-pad). The south face button
+(default index 0, override with `COPSLOP_BUTTON`) starts, confirms, skips the
+bonus video and opens pause during play. No pointer needed. Press up for gas,
+down for brake and left/right to steer. In pause, move vertically to Master,
+then horizontally to set volume. The shop wraps above the first and below the
+last row to GO RACING. Unattended menus return to the title after the idle
+timeout (`COPSLOP_ATTRACT_S`, default 60 seconds).
 
-- WASD / throttle-brake-steer, handbrake; mid-run R reseats the car (−4 condition)
-- On the run-end card: **OPEN THE TREE** (shop) or **RUN AGAIN** / R (fresh run)
-- GO RACING exits the shop and starts the next run with owned perks applied
+Keyboard encoder: arrows or WASD + Enter. Space is handbrake during driving,
+P/Esc pauses, R reseats (−4 condition) or retries from a result card.
 
-## Meta save
+## Balance and audio
 
-`user://meta_save.json` (atomic tmp+rename on every run end and purchase):
-`{wallet, perks:[ids], runs, best_survival, version}`. Missing or corrupt file
-re-safely defaults. Wallet chip rides the HUD during runs; payout is
-`int(survived * tuning.payout_per_sec)` (2.0/s to start).
+The current run’s drunk-vision intensity drives the engine: up to +35% top
+speed and +55% pull at 30 Brews, independent of purchased upgrades. No Brews
+carry across runs. Each forward ramp entry gives a launch impulse (+11 m/s).
+See `scripts/tuning.gd`. `user://meta_save.json` stores purchases and records,
+not intoxication.
+
+Host jokes are pre-rendered, audio only; dispatch retains its text. To change
+lines, edit the matching host pools in both `data/commentary/*.json` catalogs
+and run `python3 bake/render_host.py` with edge-tts and a libvorbis-enabled
+ffmpeg on PATH. Only the bake needs network access. Reimport with Godot after
+baking. The shared numbered Ogg clips and their `.import` files ship with the
+game.
+
+## Cabinet verification
+
+Use an isolated `XDG_DATA_HOME`: the probes start real new sessions. First run
+`tools/Godot* --headless --path . --import`, then `tools/Godot* --headless
+--path . -s res://art/probes/cabinet_loop.gd` to drive the complete controller
+flow. Run `cabinet_voice.gd` without `COPSLOP_QUIET`, and `cabinet_speed.gd`
+and `cabinet_ramps.gd` with `COPSLOP_QUIET=1`. For rendered loop screenshots
+set `CAB_SHOTS` to an existing directory, omit `--headless` and pass
+`--audio-driver Dummy`.
 
 ## Tests / probes (headless)
 

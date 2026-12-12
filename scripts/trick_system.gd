@@ -8,6 +8,10 @@ extends Node3D
 ## - On a clean landing: name the trick (spin size + random flavor name),
 ##   award points, pop a big center-screen callout that fades.
 
+signal boosted
+var boost_mps := 0.0
+var _boost_lock := 0.0
+
 signal trick_scored(points: int)
 signal landed_clean  # wheels-first upright landing — not a crash
 
@@ -40,7 +44,7 @@ var rng := RandomNumberGenerator.new()
 ## trick system reads every frame as airborne).
 func setup(p_car: RigidBody3D, ground_len: float = 1.6) -> void:
 	car = p_car
-	if _probe == null:
+	if not is_instance_valid(_probe) or _probe.get_parent() != car:
 		_probe = RayCast3D.new()
 		_probe.target_position = Vector3.DOWN * ground_len  # wheel sag + suspension max
 		_probe.collision_mask = 1  # world layer only
@@ -91,13 +95,12 @@ func _add_ramp(pos: Vector3, fwd: Vector3) -> void:
 	# deck rises toward local -Z; yaw so the LOW end (+Z) faces the incoming
 	# car: -Z points ALONG travel, car enters at the shallow lip and launches
 	inst.rotation.y = atan2(-fwd.x, -fwd.z)
+	_boost_zone(inst, -1.0)
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).create_trimesh_collision()
 
 func _add_barrel_ramp(pos: Vector3, fwd: Vector3, variant: int) -> void:
-	# Banked barrel kicker (RVCE prop, MIT-vendored): a 3.3 m curved channel;
-	# the launch face runs along local +X (low end at x=0), so point +X along
-	# traffic direction — hit it at speed and Flos' state machine commits the
+	# Banked barrel kicker (RVCE prop, MIT-vendored): Flos commits the
 	# barrel roll off the lip.
 	var inst := ModelLibScript.attach(self,
 		"barrel_ramp_b" if variant == 1 else "barrel_ramp_a")
@@ -112,10 +115,46 @@ func _add_barrel_ramp(pos: Vector3, fwd: Vector3, variant: int) -> void:
 	# a 1.5 scale.
 	inst.rotation.y = atan2(fwd.x, fwd.z)  # local +Z faces fwd
 	inst.scale = Vector3(1.5, 1.5, 1.5)
+	_boost_zone(inst, 1.0)
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).create_trimesh_collision()
 
+# Anchor at the entry lip, not the ramp origin. The two models face opposite
+# ways, and the banked kickers have their own scale and off-centre geometry.
+func _boost_zone(inst: Node3D, travel: float) -> void:
+	var bounds := AABB()
+	for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
+		var box: AABB = inst.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
+		bounds = box if not bounds.has_volume() else bounds.merge(box)
+	var dir := inst.global_basis.z.normalized() * travel
+	var lip := bounds.get_center()
+	lip.z -= travel * bounds.size.z * 0.5
+	lip.y = bounds.position.y
+	var area := Area3D.new()
+	area.collision_layer = 0
+	area.collision_mask = 1
+	add_child(area)
+	area.global_position = inst.to_global(lip) + Vector3.UP * 1.45 + dir * 0.85
+	area.rotation.y = inst.rotation.y
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(bounds.size.x * inst.scale.x, 3.2, 2.4)
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	area.add_child(cs)
+	area.body_entered.connect(_on_ramp.bind(dir))
+
+func _on_ramp(body: Node3D, dir: Vector3) -> void:
+	if body != car or _boost_lock > 0.0 or car.freeze or not car.is_physics_processing():
+		return
+	if car.linear_velocity.dot(dir) < 1.0:
+		return
+	_boost_lock = 0.35
+	car.apply_central_impulse(dir * car.mass * boost_mps)
+	boosted.emit()
+	_pop("RAMP BOOST", 0)
+
 func _process(dt: float) -> void:
+	_boost_lock = maxf(0.0, _boost_lock - dt)
 	if car == null or _probe == null:
 		return
 	_probe.force_raycast_update()
@@ -196,9 +235,9 @@ func _pop(name_txt: String, pts: int) -> void:
 		_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.1))
 		var layer := CanvasLayer.new()
 		layer.layer = 45
-		get_tree().root.add_child.call_deferred(layer)
+		add_child.call_deferred(layer)
 		layer.add_child(_label)
-	_label.text = "%s   +%d" % [name_txt.to_upper(), pts]
+	_label.text = "%s   +%d" % [name_txt.to_upper(), pts] if pts > 0 else name_txt
 	_label.visible = true
 	_label.modulate.a = 1.0
 	_pop_t = 1.8

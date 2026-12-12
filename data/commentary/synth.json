@@ -3,18 +3,14 @@
   "race_start": {
    "channel": "host",
    "lines": [
-    "alright {city}, buckle up, this thing is LIVE",
-    "we are ON AIR in {city}, try not to embarrass yourself",
-    "welcome back to chase watch, the only show where the car is stolen EVERY episode",
-    "gas station on 5th says the car owed them money. the car says nothing. it just RUNS",
-    "our sponsors had NOTHING to do with this. call 'em anyway. tell 'em the host sent you",
-    "breaking news: a sedan has reviewed its options and selected VIOLENCE",
-    "the {city} tourism board is going to have a normal one about this footage",
-    "the suspect is described as caucasian, sweaty, and IN A HURRY",
-    "live from {city}: one car, several crimes, zero lessons learned",
-    "eyewitnesses describe the car as 'loud' and the driver as 'legally distinct from wise'",
-    "this pursuit was prompted when the driver failed a NINE DOLLAR toll like it was a PERSONAL INSULT",
-    "neighbors report a man yelling 'IT'S NOT EVEN MY CAR' before VELOCITY was achieved"
+    "Welcome to the Gulf Coast. Our driver just saw the parking rates.",
+    "Good afternoon. We interrupt traffic to bring you considerably worse traffic.",
+    "Live from Florida, where the turn signal is still in its original packaging.",
+    "He said he knew a shortcut. Carol, put the clock up.",
+    "We have a full tank, a helicopter, and absolutely no adult supervision.",
+    "Our driver has elected to represent himself. You can tell by the driving.",
+    "Welcome back to Cop Slop. The rental agreement is already in pieces.",
+    "A brief reminder. The blue lights behind you are not a pace car."
    ]
   },
   "speed_100": {
@@ -51,19 +47,11 @@
   "speed_140": {
    "channel": "host",
    "lines": [
-    "oh he is CERTIFIED now",
-    "somebody get this man a lawyer",
-    "somebody get this man a lawyer and a GATORADE",
-    "at that speed he is CERTIFIED. there's paperwork and everything",
-    "one forty. call the families, tell them he's doing GREAT",
-    "at one forty the palm trees look like OPTIONS",
-    "one forty through {city}. somebody's sermon tomorrow is about THIS",
-    "that's not driving, that's a HITMAN WITH A CALENDAR",
-    "one forty. the car's *warranty* just renounced citizenship",
-    "one forty. the State's Attorney is watching and taking notes. LEGIBLE ones",
-    "one forty: he outran a seaplane taking OFF, the seaplane did not deserve that",
-    "he crossed a drawbridge while it was OPENING. physics allowed it. PHYSICS allowed it",
-    "one forty and someone in the car is filming a CUBE of butter for a FOOD channel"
+    "One forty! At that speed the school zone is more of a syllable.",
+    "One hundred and forty. Finally, a Florida man who can merge.",
+    "At one forty, even the bugs are coming through the windshield backwards.",
+    "One forty! The speedometer just asked for a union rep.",
+    "One hundred and forty. His lawyer just switched to an hourly rate."
    ]
   },
   "speed_160": {
@@ -85,18 +73,12 @@
   "offroad": {
    "channel": "host",
    "lines": [
-    "he's off the ROAD, what is he doing",
-    "parking lot hero, the lawn is not a highway",
-    "he's OFF the road. nature is healing. the sedan is not",
-    "that was somebody's lawn. their whole personality. GONE",
-    "offroad in a stolen sedan. the golf cart community is SHOOK",
-    "he's doing donuts on a little-league diamond. the parents understand. they do not FORGIVE",
-    "sand trails. this car has visited BEACHES it did not pay for",
-    "he's through the flea market. the beaded seatbelt SECTION is wiped out",
-    "he's mowing the RETENTION POND at ninety. the RETENTION POND",
-    "flipped four trash cans and a decorative lobster. the lobster survived",
-    "he went off road to leave through a backyard. a man in a bathrobe APOLOGIZED to him",
-    "surf and turf: he's ON the turf, headed for the SURF, neither was INVITED"
+    "And onto the lawn. The homeowners association has scrambled two golf carts.",
+    "That was a lovely little garden. Past tense.",
+    "We have lost the road. To be fair, it was pretty clearly marked.",
+    "That is the pedestrian route. A bold way to save eight seconds.",
+    "Look at that. Landscaping and demolition, all on one invoice.",
+    "He has selected the scenic route. The scenery objects."
    ]
   },
   "spike_hit": {
@@ -116,18 +98,13 @@
   "big_crash": {
    "channel": "host",
    "lines": [
-    "OW, that one hurt me personally",
-    "somebody's insurance is Crying tonight",
-    "he clipped a franchise location. the brand will recover. the FRANCHISEE will not",
-    "parts everywhere. some kid's gonna find a bumper and just... THINK",
-    "that crash had a PREQUEL and a SQUEAKUEL",
-    "the airbag just called shotgun",
-    "crate of oranges: obliterated. Florida loses again",
-    "he's hit a shrimp boat ON A TRAILER. the shrimp boat will be cited for NOTHING",
-    "he's flattened the 'YOU'RE PAYING TOO MUCH FOR CARS' guy's inflatable tube man. it's still GOING",
-    "t-boned a buggy full of beach chairs. chairs everywhere. NO injuries. CHAIRS everywhere",
-    "the dive-bomb of a pelican into his windshield says this car has made ENEMIES",
-    "he hit a palm tree so hard the palm tree is now a potential WITNESS"
+    "Oh! That sounded expensive in both ears.",
+    "That ought to buff right out. Of the other car.",
+    "Our impact analyst is here. Dale? ... Dale just shook his head.",
+    "And that is why the deposit is nonrefundable.",
+    "Did you hear that? That was the resale value.",
+    "Clean hit. Wrong sport.",
+    "That was the crumple zone. We are now in the personal space zone."
    ]
   },
   "pit_attempt": {
@@ -146,16 +123,11 @@
   "boxin_close": {
    "channel": "host",
    "lines": [
-    "they're closing the net, keep MOVING",
-    "two cruisers boxing him in, this is getting tight",
-    "they're boxing him in like it's Costco on a sunday",
-    "the net is closing. he is out of road and fresh out of LAWS",
-    "box-in forming. this is the ENDING. there is no sequel",
-    "the cops are folding him in like a CHEAP beach towel",
-    "the box-in looks like a car marriage CHOREOGRAPHED by a raccoon",
-    "they've got him between a school bus and a FLAMINGO STATUE. no exits. spiritually or otherwise",
-    "box forming. he's parking the car like he owns the whole INTERSECTION and the DREAM",
-    "they boxed him in at the SELF STORAGE place. everything in town is now evidence INCLUDING the units"
+    "They are closing in. He may have to parallel park.",
+    "Look at that formation. Nobody has been this close to him since the divorce.",
+    "They have him surrounded. This would be a terrible time to stall.",
+    "Four doors, no exits. That is a studio apartment down here.",
+    "I have seen more room in an airline seat."
    ]
   },
   "stage_1": {
@@ -185,25 +157,20 @@
   "stage_3": {
    "channel": "host",
    "lines": [
-    "the WHOLE city is after this man",
-    "there is a cruiser on every corner, this is cinema",
-    "this is a STATE event now. the governor is watching and he is LOVING it",
-    "they called the sheriff, the sheriff's cousin, and a guy with a boat. ONE guy. one boat",
-    "everything's permitted now. spikes authorized. walls CONSIDERED. the drone is TALKING",
-    "state mobilized: boats, birds, and a FOUR-WHEELER with a flag on it",
-    "the DOG's been briefed. the dog has opinions and a BADGE",
-    "they're setting up a perimeter that includes TWO tag sales and a church. it's SUNDAY"
+    "More units! Apparently the entire county finished lunch at once.",
+    "At this point the parade needs a permit.",
+    "Every deputy in the county is here. Somewhere, a donut is getting cold.",
+    "They brought the whole department. Even the guy who fixes the printer.",
+    "The sheriff has upgraded this from a situation to a whole big thing."
    ]
   },
   "cond_75": {
    "channel": "host",
    "lines": [
-    "she's losing parts, I can see parts",
-    "whatever that was, it was not the right move",
-    "the car's showing its ribs",
-    "condition dropping. the car is sweating GEARS",
-    "car's got that 'check engine' light AND the engine checked out",
-    "condition's down but he's EXCHANGING parts with the environment at no EXTRA charge"
+    "A little body damage. Now it looks like a local.",
+    "There goes the excellent condition box on the listing.",
+    "Still runs. Write that down. We may need it for the ad.",
+    "A few dents. Nothing a carefully angled photo cannot hide."
    ]
   },
   "cond_50": {
@@ -222,45 +189,52 @@
   "cond_25": {
    "channel": "host",
    "lines": [
-    "that car is 20% vibes at this point",
-    "this man is driving a shopping cart now",
-    "the car is twenty-five percent on FIRE and a hundred percent WILLING",
-    "she's 75% vibes, 25% steel, and the vibes are load-BEARING",
-    "car's dying. car's not STOPPING. there's a DIFFERENCE",
-    "twenty five percent. at this point the duct tape is structural",
-    "the car is a HEADACHE away from becoming a LAWN ORNAMENT",
-    "she's leaking more fluids than a CONVENTION",
-    "that car has three wheels' worth of confidence and a DREAM",
-    "smoke's coming out in a COLOR we had to invent for the REPORT"
+    "I can see the engine. I am in a helicopter.",
+    "The check engine light just went out. So did the dashboard.",
+    "That rattle is either a loose bolt or the last bolt.",
+    "We are down to three good tires and a strongly worded prayer.",
+    "Folks, the only thing holding this car together is the monthly payment."
    ]
   },
   "bust": {
    "channel": "host",
    "lines": [
-    "and that, ladies and gentlemen, is a wrap",
-    "he's DONE, they got him, show's over in {city}",
-    "it's OVER. {seconds} seconds of freedom. that's a STATE RECORD somewhere",
-    "cuffed him LIVE on chase watch. clip it. tag us",
-    "taken down by the very trim package he couldn't AFFORD",
-    "{seconds} seconds. my grandmother's Buick ran longer LAST WEEK",
-    "supper's cold and so is the CONSUMER. BUSTED",
-    "{seconds} seconds. caught him asleep in the CAR. he was ASLEEP. the car was not",
-    "he was cuffed beside a roadside ACCOUNTANT who did not stop FILMING",
-    "he apologized to the CAR. the car. the car is being AUDITED for its CRIMES",
-    "{seconds} seconds of chaos. the DA's opening statement writes itself and it RHYMES",
-    "they found a LIVE MULLET in the glovebox. the FISH. not the haircut. both, actually",
-    "he surrendered to a statue of a cop. that statue. THAT one. it had no AUTHORITY"
+    "And they have him. Look at that. He can stop.",
+    "That is it. The only thing he got away with was the first sentence.",
+    "He asked if he was free to go. I admire the optimism.",
+    "There it is. A free ride downtown, and this time he gets the back seat.",
+    "Caught! In his defense, he did eventually pull over.",
+    "Well, that wraps it up. His mother would like us to use a different last name.",
+    "He is asking for a lawyer. I would start with a mechanic."
    ]
   },
   "wrecked": {
    "channel": "host",
    "lines": [
-    "and the car is DONE, folks. it died doing what it loved: FLEEING",
-    "WRECKED. the sedan gave us {seconds} seconds and everything it had. the tow guy gets the rest",
-    "that's a total loss. great run, terrible CAR, {seconds} seconds of color commentary",
-    "it's not BUSTED, it's just BURIED. wrecked at {seconds} seconds",
-    "{seconds} seconds and a smokescreen. the car is now GEOGRAPHY",
-    "WRECKED on the spot. engine's gone, driver's fine, EGO is in the impound"
+    "And that is the end of the car. The payments will continue.",
+    "We have a winner. It is the wall.",
+    "For sale. One owner. Several locations.",
+    "That is a wrap. Somebody get a broom and a very large envelope.",
+    "The good news is, we found the source of that noise.",
+    "The tow truck driver just put both kids through college."
+   ]
+  },
+  "brew": {
+   "channel": "host",
+   "lines": [
+    "Another brew. More horsepower, fewer lanes in focus.",
+    "The car is getting faster. The road is getting wider. Only one of those is real.",
+    "That can just added horsepower. The steering committee has resigned.",
+    "A little more speed. A little less certainty about which road is ours."
+   ]
+  },
+  "ramp": {
+   "channel": "host",
+   "lines": [
+    "We have liftoff! Air traffic control was not consulted.",
+    "That is the fastest way over a speed bump I have ever seen.",
+    "Wheels up. Tray tables somewhere in the back seat.",
+    "For a moment there, he was above the law."
    ]
   }
  }

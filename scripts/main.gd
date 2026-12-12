@@ -61,7 +61,13 @@ var _prev_v := Vector3.ZERO
 var _smoke: GPUParticles3D
 var _sparks: GPUParticles3D
 
+const Cabinet := preload("res://scripts/cabinet.gd")
+var _card_nav := Cabinet.new()
+var _card_buttons: Array[Button] = []
+
 func _ready() -> void:
+	Cabinet.install()
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	_shot = "--shot" in OS.get_cmdline_user_args()
 	_debug_on = OS.has_environment("COPSLOP_DEBUG")
 	tuning = TuningScript.new()
@@ -114,6 +120,12 @@ func _ready() -> void:
 	pause_menu.name = "PauseLayer"
 	add_child(pause_menu)
 	pause_menu.meta = meta
+	pause_menu.idle_seconds = _attract_s
+	pause_menu.idle_expired.connect(_abandon_pause)
+
+func _abandon_pause() -> void:
+	_session_live = false
+	get_tree().call_deferred("reload_current_scene")
 
 ## THE PLAYABLE GAME. Under the boot title this runs ONLY on the first
 ## keypress — until then there is no city, no car, no police, no HUD and no
@@ -153,6 +165,9 @@ func _reset_session(fresh_tuning: bool = true) -> void:
 	meta.wallet = 0
 	meta.perks.clear()
 	trick_score = 0
+	cans = 0
+	if _drunk != null:
+		_set_intoxication(0.0)
 	meta.save_now()
 	_test_perks_on = false
 	if fresh_tuning:
@@ -399,6 +414,7 @@ func _spawn_car() -> void:
 		speeds[_i] *= lerpf(1.0, float(tuning.overrev),
 			clampf(2.0 * float(_i) / float(_n - 1) - 1.0, 0.0, 1.0))
 	trans.redline_speeds = speeds
+	_sober_gears = speeds.duplicate()
 	car.transmission = trans
 	# $-path scaffolding the car script expects
 	var pivots := Node3D.new()
@@ -431,6 +447,9 @@ func _spawn_car() -> void:
 	_traction0 = float(car.lateral_traction)
 	# spawn on the road-graph node nearest the bake origin, at street level
 	add_child(car)
+	# Flos parents input agents at the tree root. Retire each one with its
+	# driver, or an unattended cabinet accumulates listeners on every retry.
+	car.tree_exiting.connect(car.input_agent.queue_free)
 	# stock stance: 1.2 - 0.81 = a 0.3 m drop onto the road; the monster stance
 	# starts at the same height above the tarmac, so it does not sink in
 	car.global_position = _spawn_pos() + Vector3.UP * (1.2 + (_ride - 0.81))
@@ -492,6 +511,8 @@ var _pickups: Node3D = null
 var cans := 0
 var _dbg_print := OS.has_environment("COPSLOP_DEBUG")
 var _drunk: CanvasLayer = null
+var _drunk_level := 0.0
+var _sober_gears: Array[float] = []
 var _tricks: Node3D = null
 var trick_score := 0
 var _landing_grace := 0.0
@@ -510,10 +531,12 @@ func _spawn_pickups() -> void:
 	_drunk.name = "DrunkLayer"
 	add_child(_drunk)
 	if OS.has_environment("COPSLOP_DRUNK_LEVEL"):
-		_drunk.set_level(clampf(float(OS.get_environment("COPSLOP_DRUNK_LEVEL")), 0.0, 1.0))
+		_set_intoxication(float(OS.get_environment("COPSLOP_DRUNK_LEVEL")))
 	# trick system: ramps + air/spin scoring (takeoff watch needs the wheels)
 	_tricks = TrickSystemScript.new()
 	_tricks.name = "Tricks"
+	_tricks.boost_mps = tuning.ramp_boost_mps
+	_tricks.boosted.connect(_ramp_call)
 	add_child(_tricks)
 	_tricks.setup(car, _ride + 0.8)  # stock: the original 1.6 m probe
 	_tricks.scatter_ramps(police.graph,
@@ -548,13 +571,33 @@ func _on_clean_landing() -> void:
 func _on_trick_scored(pts: int) -> void:
 	trick_score += pts
 
+func _ramp_call() -> void:
+	if commentary != null and not caught:
+		commentary.post("ramp")
+
+func _set_intoxication(level: float) -> void:
+	_drunk_level = clampf(level, 0.0, 1.0)
+	_drunk.set_level(_drunk_level)
+	# Always scale the purchased transmission, never the last pickup's result.
+	var box: TransmissionFlos = car.transmission
+	var last := _sober_gears.size() - 1
+	for i in range(1, last + 1):
+		var blend := clampf(2.0 * i / last - 1.0, 0.0, 1.0)
+		box.redline_speeds[i] = _sober_gears[i] * (1.0 + blend * _drunk_level * tuning.brew_speed_bonus)
+	box.gears.clear()
+	box.calculate_gears(Lib.rpm_to_omega(car.engine.get_engine_redline()))
+
 func _on_can_collected(n: int) -> void:
+	if caught:
+		return
 	cans = n
 	if _dbg_print:
 		print("[brews] collected n=", n)
 	police.boost_stage_clock(float(tuning.can_stage_boost))
 	if _drunk != null:
-		_drunk.set_level(float(cans) / float(tuning.brew_drunk_at))
+		_set_intoxication(float(cans) / maxf(1.0, tuning.brew_drunk_at))
+	if commentary != null:
+		commentary.post("brew")
 
 func _build_hud() -> void:
 	UiSkin.install()
@@ -578,7 +621,7 @@ func _build_hud() -> void:
 	hud = Label.new()
 	hud.add_theme_font_size_override("font_size", 20)
 	strip.add_child(hud)
-	# commentary subtitle strip (decision 11); doubles as the audio-stand-in
+	# Dispatch only. Host audio has no subtitle or end-card text.
 	subs_label = Label.new()
 	subs_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	subs_label.offset_top = -82.0
@@ -634,7 +677,7 @@ func _physics_process(dt: float) -> void:
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000000.0])
 	if _debug_on and OS.has_environment("COPSLOP_BUST_AT") and survived >= float(OS.get_environment("COPSLOP_BUST_AT")):
-		_bust()  # setpiece/roast probe hook
+		_bust()  # setpiece probe hook
 	if not caught:
 		_update_hud()
 	if _shot or OS.has_environment("COPSLOP_AUTO"):
@@ -680,7 +723,7 @@ func _drive(dt: float) -> void:
 	var speed_factor := lerpf(float(tuning.top_speed_floor), 1.0, c01)
 	# perk boost was authored as a ratio on engine_force; carry that ratio
 	# (times condition sag) onto the Flos torque curve
-	car.engine.power_scale = (float(tuning.engine_force) / _engine0) * speed_factor
+	car.engine.power_scale = (float(tuning.engine_force) / _engine0) * speed_factor * (1.0 + _drunk_level * tuning.brew_power_bonus)
 	# grip tuning authored as slip ratios; map onto lateral traction the
 	# same relative way
 	car.lateral_traction = _traction0 * (lerpf(float(tuning.grip_wrecked),
@@ -1252,7 +1295,7 @@ func _update_hud() -> void:
 	var txt := "%d mph    %d:%02d    coppers: %d" % [mph, m, s, cops_n]
 	txt = txt + "    wallet $%d" % int(meta.wallet) if meta != null else txt
 	if cans > 0:
-		txt += "    brews: %d" % cans
+		txt += "    brews: %d  +%d%% SPD" % [cans, roundi(_drunk_level * tuning.brew_speed_bonus * 100)]
 	if trick_score > 0:
 		txt += "    tricks: %d" % trick_score
 	if box_timer > 0.0:
@@ -2366,7 +2409,7 @@ func _arrest() -> void:
 ## Wreck fate (Slice 4): condition 0 stalls the engine. The car COASTS a
 ## wreck_hold-second death-slide on the existing drivable-wreck params (the
 ## wheels are settled, low wreck-grip is already live), then shares the run-end
-## tail with the bust path — same payout, save, card and roast. No new art,
+## tail with the bust path — same payout, save and card. No new art,
 ## setpiece or arrest audio: the smoke hook already exists, the card/overlay
 ## are reused, and caught=true gates the HUD off exactly like the bust path.
 func _wreck() -> void:
@@ -2392,12 +2435,6 @@ func _wreck() -> void:
 	# hold the death-slide for wreck_hold seconds, then share the tail.
 	await get_tree().create_timer(float(tuning.wreck_hold)).timeout
 	_end_run("WRECKED")
-	if roast == null:
-		roast = RoastScript.new()
-		roast.city = city_dir.trim_suffix("/").get_file()
-		add_child(roast)
-	roast.label = _bust_roast_label
-	roast.run(stats)
 	if OS.has_environment("COPSLOP_DEBUG"):
 		print("WRECKED at t=%.1fs" % survived)
 
@@ -2422,26 +2459,16 @@ func _bust() -> void:
 		_siren_pl.stop()  # chase wail gives way to the bust wail
 	_end_run("BUSTED")  # payout + stats + save, then the card
 	_rip_out_setpiece()
-	if roast == null:
-		# start roast immediately; it lands over the card whenever it lands
-		roast = RoastScript.new()
-		roast.city = city_dir.trim_suffix("/").get_file()
-		add_child(roast)
-	roast.label = _bust_roast_label
-	roast.run(stats)
 	if OS.has_environment("COPSLOP_DEBUG"):
 		print("BUSTED at t=%.1fs" % survived)
 
-# ---------- step 7: rip-out setpiece + live roast ----------
+# ---------- step 7: rip-out setpiece + broadcast ----------
 
 const BustSetpieceScript := preload("res://scripts/bust_setpiece.gd")
-const RoastScript := preload("res://scripts/roast.gd")
 
-# run stats feeding the live roast (decision 11 exception)
+# Run statistics
 var stats := {"seconds": 0.0, "top_mph": 0.0, "bust_mph": 0.0, "condition": 100.0,
 	"spike_hits": 0, "crashes": 0, "cops": 0}
-var roast: Node
-var _bust_roast_label: Label
 var _bust_fade: ColorRect
 var _bust_frames := 0
 
@@ -2462,18 +2489,6 @@ func _bust_overlay() -> void:
 	layer.add_child(_bust_fade)
 	_bust_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.move_child(_bust_fade, 0)  # fade UNDER the title card
-	_bust_roast_label = Label.new()
-	_bust_roast_label.text = ""
-	_bust_roast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_bust_roast_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_bust_roast_label.offset_left = 140.0
-	_bust_roast_label.offset_right = -140.0
-	_bust_roast_label.offset_top = -262.0
-	_bust_roast_label.offset_bottom = -166.0
-	_bust_roast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_bust_roast_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	UiSkin.over_scene(_bust_roast_label, 24, Color(0.97, 0.93, 0.78))
-	layer.add_child(_bust_roast_label)
 
 func _busted_update(dt: float) -> void:
 	if busted_t == 0.0:
@@ -2517,7 +2532,7 @@ var _last_payout := 0
 ## then show the end card. Slice 4 routes _wreck() through here too.
 func _end_run(verdict: String) -> void:
 	caught = true
-	stats["verdict"] = verdict  # Slice 4: handed to the live roast; tolerant of absence
+	stats["verdict"] = verdict
 	var payout := int(survived * float(tuning.payout_per_sec))
 	# beer can bonus: greed pays — brews collected are worth can_payout each
 	var can_bonus := cans * int(tuning.can_payout)
@@ -2534,20 +2549,44 @@ func _end_run(verdict: String) -> void:
 	# too (the wreck probe runs without COPSLOP_DEBUG), so this is unconditional.
 	print("[run] verdict=%s payout=%d (+%d brews +%d tricks) wallet=%d runs=%d best_survival=%.1f top_mph=%.1f" % [verdict, payout, can_bonus, trick_score, meta.wallet, meta.runs, meta.best_survival, float(stats["top_mph"])])
 	_show_busted_card(verdict)
+	_last_input_msec = Time.get_ticks_msec()
 	run_over_card = true  # slice 6: R is dead until the card is up
 
 var run_over_card := false  # slice 6: R restarts ONLY once the end card is up
 
-## Input pre-gui: keeps the attract idle clock honest, and ANY key/mouse
-## press ends the attract demo (back to the run-end card, still caught).
-func _input(event: InputEvent) -> void:
-	if _attract_on:
-		if (event is InputEventKey and event.pressed and not event.echo) \
-				or (event is InputEventMouseButton and event.pressed):
-			_end_attract()
-			return
+## The title does not respond to analog drift. A cabinet press on the idle
+## demo starts a new game directly, not the previous player's result card.
+func _cabinet_activity() -> void:
 	_last_input_msec = Time.get_ticks_msec()
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventJoypadButton or Cabinet.active(event):
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	if Cabinet.active(event): _last_input_msec = Time.get_ticks_msec()
+	if _attract_on:
+		if event is InputEventAction: return  # demo autopilot
+		get_viewport().set_input_as_handled()
+		var start: bool = event is InputEventJoypadButton or (event is InputEventKey and event.keycode != KEY_SPACE)
+		if not _attract_boot and start and Cabinet.confirm(event):
+			_stop_demo_input()
+			_session_live = true
+			_run_again()
+			return
+		if Cabinet.confirm(event) or (Cabinet.active(event) and (event is InputEventKey or event is InputEventMouseButton)):
+			_end_attract()
+		return
+	if not run_over_card or get_node_or_null("ShopLayer") != null: return
+	if event is InputEventMouse or event.is_action_pressed("restart"): return
+	get_viewport().set_input_as_handled()
+	var move := _card_nav.read_move(event)
+	var index := _card_buttons.find(get_viewport().gui_get_focus_owner())
+	if move != Vector2i.ZERO:
+		_card_buttons[posmod(maxi(index,0)+move.x+move.y, _card_buttons.size())].grab_focus()
+	elif Cabinet.confirm(event):
+		_card_buttons[maxi(index,0)].pressed.emit()
 
 ## Capstone-UNLOCK easter egg: first boot after a capstone perk is newly
 ## owned plays one intro clip (same machinery, same skip rules as before),
@@ -2607,6 +2646,13 @@ func _begin_attract(boot := false) -> void:
 		add_child(_attract)
 		_attract_on = true
 		return
+	var shop := get_node_or_null("ShopLayer")
+	if shop != null: shop.queue_free()
+	var card := get_node_or_null("BustLayer") as CanvasLayer
+	if card != null: card.visible = false
+	if commentary != null:
+		commentary.queue_free()
+		commentary = null
 	# the arrest setpiece is mid-animation holding cop refs: park it BEFORE
 	# the streets are cleared or its _physics_process trips over freed pawns
 	for c in get_children():
@@ -2661,8 +2707,15 @@ func _begin_attract(boot := false) -> void:
 		print("[attract] engaged after idle card")
 
 
+func _stop_demo_input() -> void:
+	for action in ["throttle", "brake", "steer_left", "steer_right"]:
+		_auto_act(action, false)
+
 func _end_attract() -> void:
 	_attract_on = false
+	if not _attract_boot and has_node("BustLayer"):
+		get_node("BustLayer").visible = true
+		_card_buttons[1].grab_focus()
 	if _attract_boot:
 		# the title was the boot screen: the first keypress BUILDS and
 		# STARTS the run (city, car, police, HUD, audio all appear now)
@@ -2673,7 +2726,7 @@ func _end_attract() -> void:
 		if _egg_pending:
 			_egg_pending = false
 			_play_capstone_egg()
-	_auto_act("throttle", false)  # release the autopilot's held throttle
+	_stop_demo_input()
 	if _attract != null and is_instance_valid(_attract):
 		_attract.queue_free()
 	_attract = null
@@ -2702,8 +2755,8 @@ func _show_busted_card(verdict: String = "BUSTED") -> void:
 	if verdict == "WRECKED":
 		big_title = "WRECKED"
 		big_color = UiSkin.ORANGE
-	# The card lives in two bands, top (verdict + payout) and bottom (roast,
-	# buttons, stats), each on a scrim; the middle stays clear for the setpiece.
+	# The card lives in two bands, top (verdict + payout) and bottom
+	# (buttons, stats), each on a scrim; the middle stays clear for the setpiece.
 	layer.add_child(UiSkin.scrim(true, 330.0))
 	layer.add_child(UiSkin.scrim(false, 340.0, 0.88))
 	var big := Label.new()
@@ -2723,7 +2776,7 @@ func _show_busted_card(verdict: String = "BUSTED") -> void:
 	var bm := int(meta.best_survival) / 60
 	var bs := int(meta.best_survival) % 60
 	var sub := Label.new()
-	sub.text = "survived %d:%02d    best %d:%02d    press R to run it back" % [m, s, bm, bs]
+	sub.text = "survived %d:%02d    best %d:%02d    STICK: select    BUTTON: confirm" % [m, s, bm, bs]
 	sub.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	sub.offset_top = -66.0
 	sub.offset_bottom = -30.0
@@ -2755,14 +2808,18 @@ func _show_busted_card(verdict: String = "BUSTED") -> void:
 	# shop_ui save the frame to /tmp/cop_slop_shop.png (bounded, dev-only).
 	if OS.has_environment("COPSLOP_SHOT_SHOP"):
 		get_tree().create_timer(1.5).timeout.connect(_open_shop)
-	row.add_child(_card_button("RUN AGAIN", _run_again))
+	var again := _card_button("RUN AGAIN", _run_again)
+	row.add_child(again)
+	_card_buttons = [tree_btn, again]
+	tree_btn.grab_focus()
 	_bust_overlay()
 
 ## Card buttons share one skin; the probe (and a mouse) just need `pressed`.
 func _card_button(txt: String, fn: Callable) -> Button:
 	var b := Button.new()
 	b.text = txt
-	b.custom_minimum_size = Vector2(320.0, 60.0)
+	b.custom_minimum_size = Vector2(350.0, 68.0)
+	b.add_theme_stylebox_override("focus", UiSkin.cabinet_focus())
 	b.add_theme_font_size_override("font_size", 24)
 	b.pressed.connect(fn)
 	return b
@@ -2785,9 +2842,11 @@ func _open_shop() -> void:
 	if subs_label != null:
 		subs_label.visible = false
 	var shop = ShopUIScript.new()
+	shop.layer = 50
 	shop.name = "ShopLayer"
 	add_child(shop)
 	shop.connect("closed", _run_again)
+	shop.activity.connect(_cabinet_activity)
 	shop.call("open", meta)
 
 # ---------- playtest fixes 2026-11-27: crash recovery + live audio ----------

@@ -1,23 +1,14 @@
 extends Node
-## Commentary system (decision 11): event-keyed line pools, TWO channels —
-## hype chase-watch HOST and fake DISPATCH (dispatch doubles as escalation
-## feedback). Lines + .ogg baked OFFLINE by the asset pipeline; game picks a
-## random line per event. Zero runtime LLM for events. Live roast is step 7.
-## Line pools live in data/commentary/<city>.json (city flavor externalized).
-## Audio convention (filled by asset pipeline): data/commentary/audio/<city>/<event>.<n>.ogg
-## n matches the line index in the json pool; absent => subtitle-only placeholder.
-
+## Written and rendered offline. Only dispatch has a subtitle channel.
 var lines := {}                 # event -> {"channel": "host"/"dispatch", "lines": [...]}
 var city := "tampa"
 var hud: Label                  # subtitle strip (null-safe)
 var _now := 0.0
 var _last_any := -999.0         # global gap gate
 var _last_use := {}             # event -> sim time last used (per-event cooldown)
-var _last_pick := {}            # event -> last line index (no immediate repeats)
-var _audio_cache := {}
+static var _last_pick := {}  # avoid repeating the same opener across restarts
 var _subs_left := 0.0
-var _aud := []                  # rotating AudioStreamPlayers
-
+var _voice: AudioStreamPlayer
 
 func load_city(dir: String) -> void:
 	city = dir.trim_suffix("/").get_file()
@@ -49,6 +40,10 @@ func post(event: String, ctx: Dictionary = {}, priority := false) -> void:
 	var arr: Array = pool.get("lines", [])
 	if arr.is_empty():
 		return
+	var host: bool = pool.get("channel") == "host"
+	var ending := event in ["bust", "wrecked"]
+	if host and not ending and _voice != null and _voice.playing:
+		return  # don't step on the punchline
 	# pacing: one line at a time, but big beats always talk
 	if not priority and _now - _last_any < 6.0:
 		return
@@ -68,30 +63,23 @@ func post(event: String, ctx: Dictionary = {}, priority := false) -> void:
 		line = line.replace("{" + str(k) + "}", str(ctx[k]))
 	var channel := String(pool.get("channel", "dispatch"))
 	print("[say %s] %s" % [channel, line])
-	if hud != null:
-		var tag := "DISPATCH" if channel == "dispatch" else "HOST"
-		hud.text = "%s: %s" % [tag, line]
+	if host:
+		if ending and hud != null:
+			hud.text = ""
+		_play_audio(event, idx)
+	elif hud != null:
+		hud.text = "DISPATCH: " + line
 		_subs_left = 4.0
-	_play_audio(event, idx)
-
 
 func _play_audio(event: String, idx: int) -> void:
-	var path := "res://data/commentary/audio/%s/%s.%d.ogg" % [city, event, idx]
-	if not FileAccess.file_exists(path):
-		return  # placeholder catalog: no baked audio yet
-	var stream: AudioStream = _audio_cache.get(path)
-	if stream == null:
-		stream = load(path)
-		_audio_cache[path] = stream
-	if stream == null:
+	if OS.has_environment("COPSLOP_QUIET"):
 		return
-	if _aud.is_empty():
-		for i in 3:
-			var p := AudioStreamPlayer.new()
-			add_child(p)
-			_aud.append(p)
-	for p in _aud:
-		if not p.playing:
-			p.stream = stream
-			p.play()
-			return
+	var path := "res://data/commentary/audio/host/%s.%d.ogg" % [event, idx]
+	if not ResourceLoader.exists(path):
+		push_warning("Missing host take: " + path)
+		return
+	if _voice == null:
+		_voice = AudioStreamPlayer.new()
+		add_child(_voice)
+	_voice.stream = load(path)
+	_voice.play()

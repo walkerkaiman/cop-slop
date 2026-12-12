@@ -1,166 +1,186 @@
 extends CanvasLayer
-## shop_ui: the POWER-UPS perk shop, a paused-style overlay on the frozen run
-## (Slice 3: the real table — 4 category columns x 3 tier rows, read straight
-## off perk_tree.CATEGORIES).
-##
-## Layout follows .hermes/plans/roguelike/mockups/shop.html: header with the
-## wallet on the right, one card per perk (name / desc / cost button), a chevron
-## marking the tier chain, GO RACING bottom-right. Owned rows are permanent and
-## tinted green; the next tier is dimmed + LOCKED until perk_tree.tier_ok says
-## otherwise; an affordable unlocked row gets a BUY button.
-## Talks to meta_state only; emits `closed` when GO RACING is pressed.
-
+## Grid follows the perk table. Every card is reachable, even if the only
+## possible purchase is in another column. The footer explains the selection.
 signal closed
-
-const PerkTreeScript := preload("res://scripts/perk_tree.gd")
-const UiSkin := preload("res://scripts/ui_skin.gd")
-
-const CARD_FILL := Color(0.075, 0.08, 0.1, 1.0)
-
-var meta: RefCounted = null
-var _wallet_label: Label
-# id -> {panel, name, desc, button, perk}
-var _rows := {}
-var _built := false
+signal activity
+const Perks := preload("res://scripts/perk_tree.gd")
+const Ui := preload("res://scripts/ui_skin.gd")
+const Cabinet := preload("res://scripts/cabinet.gd")
+const INKS := [Ui.SUN, Ui.MINT, Color("8cbefa"), Color("ff8970")]
+const PITCH := Vector2(375,126)
+const LEFT := 59
+var meta: RefCounted
+var _wallet: Label
+var _detail: Label
+var _note: Label
+var _go: Button
+var _columns := []
+var _nav := Cabinet.new()
+var _at := Vector2i.ZERO
+var _closing := false
 var _shop_shotted := false
 
-## (re)build the screen for this meta instance, then refresh every row.
 func open(m: RefCounted) -> void:
 	meta = m
-	if not _built:
-		_build()
-		_built = true
+	if _columns.is_empty(): _build()
 	_refresh()
+	var first := _go
+	for column in _columns:
+		for cell in column:
+			if meta.can_buy(cell.perk):
+				first = cell.button
+				break
+		if first != _go: break
+	first.grab_focus()
 
 func _build() -> void:
-	UiSkin.install()
-	var dim := ColorRect.new()
-	dim.color = Color(UiSkin.INK, 0.93)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
+	Ui.install()
+	Ui.block(self,Rect2(0,0,1600,900),Ui.NAVY)
+	var art := Ui.cover(self)
+	art.modulate = Color(1,1,1,0.25)
+	Ui.block(self,Rect2(0,140,1600,760),Color("090f20f8"))
+	Ui.print_label(self,"POWER-UPS",Rect2(LEFT,17,397,96),78,Ui.PAPER,true)
+	Ui.block(self,Rect2(448,42,3,60),Ui.CORAL)
+	Ui.print_label(self,"Spend your bail fund.\nUpgrades last this session.",Rect2(477,30,640,80),20,Ui.PAPER)
+	Ui.print_label(self,"WALLET",Rect2(1100,24,441,30),17,Ui.PAPER).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_wallet = Ui.print_label(self,"",Rect2(980,43,561,73),57,Ui.MINT,true)
+	_wallet.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	for category in Perks.CATEGORIES:
+		var x := _columns.size()
+		var start := LEFT + x * PITCH.x
+		var ink: Color = INKS[x]
+		var icon := TextureRect.new()
+		icon.texture = load("res://assets/ui/%s.svg" % category)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.position = Vector2(start,157)
+		icon.size = Vector2(41,41)
+		icon.modulate = ink
+		add_child(icon)
+		Ui.print_label(self,category.to_upper(),Rect2(start+55,149,300,54),33,ink,true)
+		var column := []
+		for perk in Perks.CATEGORIES[category]:
+			column.append(_card(perk,Vector2i(x,column.size()),ink))
+		_columns.append(column)
+	Ui.block(self,Rect2(LEFT,730,1482,2),Color("344259"))
+	_detail = Ui.print_label(self,"",Rect2(LEFT,749,1080,49),29,Ui.PAPER,true)
+	_note = Ui.print_label(self,"",Rect2(LEFT,808,1090,44),20,Ui.SUN)
+	_go = Button.new()
+	_go.text = "GO RACING  >>"
+	_go.position = Vector2(1184,761)
+	_go.size = Vector2(356,90)
+	_go.add_theme_font_override("font",Ui.display())
+	_go.add_theme_font_size_override("font_size",34)
+	for state in ["normal","hover","pressed"]:
+		_go.add_theme_stylebox_override(state,Ui.box(Ui.CORAL,Ui.CORAL,0,6))
+	for state in ["font_color","font_hover_color","font_focus_color","font_pressed_color"]:
+		_go.add_theme_color_override(state,Ui.NAVY)
+	_go.add_theme_stylebox_override("focus",Ui.cabinet_focus())
+	_go.pressed.connect(_race)
+	_go.focus_entered.connect(_go_focus)
+	add_child(_go)
 
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		margin.add_theme_constant_override(side, 44)
-	add_child(margin)
+func _card(perk: Dictionary, pos: Vector2i, ink: Color) -> Dictionary:
+	var b := Button.new()
+	b.name = "Perk_" + perk.id
+	b.position = Vector2(LEFT,217)+Vector2(pos)*PITCH
+	b.size = Vector2(357,110)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_override("font",Ui.mono(800))
+	b.add_theme_font_size_override("font_size",18)
+	b.add_theme_stylebox_override("focus",Ui.cabinet_focus())
+	add_child(b)
+	var title := Ui.print_label(b,perk.name,Rect2(19,7,331,48),29,Ui.PAPER,true)
+	var tier := Ui.print_label(b,"%02d" % (pos.y+1),Rect2(276,59,60,35),19,ink)
+	tier.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	Ui.block(b,Rect2(0,12,4,86),ink)
+	b.focus_entered.connect(_select.bind(pos))
+	b.pressed.connect(_buy.bind(pos))
+	return {"button":b,"perk":perk,"title":title}
 
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 20)
-	margin.add_child(col)
+func _select(pos: Vector2i) -> void:
+	_at = pos
+	var perk: Dictionary = _columns[pos.x][pos.y].perk
+	_detail.text = perk.desc
+	var action := "BUTTON: BUY"
+	if meta.owns(perk.id): action = "INSTALLED"
+	elif not Perks.tier_ok(perk.id,meta.perks): action = "NEEDS " + Perks.BY_ID[perk.prev].name
+	elif not meta.can_buy(perk): action = "$%d SHORT" % (perk.cost-meta.wallet)
+	_note.text = "STICK: MOVE    /    %s    /    UP FROM TOP: GO RACING" % action
 
-	# head: title left, wallet right (mockup .head)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 40)
-	col.add_child(head)
-	var title := Label.new()
-	title.text = "POWER-UPS — WHAT YOU BUY IS FOREVER"
-	UiSkin.heading(title, 50)          # red is kept for what can be bought
-	title.size_flags_vertical = Control.SIZE_SHRINK_END
-	head.add_child(title)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(spacer)
-	_wallet_label = Label.new()
-	_wallet_label.add_theme_font_override("font", UiSkin.mono(800))
-	_wallet_label.add_theme_font_size_override("font_size", 34)
-	_wallet_label.add_theme_color_override("font_color", UiSkin.GREEN)
-	_wallet_label.size_flags_vertical = Control.SIZE_SHRINK_END
-	head.add_child(_wallet_label)
+func _go_focus() -> void:
+	_detail.text = "Start the next chase. Unspent cash stays in your wallet."
+	_note.text = "STICK: RETURN TO GRID    /    BUTTON: GO RACING"
 
-	# grid: one column per category, in CATEGORIES order — so the ENGINE column
-	# is first, which is what the loop probe's first-BUY-button click relies on
-	var grid := HBoxContainer.new()
-	grid.add_theme_constant_override("separation", 18)
-	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(grid)
-	for cat in PerkTreeScript.CATEGORIES:
-		grid.add_child(_column(String(cat), PerkTreeScript.CATEGORIES[cat] as Array))
+func _input(event: InputEvent) -> void:
+	if not visible or _closing or event is InputEventMouse: return
+	get_viewport().set_input_as_handled()
+	if Cabinet.active(event): activity.emit()
+	var move := _nav.read_move(event)
+	if Cabinet.confirm(event):
+		if _go.has_focus(): _race()
+		else: _buy(_at)
+	elif move != Vector2i.ZERO:
+		var x := posmod(_at.x+move.x,_columns.size())
+		var last: int = _columns[x].size()-1
+		var y := _at.y + move.y
+		if _go.has_focus(): y = last if move.y < 0 else 0
+		if y<0 or y>last: _go.grab_focus()
+		else: _columns[x][y].button.grab_focus()
 
-	var exit_row := HBoxContainer.new()
-	col.add_child(exit_row)
-	var exit_spacer := Control.new()
-	exit_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	exit_row.add_child(exit_spacer)
-	var go := Button.new()
-	go.text = "GO RACING >>"
-	go.custom_minimum_size = Vector2(320, 64)
-	go.add_theme_font_size_override("font_size", 26)
-	UiSkin.primary(go)
-	go.pressed.connect(_on_go_racing)
-	exit_row.add_child(go)
-
-## One category column: header + a card per tier row, chevrons between rows.
-func _column(cat: String, perks: Array) -> Control:
-	var box := VBoxContainer.new()
-	box.name = "Cat_%s" % cat.to_upper()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 6)
-	var head := Label.new()
-	head.text = cat.to_upper()
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiSkin.heading(head, 28, UiSkin.MUTED)
-	box.add_child(head)
-	for i in perks.size():
-		var perk: Dictionary = perks[i]
-		box.add_child(_card(perk))
-		if i < perks.size() - 1:
-			var chev := Label.new()
-			chev.text = "↓"
-			chev.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			chev.add_theme_font_size_override("font_size", 18)
-			chev.add_theme_color_override("font_color", UiSkin.DIM)
-			box.add_child(chev)
-	return box
-
-## One perk card: name + desc, plus the cost/OWNED/LOCKED button.
-func _card(perk: Dictionary) -> Control:
-	var id := String(perk["id"])
-	var panel := PanelContainer.new()
-	panel.name = "Perk_%s" % id
-	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL   # three tiers share the column height
-	var sb := UiSkin.box(CARD_FILL, UiSkin.LINE, 2, 8, 16.0, 14.0)
-	panel.add_theme_stylebox_override("panel", sb)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
-	panel.add_child(box)
-	var name_lbl := Label.new()
-	name_lbl.text = String(perk["name"])
-	name_lbl.add_theme_font_override("font", UiSkin.mono(700))
-	name_lbl.add_theme_font_size_override("font_size", 21)
-	box.add_child(name_lbl)
-	var desc_lbl := Label.new()
-	desc_lbl.text = String(perk["desc"])
-	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL   # pins the button to the card foot
-	desc_lbl.add_theme_font_size_override("font_size", 16)
-	desc_lbl.add_theme_color_override("font_color", UiSkin.MUTED)
-	box.add_child(desc_lbl)
-	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(0, 42)
-	btn.add_theme_font_size_override("font_size", 18)
-	btn.pressed.connect(_buy.bind(id))
-	box.add_child(btn)
-	_rows[id] = {"panel": panel, "name": name_lbl, "desc": desc_lbl,
-		"button": btn, "style": sb, "perk": perk}
-	return panel
-
-## meta.buy -> refresh rows + wallet. Purchases are saved immediately: the GO
-## RACING reload re-enters main._ready, which re-reads the save and re-applies
-## the tree to a fresh tuning (no process-static carry-over).
-func _buy(id: String) -> void:
-	if meta == null:
-		return
-	var row: Dictionary = _rows.get(id, {})
-	if row.is_empty():
-		return
-	if meta.buy(row["perk"]):
-		meta.save_now()
-		_play_buy_blip()
+func _buy(pos: Vector2i) -> void:
+	var cell: Dictionary = _columns[pos.x][pos.y]
+	cell.button.grab_focus()
+	if not meta.buy(cell.perk): return
+	meta.save_now()
+	_play_buy_blip()
 	_refresh()
+	_select(pos)
 
-## Slice 6: one synth blip on a successful buy (no audio assets yet — the
-## engine/siren are runtime-synthesized too). COPSLOP_QUIET suppresses it.
+func _race() -> void:
+	if _closing: return
+	_closing = true
+	closed.emit()
+
+func _refresh() -> void:
+	_wallet.text = "$%d" % meta.wallet
+	for column in _columns:
+		for cell in column:
+			var b: Button = cell.button
+			var perk: Dictionary = cell.perk
+			var ink := Ui.SUN
+			var fill := Color("1d2a40")
+			var title_color := Ui.PAPER
+			b.text = "BUY  $%d" % perk.cost
+			if meta.owns(perk.id):
+				b.text = "OWNED"
+				fill = Color("12353a")
+				ink = Ui.MINT
+			elif not Perks.tier_ok(perk.id,meta.perks):
+				b.text = "LOCKED  $%d" % perk.cost
+				fill = Color("111a2e")
+				title_color = Color("a3afc2")
+				ink = Color("91a0b8")
+			elif not meta.can_buy(perk):
+				b.text = "$%d  /  $%d SHORT" % [perk.cost,perk.cost-meta.wallet]
+				ink = Color("ff967c")
+			cell.title.add_theme_color_override("font_color",title_color)
+			for state in ["normal","pressed","hover"]:
+				var color := fill if state=="normal" else fill.lightened(0.08)
+				var box := Ui.box(color,Color.TRANSPARENT,0,6,19,0)
+				box.content_margin_top = 50
+				b.add_theme_stylebox_override(state,box)
+			for key in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+				b.add_theme_color_override(key,ink)
+	# dev shot hook (slice-3 proof): AFTER button text is written, two frames
+	# out, save the built shop to /tmp/cop_slop_shop.png.
+	if OS.has_environment("COPSLOP_SHOT_SHOP") and not _shop_shotted:
+		_shop_shotted = true
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var img := get_viewport().get_texture().get_image()
+		img.save_png("/tmp/cop_slop_shop.png")
+		print("[shopshot] saved /tmp/cop_slop_shop.png")
+
 func _play_buy_blip() -> void:
 	if OS.has_environment("COPSLOP_QUIET"):
 		return
@@ -183,69 +203,3 @@ func _play_buy_blip() -> void:
 	add_child(pl)
 	pl.play()
 	pl.finished.connect(pl.queue_free)
-
-func _on_go_racing() -> void:
-	emit_signal("closed")
-
-func _refresh() -> void:
-	if meta == null:
-		return
-	_wallet_label.text = "WALLET   $%d" % int(meta.wallet)
-	for id in _rows:
-		var row: Dictionary = _rows[id]
-		var perk: Dictionary = row["perk"]
-		var btn: Button = row["button"]
-		var name_lbl: Label = row["name"]
-		var desc_lbl: Label = row["desc"]
-		var sb: StyleBoxFlat = row["style"]
-		var cost := int(perk["cost"])
-		name_lbl.text = String(perk["name"])
-		# four states, each with its own border, button and text weight:
-		#   OWNED green  |  BUY red + filled button  |  short of cash: amber price
-		#   LOCKED: greyed, but the description stays readable for planning
-		var border := UiSkin.LINE
-		var fill := CARD_FILL
-		var name_color := UiSkin.TEXT
-		var desc_color := UiSkin.MUTED
-		var price_color := UiSkin.MUTED
-		btn.disabled = true
-		for key in ["normal", "hover", "pressed"]:
-			btn.remove_theme_stylebox_override(key)
-		if meta.owns(id):
-			# permanent: owned-ness comes from the save file (meta.perks)
-			name_lbl.text = "%s   OWNED" % String(perk["name"])
-			btn.text = "OWNED"
-			border = UiSkin.GREEN
-			fill = Color(0.07, 0.15, 0.11, 1.0)
-			price_color = UiSkin.GREEN
-		elif not PerkTreeScript.tier_ok(id, meta.perks):
-			btn.text = "LOCKED  $%d" % cost
-			border = Color(UiSkin.LINE, 0.55)
-			fill = Color(0.05, 0.055, 0.07, 1.0)
-			name_color = UiSkin.MUTED
-			desc_color = UiSkin.DIM.lightened(0.25)
-			price_color = UiSkin.DIM.lightened(0.25)
-		elif meta.can_buy(perk):
-			btn.text = "BUY  $%d" % cost
-			btn.disabled = false
-			border = UiSkin.RED
-			fill = Color(0.12, 0.07, 0.075, 1.0)
-			UiSkin.primary(btn)
-		else:
-			# unlocked but out of reach: the price, and how far off it is
-			btn.text = "$%d  ·  $%d short" % [cost, cost - int(meta.wallet)]
-			price_color = UiSkin.AMBER
-		sb.border_color = border
-		sb.bg_color = fill
-		name_lbl.add_theme_color_override("font_color", name_color)
-		desc_lbl.add_theme_color_override("font_color", desc_color)
-		btn.add_theme_color_override("font_disabled_color", price_color)
-	# dev shot hook (slice-3 proof): AFTER button text is written, two frames
-	# out, save the built shop to /tmp/cop_slop_shop.png.
-	if OS.has_environment("COPSLOP_SHOT_SHOP") and not _shop_shotted:
-		_shop_shotted = true
-		await get_tree().process_frame
-		await get_tree().process_frame
-		var img := get_viewport().get_texture().get_image()
-		img.save_png("/tmp/cop_slop_shop.png")
-		print("[shopshot] saved /tmp/cop_slop_shop.png")

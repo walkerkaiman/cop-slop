@@ -30,6 +30,9 @@ extends Resource
 @export var can_stage_boost := 0.12    # director stage-clock multiplier added per can
 @export var can_scale := 4.5           # visual scale (4.5x = 55 cm can, readable at speed)
 @export var can_trigger := 6.0         # pickup box half-extents (m)
+@export var brew_speed_bonus := 0.35   # extra top gear at full shader intensity
+@export var brew_power_bonus := 0.55   # extra pull, including launch gears
+@export var ramp_boost_mps := 11.0    # one forward kick on ramp entry
 @export var brew_drunk_at := 30        # brews collected = fully-drunk screen
 
 # ---- trick system (Tony-Hawk-style air + spin scoring) ----

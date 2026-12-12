@@ -129,3 +129,48 @@ static func scrim(at_top: bool, height: float, strength: float = 0.78) -> Textur
 	else:
 		r.offset_top = -height
 	return r
+
+# Cabinet screens: screen-print inks shared with the sunset key art.
+const PAPER := Color("fff0ce")
+const SUN := Color("ffcb51")
+const CORAL := Color("ff6045")
+const MINT := Color("71e6ce")
+const NAVY := Color("090f20")
+const COVER := preload("res://assets/ui/gulf_run.webp")
+
+static func cabinet_focus() -> StyleBoxFlat:
+	var focus := box(Color.TRANSPARENT, SUN, 5, 7, 0, 0)
+	focus.set_expand_margin_all(5)
+	return focus
+
+static func print_label(parent: Node, value: String, rect: Rect2, px: int, ink: Color, condensed := false) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.position = rect.position
+	label.size = rect.size
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_override("font", display() if condensed else mono(700))
+	label.add_theme_font_size_override("font_size", px)
+	label.add_theme_color_override("font_color", ink)
+	parent.add_child(label)
+	return label
+
+static func block(parent: Node, rect: Rect2, ink: Color) -> ColorRect:
+	var bar := ColorRect.new()
+	bar.position = rect.position
+	bar.size = rect.size
+	bar.color = ink
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(bar)
+	return bar
+
+static func cover(parent: Node) -> TextureRect:
+	var image := TextureRect.new()
+	image.texture = COVER
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(image)
+	return image

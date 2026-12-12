@@ -1,7 +1,7 @@
 extends Node3D
 ## Beer can pickups: tuning.can_count cans scattered on random road-graph
 ## nodes. Collecting one = payout bonus at run end (tuning.can_payout) AND
-## faster police escalation (director stage clock boost) — greed is risk.
+## faster police escalation; the same per-run level raises blur and speed.
 ##
 ## Can visual = procedural beer_can GLB, spun + bobbed so it reads at speed.
 
@@ -31,17 +31,21 @@ func setup(graph: RefCounted, player: Node3D, count: int, vis_scale: float = 4.5
 	_player = player
 	_vis_scale = vis_scale
 	_trigger = trigger_m
-	var keys: Array = graph.nodes.keys()
+	# Never start a new run already drunk. Filter candidates once so even a
+	# tiny map with no eligible street cannot spin forever in placement.
+	var keys: Array = []
+	for key in graph.nodes:
+		var point: Vector3 = graph.nodes[key]
+		if absf(point.y) <= 1.0 and point.distance_to(player.global_position) > trigger_m + 8.0:
+			keys.append(key)
 	if keys.is_empty():
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(graph.nodes.size()) * 7919
 	var placed := 0
-	while placed < count and not keys.is_empty():
+	while placed < count:
 		var k: String = keys[rng.randi_range(0, keys.size() - 1)]
 		var p: Vector3 = graph.nodes[k]  # (x, y=elev, z)
-		if p.y > 1.0 or p.y < -1.0:
-			continue  # keep pickups street-level
 		var can := _make_can(rng)
 		can.position = Vector3(p.x + rng.randf_range(-3.0, 3.0),
 			p.y + 0.75,

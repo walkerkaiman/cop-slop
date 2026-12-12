@@ -11,3 +11,6 @@
 - beer_can_open.mp3: can-open crack + fizz pickup SFX, Pixabay Content
   License (no attribution required), via pixabay.com sound-effects
   (alex_jauk opening-beer-can-noise-421403), 2026-11-28
+- data/commentary/audio/host/: original Cop Slop commentary, synthesized
+  with Microsoft en-US-GuyNeural via edge-tts, then EQ, compression and
+  loudness normalization in FFmpeg. Regeneration: bake/render_host.py.

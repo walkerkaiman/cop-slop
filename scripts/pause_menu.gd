@@ -3,7 +3,7 @@ extends CanvasLayer
 ## the shop (no scene assets). PROCESS_MODE_ALWAYS so it runs while the tree
 ## is paused; everything else freezes.
 ##
-## Sections: SYSTEM (resume / restart / quit), SAVE (meta.save_now), SETTINGS
+## Sections: SYSTEM (resume / restart), SAVE (meta.save_now), SETTINGS
 ## (master volume, persisted to user://settings.json via game_settings.gd).
 ## Ignored while the shop overlay is open — the shop owns the pause state.
 
@@ -12,6 +12,9 @@ const UiSkin := preload("res://scripts/ui_skin.gd")
 
 var meta: RefCounted = null       # main hands its meta_state instance
 var _panel: Control
+signal idle_expired
+var idle_seconds := 0.0
+var _last_activity := 0
 var _open := false
 var _saved_lbl: Label
 var _slider: HSlider
@@ -37,10 +40,37 @@ func _auto_pause_shot() -> void:
 	img.save_png("/tmp/cop_slop_pause.png")
 	print("[pauseshot] saved /tmp/cop_slop_pause.png")
 
+const Cabinet := preload("res://scripts/cabinet.gd")
+var _nav := Cabinet.new()
+var _options: Array[Control] = []
+
+func _process(_delta: float) -> void:
+	if _open and idle_seconds > 0 and Time.get_ticks_msec() - _last_activity > idle_seconds * 1000.0:
+		_open = false
+		get_tree().paused = false
+		idle_expired.emit()
+
 func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause_menu"):
+	var main := get_parent()
+	if main.get_node_or_null("Attract") != null or main.get_node_or_null("ShopLayer") != null \
+			or main.get_node_or_null("BustLayer") != null or get_tree().get_first_node_in_group("intro_video") != null:
+		return
+	if event.is_action_pressed("pause_menu") or (not _open and Cabinet.confirm(event) and (event is InputEventJoypadButton or event.keycode != KEY_SPACE)):
 		get_viewport().set_input_as_handled()
 		_toggle()
+		return
+	if _open and Cabinet.active(event): _last_activity = Time.get_ticks_msec()
+	if not _open or event is InputEventMouse: return
+	get_viewport().set_input_as_handled()
+	var selected := maxi(0, _options.find(get_viewport().gui_get_focus_owner()))
+	var move := _nav.read_move(event)
+	if move.y:
+		_options[posmod(selected + move.y, _options.size())].grab_focus()
+	elif move.x and _options[selected] == _slider:
+		_slider.value += move.x * _slider.step
+	elif Cabinet.confirm(event):
+		if _options[selected] is Button: (_options[selected] as Button).pressed.emit()
+		else: _options[0].grab_focus()
 
 func _toggle() -> void:
 	if get_tree() == null:
@@ -53,6 +83,15 @@ func _toggle() -> void:
 	var hud_layer := get_node_or_null("../HudLayer") as CanvasLayer
 	if hud_layer != null:
 		hud_layer.visible = not _open   # the menu owns the screen; no readouts ghosting behind it
+	if _open:
+		_last_activity = Time.get_ticks_msec()
+		_nav = Cabinet.new()
+		_options[0].grab_focus()
+	else:
+		get_viewport().gui_release_focus()
+		# Flos caches input edges. Do not resume with a stale held throttle.
+		for action in ["throttle", "brake", "steer_left", "steer_right", "handbrake"]:
+			if get_parent().has_method("_auto_act"): get_parent()._auto_act(action, false)
 	if _open and _saved_lbl != null:
 		_saved_lbl.text = "wallet $%d   runs %d   best %d:%02d" % [
 			int(meta.wallet) if meta != null else 0,
@@ -74,10 +113,6 @@ func _restart_run() -> void:
 	visible = false
 	get_tree().paused = false
 	get_tree().reload_current_scene()
-
-func _quit_game() -> void:
-	get_tree().paused = false
-	get_tree().quit()
 
 func _do_save() -> void:
 	if meta != null:
@@ -134,7 +169,7 @@ func _build() -> void:
 	box.add_child(resume)
 	box.add_child(_menu_button("SAVE", _do_save))
 	box.add_child(_menu_button("RESTART RUN", _restart_run))
-	box.add_child(_menu_button("QUIT TO DESKTOP", _quit_game))
+	# No exit-to-desktop button on the public cabinet.
 
 	var sethead := Label.new()
 	sethead.text = "SETTINGS"
@@ -161,6 +196,8 @@ func _build() -> void:
 	_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_slider.value_changed.connect(_set_master_volume)
 	volrow.add_child(_slider)
+	_slider.add_theme_stylebox_override("focus", UiSkin.cabinet_focus())
+	_options.append(_slider)
 
 func _menu_button(label: String, action: Callable) -> Button:
 	var b := Button.new()
@@ -168,4 +205,6 @@ func _menu_button(label: String, action: Callable) -> Button:
 	b.custom_minimum_size = Vector2(0, 56)
 	b.add_theme_font_size_override("font_size", 22)
 	b.pressed.connect(action)
+	b.add_theme_stylebox_override("focus", UiSkin.cabinet_focus())
+	_options.append(b)
 	return b
