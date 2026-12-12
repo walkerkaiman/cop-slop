@@ -3,14 +3,14 @@
   "race_start": {
    "channel": "host",
    "lines": [
-    "Welcome to the Gulf Coast. Our driver just saw the parking rates.",
-    "Good afternoon. We interrupt traffic to bring you considerably worse traffic.",
-    "Live from Florida, where the turn signal is still in its original packaging.",
-    "He said he knew a shortcut. Carol, put the clock up.",
-    "We have a full tank, a helicopter, and absolutely no adult supervision.",
-    "Our driver has elected to represent himself. You can tell by the driving.",
-    "Welcome back to Cop Slop. The rental agreement is already in pieces.",
-    "A brief reminder. The blue lights behind you are not a pace car."
+    "And we're OFF! Welcome to the Gulf Coast, folks! He just saw the parking rates!",
+    "Here we GO! We interrupt traffic to bring you considerably WORSE traffic!",
+    "We're LIVE in Florida! And that turn signal is still in its original packaging!",
+    "He's going for it! He's really going for it! START THE CLOCK!",
+    "Full tank! Chopper overhead! And absolutely NO adult supervision!",
+    "He's out of the gate! Oh boy, that's a LOT of sirens for one little car!",
+    "Welcome back to COP SLOP! And there goes the rental agreement!",
+    "They're off! And buddy, those blue lights? That's NOT the pace car!"
    ]
   },
   "speed_100": {
@@ -47,11 +47,11 @@
   "speed_140": {
    "channel": "host",
    "lines": [
-    "One forty! At that speed the school zone is more of a syllable.",
-    "One hundred and forty. Finally, a Florida man who can merge.",
-    "At one forty, even the bugs are coming through the windshield backwards.",
-    "One forty! The speedometer just asked for a union rep.",
-    "One hundred and forty. His lawyer just switched to an hourly rate."
+    "One thirty-eight, thirty-nine, ONE FORTY! Are you KIDDING me?!",
+    "ONE FORTY! Finally, a Florida man who can merge!",
+    "LOOK at him go! One forty! Even the bugs are coming through backwards!",
+    "He's past ONE FORTY! The speedometer just asked for a union rep!",
+    "ONE HUNDRED AND FORTY! His lawyer just switched to an hourly rate!"
    ]
   },
   "speed_160": {
@@ -73,12 +73,12 @@
   "offroad": {
    "channel": "host",
    "lines": [
-    "And onto the lawn. The homeowners association has scrambled two golf carts.",
-    "That was a lovely little garden. Past tense.",
-    "We have lost the road. To be fair, it was pretty clearly marked.",
-    "That is the pedestrian route. A bold way to save eight seconds.",
-    "Look at that. Landscaping and demolition, all on one invoice.",
-    "He has selected the scenic route. The scenery objects."
+    "OFF the pavement! The homeowners association has scrambled two golf carts!",
+    "Oh, WHAT a garden! ... Well, it was.",
+    "He's lost the road! How do you LOSE a road?!",
+    "He's taking the inside line! That's a SIDEWALK, buddy!",
+    "He's on the grass! He's in the bushes! Oh, the landscaping bill!",
+    "He takes the scenic route! And the scenery wants a FOUL!"
    ]
   },
   "spike_hit": {
@@ -98,13 +98,13 @@
   "big_crash": {
    "channel": "host",
    "lines": [
-    "Oh! That sounded expensive in both ears.",
-    "That ought to buff right out. Of the other car.",
-    "Our impact analyst is here. Dale? ... Dale just shook his head.",
-    "And that is why the deposit is nonrefundable.",
-    "Did you hear that? That was the resale value.",
-    "Clean hit. Wrong sport.",
-    "That was the crumple zone. We are now in the personal space zone."
+    "OHHH! What a HIT! ... Clean tackle. Wrong sport!",
+    "WHOA! That oughta buff right out... of the OTHER car!",
+    "OH, HE GOT ALL OF IT! Dale? ... Dale just shook his head.",
+    "BANG! And there goes the security deposit!",
+    "DID YOU HEAR THAT?! That was the resale value!",
+    "OH, THAT'S A BEAUTY! Expensive in both ears!",
+    "There goes the crumple zone! We're into PERSONAL SPACE now!"
    ]
   },
   "pit_attempt": {
@@ -123,11 +123,11 @@
   "boxin_close": {
    "channel": "host",
    "lines": [
-    "They are closing in. He may have to parallel park.",
-    "Look at that formation. Nobody has been this close to him since the divorce.",
-    "They have him surrounded. This would be a terrible time to stall.",
-    "Four doors, no exits. That is a studio apartment down here.",
-    "I have seen more room in an airline seat."
+    "They're closing in! Oh no, he might have to parallel park!",
+    "Oh, that's TIGHT! Nobody's been that close since the divorce!",
+    "Left side's gone! Right side's going! Can he SQUEEZE through?!",
+    "Four doors! NO exits! That's a studio apartment down here!",
+    "They're pinching him in! I've seen MORE room in an airline seat!"
    ]
   },
   "stage_1": {
@@ -157,20 +157,20 @@
   "stage_3": {
    "channel": "host",
    "lines": [
-    "More units! Apparently the entire county finished lunch at once.",
-    "At this point the parade needs a permit.",
-    "Every deputy in the county is here. Somewhere, a donut is getting cold.",
-    "They brought the whole department. Even the guy who fixes the printer.",
-    "The sheriff has upgraded this from a situation to a whole big thing."
+    "HERE COME THE REINFORCEMENTS! Did the whole county just finish lunch?!",
+    "Another one! And ANOTHER! This parade's gonna need a permit!",
+    "Every deputy in the COUNTY! Somewhere, a donut's getting cold.",
+    "They've emptied the BENCH! That's the guy who fixes the printer!",
+    "Oh, LOOK at that lineup! Who's left to answer the phones?!"
    ]
   },
   "cond_75": {
    "channel": "host",
    "lines": [
-    "A little body damage. Now it looks like a local.",
-    "There goes the excellent condition box on the listing.",
-    "Still runs. Write that down. We may need it for the ad.",
-    "A few dents. Nothing a carefully angled photo cannot hide."
+    "Ooh, a little body damage! NOW he looks like a local!",
+    "OH! There goes the trade-in value! And he's STILL going!",
+    "It STILL RUNS! Write that down, we might need it for the ad!",
+    "He's taken a knock! Get a picture from the GOOD side!"
    ]
   },
   "cond_50": {
@@ -189,52 +189,52 @@
   "cond_25": {
    "channel": "host",
    "lines": [
-    "I can see the engine. I am in a helicopter.",
-    "The check engine light just went out. So did the dashboard.",
-    "That rattle is either a loose bolt or the last bolt.",
-    "We are down to three good tires and a strongly worded prayer.",
-    "Folks, the only thing holding this car together is the monthly payment."
+    "I can see the ENGINE! I'm in a HELICOPTER!",
+    "Check engine light's OUT! Wait a minute... so's the dashboard!",
+    "You hear that?! That's the LAST BOLT hanging on for dear life!",
+    "How is he STILL MOVING?! Three tires and a prayer!",
+    "It's coming APART! The only thing holding on is the monthly payment!"
    ]
   },
   "bust": {
    "channel": "host",
    "lines": [
-    "And they have him. Look at that. He can stop.",
-    "That is it. The only thing he got away with was the first sentence.",
-    "He asked if he was free to go. I admire the optimism.",
-    "There it is. A free ride downtown, and this time he gets the back seat.",
-    "Caught! In his defense, he did eventually pull over.",
-    "Well, that wraps it up. His mother would like us to use a different last name.",
-    "He is asking for a lawyer. I would start with a mechanic."
+    "THEY GOT HIM! Well, look at that. He CAN stop!",
+    "It's ALL OVER! Somebody tell his lawyer to warm up!",
+    "BUSTED! Did he just ask if he's free to go?! I love the optimism!",
+    "They've got him! Free ride downtown, and this time he's in the BACK seat!",
+    "He's CAUGHT! Hey, he did eventually pull over!",
+    "That's the ball game! His mother would like us to use a different last name!",
+    "AND THAT'S IT! He's asking for a lawyer! I'd start with a mechanic!"
    ]
   },
   "wrecked": {
    "channel": "host",
    "lines": [
-    "And that is the end of the car. The payments will continue.",
-    "We have a winner. It is the wall.",
-    "For sale. One owner. Several locations.",
-    "That is a wrap. Somebody get a broom and a very large envelope.",
-    "The good news is, we found the source of that noise.",
-    "The tow truck driver just put both kids through college."
+    "THAT CAR IS DONE! ... The payments will continue.",
+    "And the winner, by a knockout... THE WALL!",
+    "OH NO! For sale! One owner. Several locations!",
+    "Wave it OFF! Somebody get a broom and a very large envelope!",
+    "HE'S OUT! Good news, though! We found the source of that noise!",
+    "OH BABY! That tow truck just paid for two college degrees!"
    ]
   },
   "brew": {
    "channel": "host",
    "lines": [
-    "Another brew. More horsepower, fewer lanes in focus.",
-    "The car is getting faster. The road is getting wider. Only one of those is real.",
-    "That can just added horsepower. The steering committee has resigned.",
-    "A little more speed. A little less certainty about which road is ours."
+    "ANOTHER BREW! More horsepower! Fewer lanes in focus!",
+    "He's getting FASTER! The road's getting wider! Only one of those is real!",
+    "Whoa! That can just added HORSEPOWER! The steering committee has resigned!",
+    "One brew, TWO roads! Pick the right one, buddy!"
    ]
   },
   "ramp": {
    "channel": "host",
    "lines": [
-    "We have liftoff! Air traffic control was not consulted.",
-    "That is the fastest way over a speed bump I have ever seen.",
-    "Wheels up. Tray tables somewhere in the back seat.",
-    "For a moment there, he was above the law."
+    "HE'S UP! He's STILL going UP! Somebody call the tower!",
+    "Three, two, one, LIFTOFF! Somebody tell air traffic control!",
+    "WHEELS UP! Your tray table is somewhere in the back seat!",
+    "LOOK AT THAT AIR! For a second there, he was ABOVE the law!"
    ]
   }
  }
