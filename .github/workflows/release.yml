@@ -33,19 +33,7 @@ jobs:
         run: |
           "$GODOT" --headless --path . --import
       - name: Run tests
-        env:
-          COPSLOP_QUIET: "1"
-        run: |
-          fail=0
-          for t in rogue_save_test rogue_perk_test rogue_session_test rogue_eggs_test rogue_attract_test rogue_loop_probe; do
-            export XDG_DATA_HOME="$RUNNER_TEMP/data-$t"
-            if timeout 240 "$GODOT" --headless --path . -s "res://tests/$t.gd" > "$RUNNER_TEMP/$t.log" 2>&1 && grep -q "PASS" "$RUNNER_TEMP/$t.log"; then
-              echo "ok   $t"
-            else
-              echo "FAIL $t"; tail -30 "$RUNNER_TEMP/$t.log"; fail=1
-            fi
-          done
-          exit $fail
+        run: tests/run_contract.sh rogue_save_test rogue_perk_test rogue_session_test rogue_eggs_test rogue_attract_test rogue_loop_probe
 
   build:
     name: export builds
