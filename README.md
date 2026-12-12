@@ -4,6 +4,27 @@ A 30A arcade chase. Survive, collect Brews and land tricks to build a bail fund.
 Spend it on four tiers each of Engine, Handling, Armor and Getaway. Cash and
 perks last through retries until the game returns to the title or idle demo.
 
+## Build from source
+
+Everything the game loads is in the repo (models, textures, audio, intro
+clips, commentary). Only the engine and the exports are not.
+
+```bash
+git clone git@github.com:walkerkaiman/cop-slop.git && cd cop-slop
+mkdir tools   # download Godot 4.7.2 stable (standard build) into tools/, e.g.
+              # tools/Godot_v4.7.2-stable_linux.x86_64 (launch.sh expects that name)
+tools/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --import   # first run: imports assets
+./launch.sh                                                           # play
+```
+
+Exports (`export_presets.cfg`: Linux, Windows, macOS) need the matching Godot
+4.7.2 export templates installed: `--headless --export-release "Cop Slop Linux"`.
+Blender, FFmpeg and the TTS voice are only needed to regenerate art or Host
+audio (`art/`, `bake/`); the generated files are committed.
+
+Known harmless import noise: the 40 legacy `assets/models/city_kit/*.glb`
+reference a `Textures/colormap.png` that is not in the repo.
+
 ## Cabinet controls
 
 Use a USB gamepad-style stick (left X/Y or D-pad). The south face button
