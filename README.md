@@ -25,14 +25,39 @@ carry across runs. Each forward ramp entry gives a launch impulse (+11 m/s).
 See `scripts/tuning.gd`. `user://meta_save.json` stores purchases and records,
 not intoxication.
 
-Host jokes are pre-rendered, audio only; dispatch retains its text. To change
-lines, edit the matching host pools in both `data/commentary/*.json` catalogs
-and run `python3 bake/render_host.py` with edge-tts and a libvorbis-enabled
-ffmpeg on PATH. Only the bake needs network access. Reimport with Godot after
-baking. The shared numbered Ogg clips and their `.import` files ship with the
-game.
+### Flight @ 88
+
+Buy the Engine branch through Flight. Hold gas down a straight and the car
+rotates at 88 mph. The wings deploy automatically. Steer left/right to bank,
+up to climb, down to dive, and center to cruise. Hold down toward clear
+pavement for a flared landing. Space cuts flight on a keyboard. The camera
+follows pitch but keeps the horizon level. Rebuild the wing kit with
+`bash art/blender/run.sh flight_kit.py`.
+
+### Host performance
+
+Host jokes are pre-rendered, audio only; dispatch retains its text. The two
+city catalogs share takes. Direct each line separately using an expressive
+instruction-following TTS voice: American male live motorsports play-by-play,
+raspy baritone. Build anticipation fast, let the voice break upward into a
+cheer on the action, then drop into an amused aside. Mic only. Vary the
+emphasis to fit each call. Do not use plain Edge narration.
+
+For a new recording pass, keep the two host pools in `data/commentary/*.json`
+in sync. Save directed mono 24 kHz recordings as `<event>.<index>.mp3` (index
+starts at zero) outside the Godot project. Run `uv run bake/render_host.py
+<recordings-folder>` with a libvorbis-enabled FFmpeg on PATH. This masters
+and checks the complete set before replacing the numbered in-game clips.
+Reimport with Godot. The shipped Ogg files require no network or TTS service.
 
 ## Cabinet verification
+
+`art/probes/flight_stick.gd` buys all four Engine upgrades, drives the synth
+motorway from rest using joystick events, and checks launch, wing deployment,
+bank, tracking, level flight, climb, dive and recovery. Run in a disposable
+`XDG_DATA_HOME` (overwrites game progress), with `COPSLOP_FLIGHT_PROBE=1`,
+`COPSLOP_NO_POLICE=1`, `COPSLOP_QUIET=1` and `--fixed-fps 60`. Add
+`FLIGHT_LAND=1` for the sustained cruise, touchdown and relaunch path.
 
 Use an isolated `XDG_DATA_HOME`: the probes start real new sessions. First run
 `tools/Godot* --headless --path . --import`, then `tools/Godot* --headless

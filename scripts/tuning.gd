@@ -58,48 +58,27 @@ extends Resource
 
 # ---- capstone: FLIGHT88 (tier-3 speed special, 88 mph = off the road) ----
 # Additive knobs only: with the perk unowned none of these are read.
-@export var flight_launch_mps := 39.3    # 88 mph forward = liftoff trigger
-@export var flight_hold_mps := 30.0      # first cut point while airborne
-@export var flight_settle_mps := 22.0    # below this the slimming stops for good
-@export var flight_gravity_scale := 0.25 # gravity while levitating (slimmed)
-@export var flight_lift_g := 9.0         # levitation thrust, in g of lift
-@export var flight_max_climb := 3.5      # m/s climb cap: a hover, not a mortar
-@export var flight_kick_mps := 4.0       # initial upward kick on liftoff (m/s)
-@export var flight_drag := 2.5           # air drag while levitating (power-off stall)
-"""
-@param flight_max_lift m of clearance the funnel will fight for before it quits.
-The launch is a bounded hop, not a flight to the county line: whichever cap hits
-first ends it. Both are kept low on purpose - the city roofs sit at 7-16 m and a
-car that drifts up into that band stops being a chase car - and the time cap is
-also what ends a launch the throttle is still holding, so the car comes back down
-under the player instead of staying up there.
-@example flight_max_lift = 4.0
-"""
-@export var flight_max_lift := 80.0      # airspace ceiling (spire-safe) in m
-@export var flight_stall_mps := 22.0     # below this the wings stop flying
-@export var flight_climb_base := 3.0     # m/s climb the plane holds hands-off
-@export var flight_climb_mps := 6.0      # extra climb m/s while on the throttle
-@export var flight_dive_mps := 8.0       # dive m/s while on the brake
-@export var flight_climb_rate := 10.0    # m/s^2 the vertical speed is steered at
-@export var flight_yaw_rate := 0.9       # rad/s airborne turn rate at launch speed
-@export var flight_thrust_g := 0.45      # forward thrust in g while on throttle
-@export var flight_landing_grace := 1.0  # s of no impact damage after touchdown
-@export var flight_relaunch_delay := 1.5 # s on the ground before it lifts again
-@export var flight_glide_mps := 3.0      # hands-off sink rate (m/s): let go of the gas = land
-@export var flight_align := 2.2          # 1/s: how fast the airspeed swings onto the nose (wings)
-@export var flight_bank := 0.5           # rad of bank roll at full steer
-@export var flight_flare_m := 5.0        # below this height descents are flared soft
-@export var flight_cruise_m := 6.0       # takeoff climb-out height before hands-off glide
-"""
-@param flight_drop_g extra g of downward pull once the thrust cuts: the funnel
- drops what it was holding, so the car comes back to the road instead of
- floating there on its real weight.
-@param flight_drop_s s of that downward pull after a launch ends.
-@example flight_drop_g = 1.6
-@example flight_drop_s = 2.5
-"""
-@export var flight_drop_g := 1.6
-@export var flight_drop_s := 2.5
+@export var flight_launch_mps := 39.34   # 88 mph, forward on the road
+@export var flight_runway_accel := 6.5   # turbine assist under power, m/s²
+@export var flight_rotate_rad := 0.32    # initial pitch on rotation
+@export var flight_climb_rad := 0.46
+@export var flight_dive_rad := 0.48
+@export var flight_pitch_rate := 1.32    # radians per second
+@export var flight_bank := 0.82          # roll into turns, radians
+@export var flight_roll_rate := 2.1
+@export var flight_yaw_rate := 0.98      # full bank, rad/s
+@export var flight_power_blend := 0.42   # share of purchased top speed above cruise
+@export var flight_glide_rad := 0.19
+@export var flight_flare_rad := 0.045
+@export var flight_cruise_mps := 51.0    # automatic cruise thrust on level-out
+@export var flight_trim_mps := 43.0      # below this, unpowered wings glide
+@export var flight_accel := 14.0         # m/s² to commanded airspeed
+@export var flight_glide_loss := 3.6     # m/s² when underpowered
+@export var flight_stall_mps := 22.0
+@export var flight_max_lift := 80.0      # soft ceiling above launch altitude
+@export var flight_flare_m := 10.0       # level the wings over the road
+@export var flight_relaunch_delay := 1.5
+@export var flight_landing_grace := 1.0
 
 # ---- capstone: TORNADO (tier-3 chaos special: everything close gets yeeted) ----
 @export var tornado_radius := 18.0       # funnel area radius (m)

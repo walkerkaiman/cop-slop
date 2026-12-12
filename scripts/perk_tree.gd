@@ -22,7 +22,7 @@ const CATEGORIES := {
 			"cost": 180, "tier": 1, "prev": "v8_swap", "mods": {"engine_force": 1.12, "overrev": 1.06}},
 		{"id": "forged_internals", "name": "FORGED INTERNALS", "desc": "+25% pull, +10% top speed",
 			"cost": 600, "tier": 2, "prev": "nitro_injection", "mods": {"engine_force": 1.25, "overrev": 1.10}},
-		{"id": "flight_88", "name": "FLIGHT @ 88 MPH", "desc": "hold 88 and the car forgets it is a car",
+		{"id": "flight_88", "name": "FLIGHT @ 88 MPH", "desc": "Take off at 88 mph. Up climbs, down dives, center cruises.",
 			"cost": 1400, "tier": 3, "prev": "forged_internals", "capstone": "flight88", "mods": {}},
 	],
 	"handling": [

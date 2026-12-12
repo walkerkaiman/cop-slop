@@ -263,7 +263,7 @@ var _traction0 := 100.0
 # for the road under the car (trick system) read this.
 var _ride := 0.81
 var _wheel_geo := {}          # spawn-time wheel radius / rest / half-track / centre drop
-var _wheel_vis: Array = []    # the spinning wheel visuals (hidden while hover wheels fold)
+var _wheel_vis: Array = []    # the spinning wheel visuals (retract during flight)
 
 func _spawn_car() -> void:
 	# MONSTER TRUCK capstone: ONE stance switch drives the whole build — giant
@@ -455,7 +455,7 @@ func _spawn_car() -> void:
 	car.global_position = _spawn_pos() + Vector3.UP * (1.2 + (_ride - 0.81))
 	# TORNADO capstone: the funnel hangs off the car (needs car in the tree)
 	_setup_tornado()
-	# FLIGHT88 capstone: hover-wheel rig + glow + thruster (hidden until airborne)
+	# Flight @ 88: stowed wings and thrusters
 	_setup_flight_fx()
 	# the demo .tscn wires timers in-editor; we build in code, so wire here.
 	# AFTER add_child: these are @onready refs, null until the tree entry.
@@ -736,261 +736,123 @@ func _drive(dt: float) -> void:
 	_flight88_tick(dt, speed_fwd)
 	_tornado_tick(dt)
 
-# ---------- capstone: FLIGHT88 (88 mph = the car BECOMES a plane) ----------
-## Past tuning.flight_launch_mps on the road the car takes off and flies for
-## real: gravity goes to ZERO (gravity_scale) and the driving controls map to
-## flight controls - throttle = climb + thrust, brake = dive, steer = airborne
-## yaw, and the nose points where it is going (basis written from heading +
-## climb angle every frame, no barrel physics in flight). Flight is SUSTAINED:
-## no timer, no one-shot impulse. It ends on a stall (speed under
-## flight_stall_mps - drag eats the airspeed the moment throttle comes off),
-## on the handbrake (engine cut — note: while FLYING the brake pedal dives,
-## it no longer quits flight), or on touchdown, after which full gravity
-## plus a short downward pull walks the car back to the road, where a clean
-## wheels-first touchdown buys a damage grace.
-var _flight_on := false       # levitation latched (launch -> hold -> settle)
-var _flight_t := 0.0          # s of levitation this launch
-var _flight_cool := 0.0       # s before the next liftoff is allowed
-var _flight_lifted := false   # this launch has actually left the road
-var _flight_in_air := false   # previous-frame Flos air flag (landing edge)
-var _flight_air_t := 0.0      # s of real air time this launch (landing watch)
-var _flight_ground_y := 0.0   # last road height seen (flight ceiling reference)
-var _flight_drop_t := 0.0     # s of downward pull left after a flight ends
-var _flight_yaw := 0.0        # airborne heading, steered by the driver
-var _attract_boot := false    # attract is the boot title, not an idle demo
-var _env_built := false       # sky/ground built once (title can pre-build it)
-var _egg_pending := false     # capstone egg deferred until the title exits
-
+# ---------- Flight @ 88: bank-to-turn, pitch-to-climb ----------
+var _flight_on := false
+var _flight_cool := 0.0
+var _flight_ground_y := 0.0
+var _flight_yaw := 0.0
+var _flight_pitch := 0.0
+var _flight_bank := 0.0
+var _flight_h := 0.0
+var _flight_lifted := false
+var _flight_cruise := false
+var _attract_boot := false
+var _env_built := false
+var _egg_pending := false
 
 func _flight88_tick(dt: float, speed_fwd: float) -> void:
-	if not _owns_capstone("flight88"):
-		return  # stock car: gravity is gravity
+	if not _owns_capstone("flight88"): return
 	_flight_cool = maxf(0.0, _flight_cool - dt)
-	var gc: RayCast3D = car.ground_contact
-	if gc != null and gc.is_colliding():
-		_flight_ground_y = gc.get_collision_point().y
-	var air := bool(car.in_air)
-	var height := car.global_position.y - _flight_ground_y - _ride
-	_flight_h = height
+	var gc := car.ground_contact
+	var ground := gc.is_colliding() and gc.get_collision_normal().y > 0.65
+	var throttle := Input.get_action_strength("throttle")
+	var dive := Input.get_action_strength("brake")
+	var cut := Input.is_action_pressed("handbrake")
+	var upright := car.global_basis.y.y > 0.65
+	_flight_h = car.global_position.y - _flight_ground_y - _ride
 	_flight_fx_tick(dt)
-	var upright := car.global_transform.basis.y.dot(Vector3.UP) > 0.6
-	if _flight_on and _flight_lifted and not air and _flight_in_air:
-		# TOUCHDOWN. Wheels-first and upright = a GRACE landing: the perk must not
-		# charge condition for the flight it just handed you. Same gate the trick
-		# system uses for ramp landings (trick_system.gd landed_clean ->
-		# _landing_grace, consumed by _on_impact_body), just held open longer
-		# because a levitator comes down faster than a kerb hop.
-		if upright:
-			_landing_grace = maxf(_landing_grace, float(tuning.flight_landing_grace))
-			if _dbg_print:
-				print("[flight88] touchdown from %.1f m, damage grace %.1f s"
-					% [height, float(tuning.flight_landing_grace)])
-		else:
-			_landing_grace = 0.0  # roof-first: that is a crash, not a landing
-		_end_flight(float(tuning.flight_relaunch_delay), "touchdown")
-		_flight_in_air = air
-		return
-	if _flight_on and air:
-		_flight_air_t += dt
-		# the wheels leaving the tarmac for one frame is not flight; count real
-		# air time before the touchdown rule (and its damage grace) can arm
-		if _flight_air_t > 0.2 and height > 0.5:
-			_flight_lifted = true
-	_flight_in_air = air
-	# THRUST CUT. The funnel has let go: pull it down for a beat so a launch ends on
-	# the road inside a second instead of drifting down out of frame on its real
-	# weight. It stops the moment the wheels are back on the tarmac (and it never
-	# fires below the ride height, so it cannot push the car through the road).
-	if _flight_drop_t > 0.0:
-		_flight_drop_t -= dt
-		if height > 0.4:
-			car.apply_central_force(Vector3.DOWN * float(tuning.flight_drop_g)
-				* car.mass * float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)))
 	if not _flight_on:
-		# LIFTOFF: 88 mph AND wheels on the road. The grounded gate is what makes
-		# this a takeoff rather than perpetual hovering: stall out, land, and the
-		# car has to build the speed back up to leave the ground again.
-		if _flight_cool <= 0.0 and not air and not _flight_braked() \
-				and speed_fwd > float(tuning.flight_launch_mps):
-			_flight_on = true
-			_flight_t = 0.0
-			_flight_lifted = false
-			_flight_air_t = 0.0
-			_flight_yaw = car.global_rotation.y
-			_flight_climbout = true
-			car.apply_central_impulse(Vector3.UP * float(tuning.flight_kick_mps) * car.mass)
-			_flight_takeoff_fx()
-			if _dbg_print:
-				print("[flight88] takeoff at %.1f m/s" % speed_fwd)
+		if not ground or not upright or cut or dive > 0.05 or _flight_cool > 0.0: return
+		if speed_fwd < tuning.flight_launch_mps:
+			# Without turbine assist the bought box runs out of pull *before* 88.
+			if throttle > 0.05 and speed_fwd >= 0.0:
+				car.apply_central_force(car.global_basis.x * car.mass * tuning.flight_runway_accel * throttle)
+			return
+		_flight_ground_y = gc.get_collision_point().y
+		_flight_yaw = atan2(-car.global_basis.x.z, car.global_basis.x.x)
+		_flight_bank = 0.0
+		_flight_pitch = tuning.flight_rotate_rad
+		_flight_lifted = false
+		_flight_cruise = throttle > 0.05
+		_flight_on = true
+		# Keep Jolt, collisions, input and suspension alive. Only park Flos' road
+		# drive and air-stabilizer: they counter-steer back to the launch heading.
+		car.set_physics_process(false)
+		car.gravity_scale = 0.0
+		_flight_takeoff_fx()
+		if _dbg_print: print("[flight88] rotate at ",speed_fwd)
+	elif ground and _flight_lifted:
+		if upright: _landing_grace = maxf(_landing_grace, tuning.flight_landing_grace)
+		_end_flight("touchdown")
 		return
-	# FLYING (plane mode) -----------------------------------------------------
-	_flight_t += dt
-	if Input.get_action_strength("handbrake") > 0.05:
-		_end_flight(0.4, "handbrake engine cut")
+	elif cut or speed_fwd < tuning.flight_stall_mps:
+		_end_flight("engine cut" if cut else "stall")
 		return
-	if speed_fwd < float(tuning.flight_stall_mps):
-		# wings stop flying: full gravity back on, short pull finishes the drop
-		_end_flight(0.4, "stalled at %.0f m/s" % speed_fwd)
-		return
-	if _flight_t > 0.5 and not air and height < 0.3:
-		# WHEELS DOWN: a plane that is sitting on the ground is not flying.
-		# The air->ground touchdown edge covers real landings; this also
-		# catches teleport-style re-staging (probes) where the air flag never
-		# toggled, so a landed car can never hover on with flight latched.
-		_end_flight(0.4, "wheels down")
-		return
-	var grav := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
-	car.gravity_scale = 0.0  # a plane does not fall; the wings hold it up
-	var thr := Input.get_action_strength("throttle")
-	var brk := Input.get_action_strength("brake")
-	# heading: the stick yaws the plane (rate scales with airspeed); the input
-	# is ramped like the road steering so a keyboard tap banks, not snaps
-	var steer_in := Input.get_axis("steer_left", "steer_right")
-	_flight_steer = move_toward(_flight_steer, steer_in, 2.5 * dt)
-	var spd_f := clampf(speed_fwd / float(tuning.flight_launch_mps), 0.2, 1.5)
-	_flight_yaw -= _flight_steer * float(tuning.flight_yaw_rate) * spd_f * dt
-	# climb / dive / glide: throttle pulls up, brake pushes down, hands-off the
-	# plane sinks — and sinks harder as the airspeed bleeds (lift ~ v^2), so
-	# letting go of the gas is how you land. Ceiling keeps you off the spires.
-	var sink := float(tuning.flight_glide_mps) * clampf(
-		pow(float(tuning.flight_launch_mps) / maxf(speed_fwd, 1.0), 2.0), 1.0, 3.0)
-	# CLIMB-OUT: off the road the plane rotates and climbs to cruise height on
-	# its own (88 mph is the takeoff, not a hop); after that, hands-off sinks
-	if _flight_climbout and (height >= float(tuning.flight_cruise_m) or brk > 0.05):
-		_flight_climbout = false
-	var idle_vy := float(tuning.flight_climb_base) * 1.6 if _flight_climbout else -sink
-	var want_vy := (thr * (float(tuning.flight_climb_base) + float(tuning.flight_climb_mps)) * spd_f
-		- brk * float(tuning.flight_dive_mps) * spd_f
-		+ (1.0 - thr) * (1.0 - brk) * idle_vy)
-	if height > float(tuning.flight_max_lift):
-		want_vy = minf(want_vy, 0.0)
-	# landing flare: close to the road a descent is eased so touchdown is a
-	# kiss on the wheels, not a slam (the clean-landing grace still applies)
-	var flare := float(tuning.flight_flare_m)
-	if height < flare and want_vy < 0.0:
-		want_vy = maxf(want_vy, -lerpf(1.2, absf(want_vy), clampf(height / flare, 0.0, 1.0)))
-	var vy := car.linear_velocity.y
-	var vy_step := clampf(want_vy - vy, -float(tuning.flight_climb_rate) * dt,
-		float(tuning.flight_climb_rate) * dt)
-	car.linear_velocity += Vector3.UP * vy_step
-	# WINGS: the airspeed swings onto the nose. Without this the nose yawed and
-	# the car crabbed on in its old direction — a car pointing one way while
-	# sliding another reads as broken, not as flying.
-	var v := car.linear_velocity
-	var hv := Vector3(v.x, 0.0, v.z)
-	var hsp := hv.length()
-	if hsp > 1.0:
-		var head := Vector3(cos(_flight_yaw), 0.0, -sin(_flight_yaw))  # Flos +X
-		var dirv := (hv / hsp).slerp(head, 1.0 - exp(-float(tuning.flight_align) * dt)).normalized()
-		car.linear_velocity = Vector3(dirv.x * hsp, v.y, dirv.z * hsp)
-	# thrust holds airspeed on the throttle; drag eats it otherwise — THAT is
-	# what ends a flight, not a timer: off the gas the plane slows, sinks
-	# harder, and finally stalls
-	if thr > 0.05:
-		car.apply_central_force(car.global_transform.basis.x
-			* float(tuning.flight_thrust_g) * car.mass * grav * thr)
-	car.apply_central_force(-car.linear_velocity
-		* speed_fwd * float(tuning.flight_drag))
-	# PLANE ATTITUDE: nose on heading + climb angle, banked into the turn; the
-	# bank and pitch wash out near the road so the touchdown is wheels-first
-	var low := clampf((height - 0.5) / 3.0, 0.0, 1.0)
-	var pitch := clampf(atan2(car.linear_velocity.y, maxf(speed_fwd, 1.0)), -0.4, 0.4)
-	if pitch < 0.0:
-		pitch *= lerpf(0.3, 1.0, low)  # nose comes up for the touchdown
-	var roll := _flight_steer * float(tuning.flight_bank) * low
-	car.global_basis = Basis(Vector3.UP, _flight_yaw) \
-		* Basis(Vector3(0.0, 0.0, 1.0), pitch) * Basis(Vector3(1.0, 0.0, 0.0), roll)
-	car.angular_velocity = Vector3.ZERO
 
-# ---- FLIGHT88 visuals: 88 mph flash + fire tracks, hover-wheel fold, glow ----
-var _hover_rig: Node3D = null
-var _hover_pivots: Array = []     # [pivot, side sign, rest position]
-var _hover_glow: Array = []       # glow discs under the folded wheels
-var _hover_light: OmniLight3D = null
-var _thrusters: Array = []
-var _hover_k := 0.0               # 0 = road wheels, 1 = folded hover pads
-var _flight_steer := 0.0          # ramped airborne stick
-var _flight_h := 0.0              # clearance over the last road seen (m)
-var _flight_climbout := false     # just took off: climbing to cruise on its own
-const HOVER_BLUE := Color(0.35, 0.75, 1.0)
+	if not ground: _flight_lifted = true
+	# Accelerate into cruise. A powered aircraft then trims level with a
+	# centered stick; an unpowered hop glides and stalls instead of hovering.
+	var speed := car.linear_velocity.length()
+	if throttle > 0.05 and speed >= tuning.flight_trim_mps: _flight_cruise = true
+	var approach := clampf(_flight_h / tuning.flight_flare_m, 0.0, 1.0)
+	var stick := Input.get_axis("steer_left", "steer_right")
+	var bank_target: float = stick * tuning.flight_bank * approach
+	_flight_bank = move_toward(_flight_bank, bank_target, tuning.flight_roll_rate * dt)
+	var turn: float = tan(_flight_bank) / tan(tuning.flight_bank)
+	_flight_yaw -= turn * tuning.flight_yaw_rate * dt
+	var pitch_target: float = throttle * tuning.flight_climb_rad - dive * tuning.flight_dive_rad
+	if throttle > 0.05 or _flight_cruise:
+		var target: float = tuning.flight_cruise_mps + throttle * (car.transmission.get_max_speed_ms() - tuning.flight_cruise_mps) * tuning.flight_power_blend
+		speed = move_toward(speed, target, tuning.flight_accel * dt)
+	else:
+		speed -= tuning.flight_glide_loss * dt
+		pitch_target = minf(pitch_target, -tuning.flight_glide_rad)
+	if not _flight_lifted or (_flight_h < tuning.flight_flare_m and _flight_pitch > 0 and dive < 0.05):
+		pitch_target = maxf(pitch_target, tuning.flight_rotate_rad)
+	# Anticipate the ceiling and flare, rather than snapping Y on contact.
+	var room: float = tuning.flight_max_lift - _flight_h
+	pitch_target = minf(pitch_target, clampf(room / speed * 2.2, -0.2, tuning.flight_climb_rad))
+	pitch_target = maxf(pitch_target, -lerpf(tuning.flight_flare_rad, tuning.flight_dive_rad, approach))
+	_flight_pitch = move_toward(_flight_pitch, pitch_target, tuning.flight_pitch_rate * dt)
+	# Flos +X forward, +Z right. Match the flight path to the attitude exactly.
+	car.global_basis = Basis(Vector3.UP, _flight_yaw) * Basis(Vector3.BACK, _flight_pitch) \
+			* Basis(Vector3.RIGHT, _flight_bank)
+	car.angular_velocity = Vector3.ZERO
+	car.linear_velocity = car.global_basis.x * speed
+
+# The kit rides the same rigid body: folding wings are cosmetic and don't
+# suddenly turn a two-metre car into an eight-metre road collider.
+const FlightKit := preload("res://assets/models/procedural/flight_kit.glb")
+var _wings: Node3D
+var _thrusters: Array[GPUParticles3D] = []
+var _deployment := 0.0
 
 func _setup_flight_fx() -> void:
-	if not _owns_capstone("flight88") or car == null:
-		return
-	if _hover_rig != null and is_instance_valid(_hover_rig) and _hover_rig.get_parent() == car:
-		return
-	_hover_pivots.clear()
-	_hover_glow.clear()
-	_hover_k = 0.0
-	var wr := float(_wheel_geo.get("r", 0.35))
-	var tz := float(_wheel_geo.get("tz", 0.681))
-	var drop := 0.35 + float(_wheel_geo.get("rest", 0.2)) * 0.9
-	var rig := Node3D.new()
-	rig.name = "HoverRig"
-	rig.visible = false
-	car.add_child(rig)
-	_hover_rig = rig
-	for mount in [Vector3(1.266, 0.0, -tz), Vector3(1.266, 0.0, tz),
-			Vector3(-1.199, 0.0, -tz), Vector3(-1.199, 0.0, tz)]:
-		var side := -1.0 if mount.z < 0.0 else 1.0
-		var pivot := Node3D.new()
-		var rest_p := Vector3(mount.x, -drop, mount.z)
-		pivot.position = rest_p
-		rig.add_child(pivot)
-		var wv := ModelLibScript.attach(pivot, "wheel")
-		if wv != null:
-			wv.rotation.y = -PI / 2.0
-			wv.scale = Vector3.ONE * (wr / 0.42)  # wheel.glb is authored at r=0.42
-			wv.position = Vector3(0.0, -wr, 0.0)
-		_hover_pivots.append([pivot, side, rest_p])
-		var g := CapstoneFX.glow_disc(wr * 1.9, HOVER_BLUE)
-		g.position = rest_p + Vector3(0.0, -wr * 0.4, 0.0)
-		rig.add_child(g)
-		_hover_glow.append(g)
-	var l := OmniLight3D.new()
-	l.light_color = HOVER_BLUE
-	l.omni_range = 7.0
-	l.light_energy = 0.0
-	l.position = Vector3(0.0, -drop - 0.4, 0.0)
-	rig.add_child(l)
-	_hover_light = l
+	if not _owns_capstone("flight88"): return
+	_deployment = 0.0
+	_wings = FlightKit.instantiate()
+	_wings.name = "Airframe"
+	_wings.set_meta("model_id", "flight_kit")
+	_wings.visible = false
+	car.add_child(_wings)
 	_thrusters.clear()
-	for tzp in [-0.55, 0.55]:
-		var th := CapstoneFX.thruster_trail(Color(0.3, 0.6, 1.0, 0.7))
-		th.position = Vector3(-2.3, -0.2, tzp)
-		car.add_child(th)
-		_thrusters.append(th)
+	for side in [-0.55, 0.55]:
+		var jet := CapstoneFX.thruster_trail(Color(0.3, 0.6, 1.0, 0.7))
+		jet.position = Vector3(-2.3, -0.2, side)
+		car.add_child(jet)
+		_thrusters.append(jet)
 
-## Per frame: fold the wheels flat while flying (and back down to land).
 func _flight_fx_tick(dt: float) -> void:
-	if _hover_rig == null or not is_instance_valid(_hover_rig):
-		return
-	# fold once really airborne; drop the wheels early on the approach (2.5 m)
-	var want := 1.0 if (_flight_on and _flight_lifted and _flight_h > 2.5) else 0.0
-	_hover_k = move_toward(_hover_k, want, (2.2 if want > _hover_k else 3.0) * dt)
-	var k := smoothstep(0.0, 1.0, _hover_k)
-	var on := k > 0.01
-	_hover_rig.visible = on
-	for wv in _wheel_vis:
-		if is_instance_valid(wv):
-			(wv as Node3D).visible = not on
-	for e in _hover_pivots:
-		var pivot := e[0] as Node3D
-		var side := float(e[1])
-		var rest_p: Vector3 = e[2]
-		# axle (car Z) rotates to vertical: tread out, hub down — the hover pad
-		pivot.rotation = Vector3(side * k * PI * 0.5, 0.0, 0.0)
-		pivot.position = rest_p + Vector3(0.0, 0.15 * k, -side * 0.12 * k)
-	var t := survived
-	for i in _hover_glow.size():
-		var g := _hover_glow[i] as MeshInstance3D
-		g.visible = k > 0.3
-		g.scale = Vector3.ONE * (0.8 + 0.25 * sin(t * 23.0 + i * 1.7)) * k
-	if _hover_light != null:
-		_hover_light.light_energy = k * (2.2 + 0.6 * sin(t * 31.0))
-	for th in _thrusters:
-		if is_instance_valid(th):
-			(th as GPUParticles3D).emitting = k > 0.5 and Input.get_action_strength("throttle") > 0.05
+	if not is_instance_valid(_wings): return
+	var flying := _flight_on and _flight_lifted and _flight_h > 3.0
+	_deployment = move_toward(_deployment, 1.0 if flying else 0.0, 2.8 * dt)
+	var k := smoothstep(0.0, 1.0, _deployment)
+	_wings.visible = k > 0.01
+	_wings.scale = Vector3(1.0, maxf(0.02, k), lerpf(0.18, 1.0, k))
+	for wheel in _wheel_vis:
+		if is_instance_valid(wheel): wheel.visible = k < 0.6
+	for jet in _thrusters:
+		jet.emitting = k > 0.5 and Input.is_action_pressed("throttle")
 
 ## 88 MPH: a blue-white flash, an electric burst and two lines of fire burnt
 ## into the road where the wheels just were.
@@ -1008,22 +870,14 @@ func _flight_takeoff_fx() -> void:
 		CapstoneFX.fire_trail(self, ground + right * tz * sgn, fwd, 36.0, 2.6)
 	_shake(0.3)
 
-## Levitation over: gravity back to normal, a short downward pull to finish the
-## descent, and a beat before the funnel can grab the car again.
-func _end_flight(cooldown: float, reason: String = "") -> void:
+func _end_flight(reason: String) -> void:
 	_flight_on = false
-	_flight_steer = 0.0
 	_flight_lifted = false
-	_flight_cool = maxf(_flight_cool, cooldown)
-	_flight_drop_t = float(tuning.flight_drop_s)
+	_flight_cruise = false
+	_flight_cool = tuning.flight_relaunch_delay
 	car.gravity_scale = 1.0
-	if _dbg_print and reason != "":
-		print("[flight88] flight over: ", reason)
-
-func _flight_braked() -> bool:
-	return Input.get_action_strength("brake") > 0.05 \
-			or Input.get_action_strength("handbrake") > 0.05
-
+	car.set_physics_process(true)
+	if _dbg_print: print("[flight88] ",reason)
 
 # ---------- capstone: TORNADO (everything close gets yeeted) ----------
 ## The car is the eye of a tornado. An Area3D (cops + traffic layers only — an
@@ -1268,7 +1122,12 @@ func _update_cam(_dt: float) -> void:
 	arm.global_position = car.global_position + Vector3.UP * 1.6
 	# yaw follows car heading, smoothed (Flos frame: +X forward, so the
 	# arm's -Z hang point needs body yaw minus 90 deg)
-	var yaw := car.global_rotation.y - PI / 2.0
+	var yaw := (_flight_yaw if _flight_on else car.global_rotation.y) - PI / 2.0
+	# Look along the flight path, keeping a stable horizon and room for the wings.
+	var follow := 1.0 - exp(-5.0 * _dt)
+	var pitch := (_flight_pitch * 0.72 - 0.095) if _flight_on else 0.0
+	arm.rotation.x = lerpf(arm.rotation.x, pitch, follow)
+	arm.spring_length = lerpf(arm.spring_length, 10.8 if _flight_on else 7.5, follow)
 	var cur := arm.rotation.y
 	var diff := wrapf(yaw - cur, -PI, PI)
 	arm.rotation.y = cur + diff * (1.0 - exp(-4.0 * _dt))
@@ -1296,7 +1155,11 @@ func _update_hud() -> void:
 	txt = txt + "    wallet $%d" % int(meta.wallet) if meta != null else txt
 	if cans > 0:
 		txt += "    brews: %d  +%d%% SPD" % [cans, roundi(_drunk_level * tuning.brew_speed_bonus * 100)]
-	if trick_score > 0:
+	if _flight_on:
+		txt += "    FLIGHT  %d m    UP: CLIMB   DOWN: DIVE" % maxi(0,roundi(_flight_h))
+	elif _owns_capstone("flight88"):
+		txt += "    LIFTOFF  88 MPH"
+	if trick_score > 0 and not _flight_on:
 		txt += "    tricks: %d" % trick_score
 	if box_timer > 0.0:
 		txt += "    BOXED %d%%" % int(box_timer / BOX_IN_SECONDS * 100.0)
@@ -2413,6 +2276,7 @@ func _arrest() -> void:
 ## setpiece or arrest audio: the smoke hook already exists, the card/overlay
 ## are reused, and caught=true gates the HUD off exactly like the bust path.
 func _wreck() -> void:
+	if _flight_on: _end_flight("wreck")
 	_wrecked = true
 	# ANY run-over sets caught (the run-over contract). This stops fresh drive
 	# input and hides the live HUD, mirroring the bust path.
@@ -2439,6 +2303,7 @@ func _wreck() -> void:
 		print("WRECKED at t=%.1fs" % survived)
 
 func _bust() -> void:
+	if _flight_on: _end_flight("bust")
 	print("[bust] fired survived=", survived)
 	caught = true
 	stats["bust_mph"] = car.linear_velocity.length() * 2.23694
@@ -2866,6 +2731,7 @@ func _check_recovery(dt: float) -> void:
 		_reseat_t = 0.0
 
 func _reseat_car() -> void:
+	if _flight_on: _end_flight("reset")
 	_reseat_t = 0.0
 	var pos := car.global_position
 	var yaw := car.global_rotation.y
