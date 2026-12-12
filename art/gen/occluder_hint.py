@@ -145,6 +145,9 @@ def main() -> None:
     for key, e in man["assets"].items():
         if e.get("pool") != a.pool:
             continue
+        if e.get("backend") == "coastal":
+            print(f"SKIP {key}: authored by art/gen/coastal.py")
+            continue
         src = MODELS / e["file"]  # the master: dense samples, true silhouette
         box = core_box(tris_world(src), a.grid, a.mass)
         if box:

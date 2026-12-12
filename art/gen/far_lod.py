@@ -40,6 +40,9 @@ def main() -> None:
     for key, e in man["assets"].items():
         if e.get("pool") != a.pool:
             continue
+        if e.get("backend") == "coastal":
+            print(f"SKIP {key}: authored by art/gen/coastal.py")
+            continue
         sp = spec.get(key.removeprefix("building_"), {})
         # two distance tiers: "far" (FAR_LOD_M) and "far2" (FAR2_LOD_M)
         for tier, default in (("far", 25000), ("far2", 6000)):

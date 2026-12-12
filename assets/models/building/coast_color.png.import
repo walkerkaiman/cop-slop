@@ -2,23 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d05x6f4mg77fi"
-path="res://.godot/imported/rosemary_townhouse_far2_Image_1.jpg-6dc1310ed5ba752c3e6c03872cf75e15.ctex"
+uid="uid://dggx2j0763dyb"
+path.s3tc="res://.godot/imported/coast_color.png-860604d49537a6b35625da1238f9e8ca.s3tc.ctex"
+path.etc2="res://.godot/imported/coast_color.png-860604d49537a6b35625da1238f9e8ca.etc2.ctex"
 metadata={
-"vram_texture": false
-}
-generator_parameters={
-"md5": "e08c2dc02a978efba0a63f75594fafef"
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://assets/models/building/rosemary_townhouse_far2_Image_1.jpg"
-dest_files=["res://.godot/imported/rosemary_townhouse_far2_Image_1.jpg-6dc1310ed5ba752c3e6c03872cf75e15.ctex"]
+source_file="res://assets/models/building/coast_color.png"
+dest_files=["res://.godot/imported/coast_color.png-860604d49537a6b35625da1238f9e8ca.s3tc.ctex", "res://.godot/imported/coast_color.png-860604d49537a6b35625da1238f9e8ca.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

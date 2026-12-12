@@ -2,23 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dpq16lbmxagrt"
-path="res://.godot/imported/seaside_cottage_far_Image_1.jpg-916ce223f3ea6829a91ba1733f864dac.ctex"
+uid="uid://cxoa5ba3l4bcb"
+path.s3tc="res://.godot/imported/coast_mr.png-10654a3f38a1012b30b7b4a43280cba2.s3tc.ctex"
+path.etc2="res://.godot/imported/coast_mr.png-10654a3f38a1012b30b7b4a43280cba2.etc2.ctex"
 metadata={
-"vram_texture": false
-}
-generator_parameters={
-"md5": "83f6ba327f475af3f618e915f6f29a01"
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://assets/models/building/seaside_cottage_far_Image_1.jpg"
-dest_files=["res://.godot/imported/seaside_cottage_far_Image_1.jpg-916ce223f3ea6829a91ba1733f864dac.ctex"]
+source_file="res://assets/models/building/coast_mr.png"
+dest_files=["res://.godot/imported/coast_mr.png-10654a3f38a1012b30b7b4a43280cba2.s3tc.ctex", "res://.godot/imported/coast_mr.png-10654a3f38a1012b30b7b4a43280cba2.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

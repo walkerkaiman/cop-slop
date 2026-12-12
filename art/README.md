@@ -1,5 +1,28 @@
 # Cop Slop asset pipeline
 
+## Active 30A buildings
+
+Run `uv run art/gen/coastal.py` from the repository root (CPU; needs fontconfig
+and DejaVu Serif Bold). The `30a` manifest entries define the target dimensions,
+weights and paths; the builder authors three levels per house and records the
+solid occluder cores. Do not decimate the kit or rebuild it via the image lane.
+
+- `coastal.py`: house plans, porch and window assemblies, signed bar and landscaping.
+  Street is local -Z. Coordinates are in metres, X to the viewer’s right before
+  export. Each house returns its solid core as `(x0,z0,y0,x1,z1,y1)`; for the
+  stilt house this starts above the open pilings.
+- `coast_mesh.py`: UVs, triangle winding, linear paint colors and ray-baked
+  contact shadows. Ship the three adjacent `coast_*.png` maps with every GLB;
+  `coast_maps.py` controls texture repeats and surface response. The import
+  sidecars run `art/coast_import.gd` to enable vertex tint and anisotropy.
+- `tools/Godot* --headless --path . --import`, then `tools/Godot* --headless
+  --path . -s res://art/probes/check_coast.gd`. For the five camera views per
+  building, set `BLDG_SHOT_DIR` to an existing directory and run the same binary
+  without `--headless` using `-s res://art/probes/coast.gd`. Optional `COAST_TIER`
+  selects `far` or `far2`. Use `COPSLOP_QUIET=1` for all probes.
+
+## Other assets
+
 The asset list is `gen/assets.json` (derived from design-v1 decisions 8/10/12 and
 build step 8). Output lands in `assets/models/` with `manifest.json`; preview of
 everything: `gen/contact_sheet.jpg`.
