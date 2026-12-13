@@ -43,7 +43,7 @@ Use a USB gamepad-style stick (left X/Y or D-pad). The south face button
 bonus video. There is no pause screen. No pointer needed. Press up for gas,
 down for brake and left/right to steer. The shop wraps above the first and below the
 last row to GO RACING. Unattended runs and menus return to the title after the idle
-timeout (`COPSLOP_ATTRACT_S`, default 60 seconds).
+timeout (`COPSLOP_ATTRACT_S`, default 30 seconds).
 
 Keyboard encoder: arrows or WASD + Enter. Space is handbrake during driving,
 R reseats (−4 condition) or retries from a result card.
@@ -84,7 +84,7 @@ Reimport with Godot. The shipped Ogg files require no network or TTS service.
 ## Cabinet verification
 
 - `art/probes/regress_idle.gd`: an abandoned run or shop (no stick or button
-  for `COPSLOP_ATTRACT_S`, default 60 s) wipes the session and returns to the
+  for `COPSLOP_ATTRACT_S`, default 30 s) wipes the session and returns to the
   title; a held throttle or stick does not count as idle.
 
 - `art/probes/regress_egg.gd`: buys the ultimates, reloads like GO RACING, and

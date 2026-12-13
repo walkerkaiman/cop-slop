@@ -1038,7 +1038,7 @@ var _auto_tick := 0.0
 # idle/attract demo (game-over card left untouched -> streets drive themselves)
 var _attract = null        # Attract CanvasLayer while the demo runs
 var _attract_on := false
-var _attract_s := 60.0     # wall-clock s of zero input on the card, then demo
+var _attract_s := 30.0     # wall-clock s of zero input on the card, then demo
 var _last_input_msec := 0  # Time.get_ticks_msec() of the newest input event
 
 ## Autopilot/shot input: PlayerAgent (Flos) only sees _input EVENTS, and
